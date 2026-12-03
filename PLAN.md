@@ -188,6 +188,8 @@ return to home, only what's new; the drawer takes it as it opens and
 keeps that order while open (a reorder under the finger would also scroll
 the grid off its top). `drawer.by_use` (Settings "Drawer by use", default
 on) turns it back to A–Z. Search and the hidden space keep their order.
+Released as v0.1.82: v0.1.81 was tagged on a fleet snapshot commit
+(9483873, not on main), so main's own 81st commit couldn't take that number.
 
 2026-11-18 late: Ask answers on home (owner: "an AI chat that I can do
 right on the home screen that resets after a certain point of
