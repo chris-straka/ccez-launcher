@@ -62,6 +62,37 @@ class LauncherUiTest {
         rule.onAllNodesWithText("Settings")[0].assertIsDisplayed()
     }
 
+    @Test fun theDrawerPutsAnAppUsedLatelyBeforeOnesNotUsed() {
+        val app = App.instance
+        rule.waitUntil(timeoutMillis = 10_000) { app.use.loaded.value && app.apps.loaded.value }
+        val shown = app.apps.apps.value.filter { it.key !in app.layout.data.value.hidden && it.user != app.apps.privateUser }
+        // The A–Z first of the apps not used yet, and the A–Z last, used now.
+        val unused = shown.first { app.use.opens.value[it.id.pkg] == null }
+        val used = shown.last { it.id.pkg != unused.id.pkg }
+        app.use.launched(used.id.pkg)
+        rule.waitUntil(timeoutMillis = 5_000) { app.use.opens.value[used.id.pkg] != null }
+        // An app off the screen is further down.
+        fun before(a: AppEntry, b: AppEntry): Boolean {
+            val x = rule.onAllNodesWithTag("app:${a.key}").fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: return false
+            val y = rule.onAllNodesWithTag("app:${b.key}").fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: return true
+            return x.top < y.top - 1f || (kotlin.math.abs(x.top - y.top) <= 1f && x.left < y.left)
+        }
+        try {
+            app.settings.set("drawer.by_use", "true")
+            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
+            org.junit.Assert.assertTrue("${used.label} before ${unused.label}", before(used, unused))
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            // Off: A–Z again.
+            app.settings.set("drawer.by_use", "false")
+            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
+            org.junit.Assert.assertTrue("${unused.label} before ${used.label}", before(unused, used))
+        } finally {
+            app.settings.set("drawer.by_use", "true")
+        }
+    }
+
     @Test fun hideMovesAnAppToTheHiddenSpaceOnly() {
         rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
         rule.onNodeWithTag("drawer-grid").assertIsDisplayed()

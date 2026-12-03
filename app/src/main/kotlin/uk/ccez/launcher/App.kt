@@ -31,6 +31,9 @@ class App : Application() {
 
     val apps by lazy { AppRepository(this, scope, launcherLog) }
 
+    /** When each app was used lately: the drawer's order. */
+    val use by lazy { AppUse(this, scope, launcherLog) }
+
     /** True while home is on screen (Control status; the overlay truce). */
     @Volatile var homeVisible: Boolean = false
 
@@ -46,6 +49,7 @@ class App : Application() {
         launcherLog.log("info", "start", "version" to BuildConfig.VERSION_NAME)
         Today.load(this)
         apps.start()
+        use.refresh()
         scope.launch { runCatching { Widgets.validate(this@App) } }
         seedPinsOnce()
         // Pins follow the apps: on every new app list (installs and

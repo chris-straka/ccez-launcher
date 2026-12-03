@@ -2,7 +2,7 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home, drawer (swipe up), hidden space (swipe right in the drawer),
+- Home, drawer (swipe up; apps used lately first, or A–Z), hidden space (swipe right in the drawer),
   search that also does sums and conversions.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is

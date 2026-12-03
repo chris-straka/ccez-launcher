@@ -29,6 +29,7 @@ object SettingDefs {
     val ALL: List<Def> = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
         Def("search.contacts", Kind.Bool, true, "Search contacts", "Search finds people too (needs the contacts permission)."),
+        Def("drawer.by_use", Kind.Bool, true, "Drawer by use", "The drawer puts apps used lately and often first, rarely used ones last, never used ones last in A–Z (off: A–Z). From Android's usage record when allowed (`appops set uk.ccez.launcher GET_USAGE_STATS allow`), else launches from here."),
         Def("hidden.biometric", Kind.Bool, false, "Fingerprint for hidden apps", "The hidden space asks for a fingerprint first."),
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),

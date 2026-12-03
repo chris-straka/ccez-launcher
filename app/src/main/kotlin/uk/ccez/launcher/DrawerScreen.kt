@@ -66,7 +66,7 @@ import androidx.fragment.app.FragmentActivity
 import kotlin.math.abs
 
 /**
- * Swipe up: the drawer (A–Z) with search at the top. Swipe right in it:
+ * Swipe up: the drawer (apps used lately first, or A–Z) with search at the top. Swipe right in it:
  * the hidden space — hidden apps and Private space, nowhere else, in
  * no search. Behind a fingerprint when its setting says so.
  */
@@ -154,8 +154,14 @@ import kotlin.math.abs
 
     val privateUser = app.apps.privateUser
     val shownNames by AppNames.shown.collectAsState()
-    val visible = remember(apps, layout.hidden, privateUser) {
-        apps.filter { it.key !in layout.hidden && it.user != privateUser }
+    val byUse = remember(settingsTick) { app.settings.bool("drawer.by_use") }
+    // Read once as the drawer opens (home's return read what's new): a list
+    // reordered under the finger would also scroll away from its top, since
+    // the grid follows its first app by key.
+    val opens = remember { app.use.opens.value }
+    val visible = remember(apps, layout.hidden, privateUser, byUse) {
+        val shown = apps.filter { it.key !in layout.hidden && it.user != privateUser }
+        if (byUse) UseRank.ordered(shown, opens, System.currentTimeMillis()) { it.id.pkg } else shown
     }
     val calc = remember(query) { Calc.eval(query) }
     val unit = remember(query) { Units.convert(query) }

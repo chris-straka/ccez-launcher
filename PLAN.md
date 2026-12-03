@@ -176,6 +176,19 @@ isn't installed there.
 
 ## Status
 
+2026-12-03: the drawer by use (owner: "the apps that I most recently use
+to hover the top of my app drawer and apps I rarely use to go to the
+bottom"). Each time an app came to the front in the past two weeks
+counts, worth half as much a day later (`UseRank`, AppUse.kt; back in the
+same app within a minute is one visit): apps used today or every day sit
+at the top, ones last used weeks ago near the bottom, never-used ones last
+in A–Z. From Android's usage record when allowed (it is on the owner's
+phone), else launches from here (kept on disk either way). Read on each
+return to home, only what's new; the drawer takes it as it opens and
+keeps that order while open (a reorder under the finger would also scroll
+the grid off its top). `drawer.by_use` (Settings "Drawer by use", default
+on) turns it back to A–Z. Search and the hidden space keep their order.
+
 2026-11-18 late: Ask answers on home (owner: "an AI chat that I can do
 right on the home screen that resets after a certain point of
 inactivty"). A question goes to ccez-llm's `AskService` (a bound

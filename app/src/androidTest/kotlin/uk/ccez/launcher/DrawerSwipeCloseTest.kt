@@ -86,7 +86,7 @@ class DrawerSwipeCloseTest {
     /** Times home's swipe down asked for the notifications shade, in the log's recent lines. */
     private fun shadeAsks() = App.instance.launcherLog.tail(400).lines().count { "\"event\":\"shade" in it }
 
-    /** The drawer's A–Z list (the grid that scrolls). */
+    /** The drawer's list (the grid that scrolls). */
     private fun list(): SemanticsNodeInteraction =
         rule.onNode(hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("drawer-grid")))
 

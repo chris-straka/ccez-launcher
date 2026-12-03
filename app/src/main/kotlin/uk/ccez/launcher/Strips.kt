@@ -200,9 +200,7 @@ object LastApp {
      * Six hours, not days: this runs on every return to home.
      */
     private fun used(ctx: android.content.Context, launchable: Set<String>): String? = runCatching {
-        val ops = ctx.getSystemService(android.app.AppOpsManager::class.java)
-        val mode = ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), ctx.packageName)
-        if (mode != android.app.AppOpsManager.MODE_ALLOWED) return null
+        if (!usageAccess(ctx)) return null
         val usm = ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
         val events = usm.queryEvents(now - 6 * 3600_000L, now)

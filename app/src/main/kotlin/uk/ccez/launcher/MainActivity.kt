@@ -284,6 +284,8 @@ class MainActivity : FragmentActivity() {
         }
         Updater.maybe(this)
         AppNames.maybeRefresh(this)
+        // What was used while home was away, before the drawer opens.
+        App.instance.use.refresh()
     }
 
     override fun onPause() {
