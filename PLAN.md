@@ -190,6 +190,9 @@ the grid off its top). `drawer.by_use` (Settings "Drawer by use", default
 on) turns it back to A–Z. Search and the hidden space keep their order.
 Released as v0.1.82: v0.1.81 was tagged on a fleet snapshot commit
 (9483873, not on main), so main's own 81st commit couldn't take that number.
+Checked on the owner's phone (the usage record read in 37–60 ms, 43 apps;
+used apps on top, never-used ones last in A–Z). Unit tests 67, UI tests 40
+(fleet, a fresh emulator), all pass.
 
 2026-11-18 late: Ask answers on home (owner: "an AI chat that I can do
 right on the home screen that resets after a certain point of
