@@ -176,6 +176,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-04: rebuilt on ccez-keys 0602781 (ccez-lang-core v0.2.2): a
+Japanese word is saved and looked up under one spelling whatever the
+script (ねこ → 猫, 下さい → ください), as in every other app.
+
 2026-12-03: the drawer by use (owner: "the apps that I most recently use
 to hover the top of my app drawer and apps I rarely use to go to the
 bottom"). Each time an app came to the front in the past two weeks
