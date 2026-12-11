@@ -161,7 +161,12 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
         time = remember(now, spoken) { ClockWords.time(spoken, now) }
         date = remember(now, spoken) { ClockWords.date(spoken, now.toLocalDate()) }
     } else {
-        time = remember(now) { now.format(DateTimeFormatter.ofPattern("H:mm")) }
+        // The phone's own 12/24-hour setting, read each minute so a change
+        // there shows by the next tick.
+        time = remember(now) {
+            val pattern = if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm a"
+            now.format(DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
+        }
         date = remember(now) {
             now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH))
         }
@@ -171,6 +176,25 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
     // far: past 1.3x it would wrap a four-digit time.
     val fontScale = LocalDensity.current.fontScale
     val cap = if (fontScale > 1.3f) 1.3f / fontScale else 1f
+    // AM/PM rides small beside the digits, so a 12-hour time is no wider
+    // than a 24-hour one.
+    val shown = remember(time, spoken, cap) {
+        val cut = time.lastIndexOf(' ')
+        if (spoken != null || cut < 0) {
+            androidx.compose.ui.text.AnnotatedString(time)
+        } else {
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(time.substring(0, cut))
+                pushStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        fontSize = 26.sp * cap, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp,
+                    ),
+                )
+                append(time.substring(cut))
+                pop()
+            }
+        }
+    }
     Column(
         Modifier.fillMaxWidth().padding(top = 40.dp, start = Look.margin, end = Look.margin)
             .pointerInput(Unit) {
@@ -184,7 +208,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
             .testTag("clock"),
     ) {
         Text(
-            time, color = Palette.fg,
+            shown, color = Palette.fg,
             fontSize = (if (spoken != null) 34f else 76f).sp * cap,
             lineHeight = (if (spoken != null) 40f else 80f).sp * cap,
             fontWeight = if (spoken != null) FontWeight.Light else FontWeight.Thin,
