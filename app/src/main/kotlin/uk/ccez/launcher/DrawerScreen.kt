@@ -39,12 +39,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,20 +65,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Swipe up: the drawer (apps used lately first, or A–Z) with search at the top. Swipe right in it:
  * the hidden space — hidden apps and Private space, nowhere else, in
- * no search. Behind a fingerprint when its setting says so.
+ * no search. Behind a fingerprint when its setting says so, asked again
+ * each time the launcher has been left.
  */
 @Composable fun DrawerScreen(
     onClose: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
 ) {
+    // Back goes one step at a time (owner, 2026-12-11): out of the hidden
+    // space to the list, a typed search cleared (DrawerPage), then closed.
+    // The later a handler is added, the sooner it is asked.
     BackHandler(onBack = onClose)
     val pager = rememberPagerState(initialPage = 1, pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = pager.currentPage == 0) { scope.launch { pager.animateScrollToPage(1) } }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(pager.currentPage) {
         if (pager.currentPage == 0) keyboard?.hide()
@@ -85,7 +97,7 @@ import kotlin.math.abs
         if (page == 0) {
             HiddenPage(onLaunch = onLaunch, onMenu = onMenu)
         } else {
-            DrawerPage(onClose = onClose, onLaunch = onLaunch, onMenu = onMenu)
+            DrawerPage(inFront = pager.currentPage == 1, onClose = onClose, onLaunch = onLaunch, onMenu = onMenu)
         }
     }
 }
@@ -137,6 +149,8 @@ import kotlin.math.abs
 }
 
 @Composable private fun DrawerPage(
+    /** This page is the one showing (not the hidden space beside it). */
+    inFront: Boolean,
     onClose: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
@@ -147,6 +161,8 @@ import kotlin.math.abs
     val layout by app.layout.data.collectAsState()
     val settingsTick by app.settings.version.collectAsState()
     var query by remember { mutableStateOf("") }
+    // Back with a search typed clears it; the next one closes the drawer.
+    BackHandler(enabled = inFront && query.isNotEmpty()) { query = "" }
     // Opening the drawer leaves search alone: no focus, no keyboard
     // (owner, 2026-11-12). A tap on the field brings both.
     val keyboard = LocalSoftwareKeyboardController.current
@@ -270,9 +286,26 @@ import kotlin.math.abs
     }
 }
 
-@Composable private fun HiddenPage(
+/** The hidden space's lock, when its fingerprint setting is on: opened by a fingerprint, shut again by leaving. */
+class HiddenLock {
+    var unlocked by mutableStateOf(false)
+}
+
+/** Whether the phone can ask for a fingerprint or its screen lock (without either, the space has no lock). */
+@Composable private fun rememberCanAuthenticate(): Boolean {
+    val ctx = LocalContext.current
+    return remember {
+        BiometricManager.from(ctx).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+}
+
+@Composable internal fun HiddenPage(
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
+    lock: HiddenLock = remember { HiddenLock() },
+    canAuthenticate: Boolean = rememberCanAuthenticate(),
 ) {
     val app = App.instance
     val ctx = LocalContext.current
@@ -280,13 +313,16 @@ import kotlin.math.abs
     val layout by app.layout.data.collectAsState()
     val settingsTick by app.settings.version.collectAsState()
     val gateOn = remember(settingsTick) { app.settings.bool("hidden.biometric") }
-    var unlocked by remember { mutableStateOf(false) }
-    val canBiometric = remember {
-        BiometricManager.from(ctx).canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-        ) == BiometricManager.BIOMETRIC_SUCCESS
+    // Unlocked only while the launcher stays in front (owner, 2026-12-11):
+    // a hidden app opened, another app, Recents or the screen going off
+    // locks it again. It used to stay open as long as the drawer did.
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, lock) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) lock.unlocked = false }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    val locked = gateOn && canBiometric && !unlocked
+    val locked = gateOn && canAuthenticate && !lock.unlocked
 
     fun askFingerprint() {
         val activity = ctx as? FragmentActivity ?: return
@@ -295,7 +331,7 @@ import kotlin.math.abs
             ContextCompat.getMainExecutor(ctx),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    unlocked = true
+                    lock.unlocked = true
                     app.launcherLog.log("info", "hidden-unlocked")
                 }
                 override fun onAuthenticationError(code: Int, msg: CharSequence) {

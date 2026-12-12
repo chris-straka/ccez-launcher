@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -139,6 +140,47 @@ class HomeGesturesTest {
         rule.waitUntil(timeoutMillis = 5_000) { !drawerOpen() }
         assertStillHome()
         pressBack()
+        assertStillHome()
+    }
+
+    /**
+     * Back straight to the launcher's own handlers, in the order Android
+     * asks them (a keyboard that is up takes a key press for itself first).
+     */
+    private fun backStep() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    // Owner, 2026-12-11: back with a search typed closed the whole drawer.
+    @Test fun backClearsATypedSearchThenClosesTheDrawer() {
+        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
+        rule.onNodeWithTag("search").performTextInput("2+3")
+        rule.onNodeWithTag("result-calc").assertIsDisplayed()
+        backStep()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("result-calc").fetchSemanticsNodes().isEmpty() }
+        assertTrue("the first back only clears the search", drawerOpen())
+        rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
+        backStep()
+        rule.waitUntil(timeoutMillis = 5_000) { !drawerOpen() }
+        assertStillHome()
+    }
+
+    // And from the hidden space it went straight home, past the drawer's list.
+    @Test fun backFromTheHiddenSpaceGoesToTheListThenHome() {
+        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
+        rule.onNodeWithTag("drawer-grid").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("hidden").assertIsDisplayed()
+        backStep()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("hidden").fetchSemanticsNodes().isEmpty() || drawerOpen() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
+        rule.onNodeWithTag("search").assertIsDisplayed()
+        backStep()
+        rule.waitUntil(timeoutMillis = 5_000) { !drawerOpen() }
         assertStillHome()
     }
 

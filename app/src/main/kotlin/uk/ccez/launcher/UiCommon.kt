@@ -256,6 +256,33 @@ sealed class MenuAction {
 }
 
 /**
+ * What an app's menu offers, in order, by where the app was held. Pure, so
+ * the rows are tested without a screen. An app already on home has no pin
+ * row at all, and a system app no Uninstall: Android can't remove one (its
+ * updates come off from App info). Owner, 2026-12-11.
+ */
+object AppMenu {
+    enum class Place { Drawer, Hidden, Home, Folder }
+    enum class Row { Pin, Hide, Unhide, Unpin, TakeOut, WordFirst, Shortcuts, Info, Uninstall }
+
+    fun rows(place: Place, pinned: Boolean, system: Boolean): List<Row> = buildList {
+        when (place) {
+            Place.Drawer -> {
+                if (!pinned) add(Row.Pin)
+                add(Row.Hide)
+            }
+            Place.Hidden -> add(Row.Unhide)
+            Place.Home -> add(Row.Unpin)
+            Place.Folder -> add(Row.TakeOut)
+        }
+        add(Row.WordFirst)
+        add(Row.Shortcuts)
+        add(Row.Info)
+        if (!system) add(Row.Uninstall)
+    }
+}
+
+/**
  * A menu's card: raised a step off black, in with a short scale and fade
  * (the window's own fade carries it out). Back or a tap outside closes it.
  */
@@ -365,17 +392,52 @@ sealed class MenuAction {
         else -> null
     }
 
+    val place = when (target) {
+        is MenuTarget.DrawerApp -> AppMenu.Place.Drawer
+        is MenuTarget.HiddenApp -> AppMenu.Place.Hidden
+        is MenuTarget.HomeApp -> AppMenu.Place.Home
+        is MenuTarget.FolderItem -> AppMenu.Place.Folder
+        else -> null
+    }
     MenuSurface(onDismiss = onDismiss, title = title, icon = icon) {
-        when (target) {
-            is MenuTarget.DrawerApp -> {
-                if (pinned) MenuRow("Pinned", "menu-pinned", color = Palette.dim) {}
-                else MenuRow("Pin to home", "menu-pin") { onAction(MenuAction.PinApp(target.entry)) }
-                MenuRow("Hide", "menu-hide") { onAction(MenuAction.Hide(target.entry)) }
+        if (entry != null && place != null) {
+            // An app: its rows by where it was held (AppMenu.rows).
+            for (row in AppMenu.rows(place, pinned, entry.system)) when (row) {
+                AppMenu.Row.Pin -> MenuRow("Pin to home", "menu-pin") { onAction(MenuAction.PinApp(entry)) }
+                AppMenu.Row.Hide -> MenuRow("Hide", "menu-hide") { onAction(MenuAction.Hide(entry)) }
+                AppMenu.Row.Unhide -> MenuRow("Unhide", "menu-unhide") { onAction(MenuAction.Unhide(entry)) }
+                AppMenu.Row.Unpin -> if (target is MenuTarget.HomeApp) MenuRow("Unpin", "menu-unpin") {
+                    onAction(MenuAction.Unpin(target.index, Pin.App(entry.id)))
+                }
+                AppMenu.Row.TakeOut -> if (target is MenuTarget.FolderItem) MenuRow("Take out", "menu-takeout") {
+                    onAction(MenuAction.RemoveFromFolder(target.folderId, target.index))
+                }
+                AppMenu.Row.WordFirst -> MenuRow("Word first", "menu-gate", trailing = if (gated) "On" else "Off") {
+                    onAction(MenuAction.ToggleGate(entry, !gated))
+                }
+                AppMenu.Row.Shortcuts -> {
+                    if (shortcuts.isNotEmpty()) Hairline(Modifier.padding(vertical = 6.dp))
+                    for (si in shortcuts) {
+                        val label = si.shortLabel?.toString().orEmpty().ifBlank { si.id }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                MenuRow(label, "menu-shortcut") { onAction(MenuAction.StartShortcut(entry, si)) }
+                            }
+                            IconAction(
+                                LauncherIcons.Pin, "Pin $label", Modifier.padding(end = 8.dp).testTag("menu-pin-shortcut"),
+                                tint = Palette.dim,
+                            ) { onAction(MenuAction.PinShortcut(entry, si)) }
+                        }
+                    }
+                }
+                AppMenu.Row.Info -> {
+                    Hairline(Modifier.padding(vertical = 6.dp))
+                    MenuRow("App info", "menu-info") { onAction(MenuAction.Info(entry)) }
+                }
+                AppMenu.Row.Uninstall -> MenuRow("Uninstall", "menu-uninstall") { onAction(MenuAction.Uninstall(entry)) }
             }
-            is MenuTarget.HiddenApp -> MenuRow("Unhide", "menu-unhide") { onAction(MenuAction.Unhide(target.entry)) }
-            is MenuTarget.HomeApp -> MenuRow("Unpin", "menu-unpin") {
-                onAction(MenuAction.Unpin(target.index, Pin.App(target.entry.id)))
-            }
+        } else when (target) {
+            // A shortcut, a folder, or an app that is no longer listed.
             is MenuTarget.HomeShortcut -> MenuRow("Unpin", "menu-unpin") { onAction(MenuAction.Unpin(target.index, target.pin)) }
             is MenuTarget.HomeGone -> MenuRow("Unpin", "menu-unpin") { onAction(MenuAction.Unpin(target.index, target.pin)) }
             is MenuTarget.HomeFolder -> {
@@ -385,27 +447,7 @@ sealed class MenuAction {
             is MenuTarget.FolderItem -> MenuRow("Take out", "menu-takeout") {
                 onAction(MenuAction.RemoveFromFolder(target.folderId, target.index))
             }
-        }
-        if (entry != null) {
-            MenuRow("Word first", "menu-gate", trailing = if (gated) "On" else "Off") {
-                onAction(MenuAction.ToggleGate(entry, !gated))
-            }
-            if (shortcuts.isNotEmpty()) Hairline(Modifier.padding(vertical = 6.dp))
-            for (si in shortcuts) {
-                val label = si.shortLabel?.toString().orEmpty().ifBlank { si.id }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        MenuRow(label, "menu-shortcut") { onAction(MenuAction.StartShortcut(entry, si)) }
-                    }
-                    IconAction(
-                        LauncherIcons.Pin, "Pin $label", Modifier.padding(end = 8.dp).testTag("menu-pin-shortcut"),
-                        tint = Palette.dim,
-                    ) { onAction(MenuAction.PinShortcut(entry, si)) }
-                }
-            }
-            Hairline(Modifier.padding(vertical = 6.dp))
-            MenuRow("App info", "menu-info") { onAction(MenuAction.Info(entry)) }
-            MenuRow("Uninstall", "menu-uninstall") { onAction(MenuAction.Uninstall(entry)) }
+            else -> Unit
         }
     }
 

@@ -3,8 +3,11 @@
 An Android home screen built around learning languages (see `PLAN.md`).
 
 - Home, drawer (swipe up; apps used lately first, or A–Z; swipe down at
-  its top or back closes it), hidden space (swipe right in the drawer),
-  search that also does sums and conversions. Back on home does nothing.
+  its top closes it), hidden space (swipe right in the drawer; its
+  fingerprint lock, when on, shuts again whenever the launcher is left),
+  search that also does sums and conversions. Back goes one step: out of
+  the hidden space, a typed search cleared, the drawer closed; on home it
+  does nothing.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
   re-written in Kotlin.

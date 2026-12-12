@@ -51,11 +51,15 @@ with search (apps, contacts, settings pages, calculator, units; Enter
 launches the top app). Opening the drawer leaves search unfocused and
 the keyboard down; a tap on the field brings both (owner, 2026-11-12); a
 swipe down with the drawer's list at its top closes it (owner,
-2026-11-26); back closes whatever is open (the drawer, the hidden space,
-Settings, a folder or menu, the Ask panel) and does nothing on home; the
-home button shows home plain (an open folder or menu closes); app shortcuts on a hold
+2026-11-26); back goes one step at a time (owner, 2026-12-11): out of
+the hidden space to the drawer's list, a typed search cleared, then the
+drawer closed (Settings, a folder or menu and the Ask panel close on it
+too), and does nothing on home; the home button shows home plain (an open
+folder or menu closes); an app's menu has only rows that do something (no
+"Pinned" for an app already on home, no Uninstall for a system app); app shortcuts on a hold
 and pinned on home; hidden apps live only in the hidden space (swipe
-right in the drawer, fingerprint when set; a Private space profile shows
+right in the drawer, fingerprint when set, asked again each time the
+launcher was left; a Private space profile shows
 there too, locked ones with an Unlock row); swipe down pulls the shade
 (status-bar call, verified on the emulator); double-tap to lock through
 a small accessibility service, only when turned on. Still open from this
@@ -180,6 +184,33 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-11, later: three of the review's design notes, each with the
+owner's yes that day. (1) Back in the drawer goes one step at a time: with
+a search typed it clears the search and the next one closes the drawer
+(it closed the drawer whole); from the hidden space it goes to the
+drawer's list, then home (it went straight home; nothing here recorded
+that as wanted). (2) The hidden space, with its fingerprint setting on,
+locks again whenever the launcher is left: a hidden app opened, another
+app, Recents, the screen off (`HiddenLock`, shut on the activity's stop;
+it stayed open as long as the drawer did, through a hidden app opened and
+closed). Something over the launcher that doesn't take its place, the
+fingerprint prompt included, leaves it open. (3) An app's menu has no row
+that does nothing: no grey "Pinned" for an app already on home, no
+Uninstall for a system app (Android can't remove one; its updates come off
+from App info). The rows are a list now (`AppMenu.rows`, unit-tested).
+Checked on the emulator with real edge swipes and, for the lock, a PIN set
+for the check and Android's own prompt: unlocked, a hidden app opened,
+back, locked. UI tests backClearsATypedSearchThenClosesTheDrawer,
+backFromTheHiddenSpaceGoesToTheListThenHome (HomeGesturesTest) and
+HiddenLockTest; unit tests AppMenuTest. Not checked: a fingerprint on the
+S24. Unit tests 70, UI tests 47 (`scripts/check.sh` on launcher_avd), all
+pass, the perf gate with them this time (cold start 522 ms, return to home
+124 ms, z quieter for a moment). A first run of the gates lost one UI
+test, the server field's in ReviewFixesTest, to Compose's own
+"performMeasureAndLayout called during measure layout" under load: alone
+it passed three times of three, and the second full run was clean. Built
+on ccez-keys 2e24454. Released as v0.1.88.
 
 2026-12-11: the owner's report and a review. "I can swipe left on the
 launcher and it will close nothing which is weird. Like it plays the swipe
