@@ -141,7 +141,7 @@ data class LayoutData(
     }
 }
 
-class LayoutStore(dir: File, private val log: LauncherLog) {
+class LayoutStore(dir: File, private val log: LauncherLog, private val onSaveFailure: () -> Unit = {}) {
     private val file = File(dir, "layout.json")
     /** The layout as it was before the last save: the fallback for a bad file. */
     private val backup = File(dir, "layout.json.bak")
@@ -166,8 +166,9 @@ class LayoutStore(dir: File, private val log: LauncherLog) {
             } catch (e: Exception) {
                 // Kept for a look, never overwritten by the next one.
                 val bad = File(file.parentFile, "layout.json.bad-${System.currentTimeMillis()}")
-                log.log("error", "layout-bad-file", "error" to e.toString(), "kept" to bad.name)
-                runCatching { file.renameTo(bad) }
+                val kept = file.isFile && runCatching { file.renameTo(bad) }.getOrDefault(false)
+                log.log("error", "layout-bad-file", "cause" to e.javaClass.simpleName,
+                    "kept" to if (kept) bad.name else file.name)
             }
         }
         if (!backup.exists()) {
@@ -184,8 +185,17 @@ class LayoutStore(dir: File, private val log: LauncherLog) {
     }
 
     private fun save(d: LayoutData) {
-        // The file as it stands is the last good save: kept as the fallback.
-        if (file.exists()) runCatching { writeSafely(backup, file.readText()) }
+        // Never replace a usable fallback with an unreadable primary. A failed
+        // backup or quarantine must leave the original intact for the next try.
+        if (file.exists()) {
+            val text = file.readText()
+            if (runCatching { LayoutData.parse(text) }.isSuccess) {
+                writeSafely(backup, text)
+            } else {
+                val recovery = File(file.parentFile, "layout.json.bad-${java.util.UUID.randomUUID()}")
+                java.nio.file.Files.copy(file.toPath(), recovery.toPath())
+            }
+        }
         writeSafely(file, d.toJson())
     }
 
@@ -212,8 +222,10 @@ class LayoutStore(dir: File, private val log: LauncherLog) {
                 save(next)
                 failed = null
             } catch (e: Exception) {
+                val report = failed == null
                 failed = e
-                runCatching { log.log("error", "layout-save-failed", "error" to e.toString()) }
+                runCatching { log.log("error", "layout-save-failed", "cause" to e.javaClass.simpleName) }
+                if (report) onSaveFailure()
             }
         }
     }

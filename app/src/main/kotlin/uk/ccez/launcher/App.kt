@@ -18,7 +18,13 @@ class App : Application() {
 
     val launcherLog by lazy { LauncherLog(dir) }
     val settings by lazy { LauncherSettings(dir, launcherLog) }
-    val layout by lazy { LayoutStore(dir, launcherLog) }
+    val layout by lazy {
+        LayoutStore(dir, launcherLog) {
+            android.os.Handler(mainLooper).post {
+                android.widget.Toast.makeText(applicationContext, "Home layout couldn’t be saved", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     /** Background work. A failure is logged, never a dead home screen. */
     val scope = CoroutineScope(

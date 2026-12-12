@@ -38,6 +38,40 @@ class LayoutStoreTest {
         assertTrue(d.listFiles()!!.any { it.name.startsWith("layout.json.bad-") })
     }
 
+    @Test fun aDamagedPrimaryCannotPoisonTheWorkingBackup() {
+        val d = dir()
+        val store = LayoutStore(d, LauncherLog(d))
+        store.update { it.pins.add(horloge) }
+        store.flush()
+        store.update { it.pins.add(karte) }
+        store.flush()
+        val primary = File(d, "layout.json")
+        val backup = File(d, "layout.json.bak")
+        val previous = backup.readText()
+        primary.writeText("{")
+        store.update { it.pins.remove(karte) }
+        store.flush()
+        assertEquals(previous, backup.readText())
+        assertTrue(d.listFiles()!!.any { it.name.startsWith("layout.json.bad-") && it.readText() == "{" })
+        assertEquals(listOf<Pin>(horloge), LayoutStore(d, LauncherLog(d)).data.value.pins)
+    }
+
+    @Test fun failedBackupKeepsThePrimaryAndIsRetried() {
+        val d = dir()
+        val store = LayoutStore(d, LauncherLog(d))
+        store.update { it.pins.add(horloge) }
+        store.flush()
+        val block = File(d, "layout.json.bak")
+        check(block.mkdir())
+        store.update { it.pins.add(karte) }
+        assertTrue(runCatching { store.flush() }.isFailure)
+        assertEquals(listOf<Pin>(horloge), LayoutStore(d, LauncherLog(d)).data.value.pins)
+        check(block.delete())
+        store.update { }
+        store.flush()
+        assertEquals(listOf<Pin>(horloge, karte), LayoutStore(d, LauncherLog(d)).data.value.pins)
+    }
+
     @Test fun nothingToFallBackToSeedsAgain() {
         val d = dir()
         File(d, "layout.json").writeText("{ pas du json")

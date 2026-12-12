@@ -122,23 +122,27 @@ class LauncherSettings(dir: File, private val log: LauncherLog) {
         val parsed: Any = if (d.kind == SettingDefs.Kind.Text && !jsonValue.trimStart().startsWith("\"")) jsonValue
             else runCatching { org.json.JSONTokener(jsonValue).nextValue() }.getOrDefault(jsonValue)
         val v = SettingDefs.checked(d, parsed)
-        values[key] = v
-        save()
-        version.value += 1
-        log.log("info", "setting", "key" to key, "value" to v.toString())
+        persist(values + (key to v))
+        log.log("info", "setting", "key" to key)
         return if (v is String) JSONObject.quote(v) else v.toString()
     }
 
     @Synchronized fun replaceAll(checkedValues: Map<String, Any>) {
+        persist(checkedValues)
+    }
+
+    private fun persist(next: Map<String, Any>) {
+        writeSafely(file, encode(next))
         values.clear()
-        values.putAll(checkedValues)
-        save()
+        values.putAll(next)
         version.value += 1
     }
 
-    @Synchronized fun toJson(): String {
+    @Synchronized fun toJson(): String = encode(values)
+
+    private fun encode(source: Map<String, Any>): String {
         val o = JSONObject()
-        for (d in SettingDefs.ALL) o.put(d.key, values[d.key] ?: d.default)
+        for (d in SettingDefs.ALL) o.put(d.key, source[d.key] ?: d.default)
         return o.toString(2)
     }
 
@@ -157,7 +161,6 @@ class LauncherSettings(dir: File, private val log: LauncherLog) {
         }
     }
 
-    @Synchronized private fun save() = writeSafely(file, toJson())
 
     private fun watch() {
         runCatching {

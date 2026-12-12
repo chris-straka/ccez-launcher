@@ -48,13 +48,15 @@ class LauncherLog(dir: File) {
  */
 internal fun writeSafely(file: File, text: String) {
     file.parentFile?.mkdirs()
-    val tmp = File(file.parentFile, file.name + ".tmp")
-    java.io.FileOutputStream(tmp).use { out ->
-        out.write(text.toByteArray())
-        out.fd.sync()
-    }
-    if (!tmp.renameTo(file)) {
-        file.writeText(text)
+    val tmp = File.createTempFile("save-", ".tmp", requireNotNull(file.parentFile))
+    try {
+        tmp.outputStream().use { out ->
+            out.write(text.toByteArray())
+            out.fd.sync()
+        }
+        java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } finally {
         tmp.delete()
     }
 }

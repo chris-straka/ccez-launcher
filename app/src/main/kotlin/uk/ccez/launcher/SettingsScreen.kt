@@ -115,6 +115,15 @@ import androidx.compose.ui.unit.sp
 
 @Composable private fun SettingRow(def: SettingDefs.Def, tick: Int) {
     val app = App.instance
+    fun commit(value: String) {
+        try {
+            app.settings.set(def.key, value)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(app, "Couldn’t save this setting", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        app.settingsChanged()
+    }
     if (def.kind == SettingDefs.Kind.Text) {
         var text by androidx.compose.runtime.remember(tick, def.key) {
             androidx.compose.runtime.mutableStateOf(app.settings.get(def.key) as String)
@@ -129,7 +138,7 @@ import androidx.compose.ui.unit.sp
             fun save() {
                 val v = text.trim()
                 if (v == app.settings.get(def.key)) return
-                runCatching { app.settings.set(def.key, org.json.JSONObject.quote(v)); app.settingsChanged() }
+                commit(org.json.JSONObject.quote(v))
             }
             // And when Settings goes (Back, or the home button, which shows
             // home): a focused field never hears it lost focus then.
@@ -167,7 +176,7 @@ import androidx.compose.ui.unit.sp
                 val v = remember(tick, def.key) { app.settings.bool(def.key) }
                 Switch(
                     checked = v,
-                    onCheckedChange = { app.settings.set(def.key, it.toString()); app.settingsChanged() },
+                    onCheckedChange = { commit(it.toString()) },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Palette.fg,
                         checkedTrackColor = Palette.accent,
@@ -181,13 +190,13 @@ import androidx.compose.ui.unit.sp
                 IconAction(
                     LauncherIcons.Remove, "Fewer", Modifier.testTag("less:${def.key}"),
                     tint = if (v > k.min) Palette.accent else Palette.faint,
-                    onClick = if (v > k.min) ({ app.settings.set(def.key, (v - 1).toString()); app.settingsChanged() }) else null,
+                    onClick = if (v > k.min) ({ commit((v - 1).toString()) }) else null,
                 )
                 Text(v.toString(), color = Palette.fg, fontSize = 16.sp)
                 IconAction(
                     LauncherIcons.Add, "More", Modifier.testTag("more:${def.key}"),
                     tint = if (v < k.max) Palette.accent else Palette.faint,
-                    onClick = if (v < k.max) ({ app.settings.set(def.key, (v + 1).toString()); app.settingsChanged() }) else null,
+                    onClick = if (v < k.max) ({ commit((v + 1).toString()) }) else null,
                 )
             }
             SettingDefs.Kind.Text -> Unit

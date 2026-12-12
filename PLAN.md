@@ -185,6 +185,10 @@ isn't installed there.
 
 ## Status
 
+Layout saves verify the previous file before rotating the backup. A failed rotation
+leaves the primary intact, and later changes retry the save.
+
+
 My apps opens from Settings or `launcher my-apps`. It uses the private Dash
 directory when available, caches the last response and can open visible
 personal-profile entries through the same gate as the drawer.
