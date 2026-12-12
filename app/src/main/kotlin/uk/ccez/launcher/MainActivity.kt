@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.delay
 
-enum class Screen { HOME, DRAWER, SETTINGS, DASH }
+enum class Screen { HOME, DRAWER, SETTINGS, DASH, MY_APPS }
 
 /**
  * The drawer rises a little as it fades in and sinks back as it goes;
@@ -156,7 +156,9 @@ class MainActivity : FragmentActivity() {
                                     onLaunch = launch,
                                     onMenu = openMenu,
                                 )
+                                Screen.MY_APPS -> MyAppsScreen(onBack = { screen = Screen.SETTINGS }, onLaunch = launch)
                                 Screen.SETTINGS -> SettingsScreen(
+                                    onMyApps = { screen = Screen.MY_APPS },
                                     onBack = { screen = Screen.HOME },
                                     onSetHome = { requestHomeRole(this@MainActivity) },
                                     onAddWidget = { startAddWidget() },
@@ -210,6 +212,7 @@ class MainActivity : FragmentActivity() {
         return when (asked) {
             "drawer" -> Screen.DRAWER
             "dash" -> Screen.DASH
+            "my-apps" -> Screen.MY_APPS
             else -> Screen.HOME
         }
     }

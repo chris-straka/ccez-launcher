@@ -185,6 +185,10 @@ isn't installed there.
 
 ## Status
 
+My apps opens from Settings or `launcher my-apps`. It uses the private Dash
+directory when available, caches the last response and can open visible
+personal-profile entries through the same gate as the drawer.
+
 2026-12-11, later: three of the review's design notes, each with the
 owner's yes that day. (1) Back in the drawer goes one step at a time: with
 a search typed it clears the search and the next one closes the drawer

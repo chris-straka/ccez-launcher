@@ -134,6 +134,9 @@ class AgentCommandsTest {
     }
 
     @Test fun drawerAndHomeCommandsSwitchTheScreen() {
+        ok("my-apps")
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("my-apps").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("my-apps").assertIsDisplayed()
         ok("drawer")
         rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("drawer").fetchSemanticsNodes().isNotEmpty() }
         ok("home")

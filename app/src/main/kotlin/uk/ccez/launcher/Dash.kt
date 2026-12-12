@@ -164,6 +164,8 @@ object Dash {
     private fun log(level: String, event: String, vararg ctx: Pair<String, Any?>) =
         App.instance.launcherLog.log(level, event, *ctx)
 
+    fun directory(): String = call("GET", "/apps")
+
     private fun call(method: String, path: String): String {
         val c = URL(server() + path).openConnection() as HttpURLConnection
         c.requestMethod = method

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
     onBack: () -> Unit,
     onSetHome: () -> Unit,
     onAddWidget: () -> Unit = {},
+    onMyApps: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     val app = App.instance
@@ -62,6 +63,9 @@ import androidx.compose.ui.unit.sp
                     if (isHome) "This launcher" else "Not this launcher",
                     "setting-home",
                 ) { onSetHome() }
+            }
+            item {
+                SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
             items(SettingDefs.ALL, key = { it.key }) { def ->
                 SettingRow(def, tick)

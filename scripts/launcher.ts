@@ -15,7 +15,7 @@
 //   folder <name> <app> <app>…   (makes it, or adds to it)
 //   unfolder <name>   rename-folder <old> <new>
 //   gate <app> on|off         ("Word first" before the app)
-//   open <app>   home   drawer   dash
+//   open <app>   home   drawer   dash   my-apps
 //   shortcuts <app> [--json]  pin-shortcut <app> <shortcut id|label> [--at N]
 // <app> is a label (any case, a unique prefix will do), a package or a key
 // (pkg/activity@user, as `apps` prints it). A name that fits several lists
@@ -218,7 +218,7 @@ launcher unfolder <name>
 launcher rename-folder <old> <new>
 launcher gate <app> on|off
 launcher open <app>
-launcher home | drawer | dash
+launcher home | drawer | dash | my-apps
 launcher shortcuts <app> [--json]
 launcher pin-shortcut <app> <shortcut id|label> [--at N]
 <app>: label (any case, unique prefix), package or key. N: row position, 0 first.
@@ -295,6 +295,7 @@ function layout(cmd: string | undefined, words: string[]): void {
     case "open": need(rest, 1, "open <app>"); console.log(agent("open", { app: joined })); break;
     case "home": console.log(agent("home")); break;
     case "drawer": console.log(agent("drawer")); break;
+    case "my-apps": console.log(agent("my-apps")); break;
     case "dash": console.log(agent("dash")); break;
     case "shortcuts": {
       need(rest, 1, "shortcuts <app>");

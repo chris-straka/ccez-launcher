@@ -67,6 +67,11 @@ echo "== install as home"
 sleep 3
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/home.png" || true
 
+"$ADB" -s "$SERIAL" shell am start -W -n uk.ccez.launcher/.MainActivity --es uk.ccez.launcher.SCREEN my-apps >/dev/null
+sleep 2
+"$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/my-apps.png"
+"$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
+
 echo "== UI tests"
 STALL="${STALL_SEC:-300}"
 "$ADB" -s "$SERIAL" shell am instrument -w -r uk.ccez.launcher.test/androidx.test.runner.AndroidJUnitRunner \
