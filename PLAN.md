@@ -49,7 +49,11 @@ frame); swipe up anywhere on home (over the pins, the strips and the Ask
 field too; a hold is the pin's lift, never the drawer) opens the drawer
 with search (apps, contacts, settings pages, calculator, units; Enter
 launches the top app). Opening the drawer leaves search unfocused and
-the keyboard down; a tap on the field brings both (owner, 2026-11-12); app shortcuts on a hold
+the keyboard down; a tap on the field brings both (owner, 2026-11-12); a
+swipe down with the drawer's list at its top closes it (owner,
+2026-11-26); back closes whatever is open (the drawer, the hidden space,
+Settings, a folder or menu, the Ask panel) and does nothing on home; the
+home button shows home plain (an open folder or menu closes); app shortcuts on a hold
 and pinned on home; hidden apps live only in the hidden space (swipe
 right in the drawer, fingerprint when set; a Private space profile shows
 there too, locked ones with an Unlock row); swipe down pulls the shade
@@ -113,8 +117,9 @@ or another app's pin request, configure when asked, hold to remove;
 restores rebind by provider). Blocked, written here plainly: ccez-tube
 exposes no cross-app state (no control provider, no custom scheme —
 checked in `~/SWE/ccez-tube` 2026-11-11), so "the last video at its
-place" ships as a Continue strip that opens ccez-tube (which resumes
-itself), and "minutes listened" is not shown. Both need a small
+place" ships as a Continue strip for the app used last (since 2026-11-14:
+Android's usage record, else the last app opened from here; ccez-tube
+resumes itself), and "minutes listened" is not shown. Both need a small
 read-only surface in ccez-tube (a `content call` like this app's
 Control) — outside this repo. The Ask deep link is verified only to
 the point of a clean "not installed" log on the emulator; ccez-llm
@@ -175,6 +180,33 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-11: the owner's report and a review. "I can swipe left on the
+launcher and it will close nothing which is weird. Like it plays the swipe
+animation and takes me to the same page I was just on": home had no back
+handler of its own, so Android took a back swipe on home for "leave this
+app", played its close animation, finished the activity and started home
+again. Home now always holds one (MainActivity): back does nothing on
+home, and the drawer, the hidden space, Settings, a folder or menu and the
+Ask panel still close on it first. On the emulator with real edge swipes:
+before, a finish and a new activity in Android's event log; after, no
+lifecycle event at all. Two UI tests press back through the window and
+fail without the fix. From the review: the home button closes a folder or
+widget menu left open (it stayed up over home); the status and navigation
+bars keep light icons whatever the phone's theme (dark and unseen on black
+with the phone in its light theme); the clock reads the time on every
+return to home (its wait for the next minute doesn't count time asleep);
+the latest-copy strip never shows the copy before's card for a new copy;
+sums put the sign after the power (-2^2 is -4) and conversions take km/h
+and m/s by name; `shots.sh` waits for home before a shot (on a busy Mac it
+shot the camera, then home for every screen) and the four goldens it makes
+are new; code nothing used is out (an app matcher, a shortcut counter, the
+drop's edge moves). The clock follows the phone's 12/24-hour setting since
+v0.1.85, AM/PM small beside the digits. Unit tests 67, UI tests 43
+(`scripts/check.sh` on launcher_avd), all pass. The perf gate did not: z
+was under other jobs (load over 40), and v0.1.85 measured the same on the
+same emulator in turn (best cold start 1006 ms, this build 990 ms).
+Released as v0.1.87.
 
 2026-12-04: rebuilt on ccez-keys 0602781 (ccez-lang-core v0.2.2): a
 Japanese word is saved and looked up under one spelling whatever the

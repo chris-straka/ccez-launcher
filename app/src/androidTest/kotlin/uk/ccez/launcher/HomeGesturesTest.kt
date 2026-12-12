@@ -110,6 +110,38 @@ class HomeGesturesTest {
         assertEquals("the swipe moved no pin", before, App.instance.layout.data.value.pins)
     }
 
+    /** Back as the gesture sends it: through the window, to whatever handler is on top. */
+    private fun pressBack() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.waitForIdle()
+    }
+
+    private fun assertStillHome() {
+        // Give a finish and restart time to show.
+        Thread.sleep(700)
+        assertFalse("back didn't close home", rule.activity.isFinishing)
+        assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, rule.activity.lifecycle.currentState)
+        rule.onNodeWithTag("home").assertIsDisplayed()
+    }
+
+    // Owner, 2026-12-11: a back swipe on home played the close animation and
+    // landed on home again (the activity finished and Android restarted it).
+    @Test fun backOnHomeDoesNothing() {
+        rule.onNodeWithTag("home").assertIsDisplayed()
+        pressBack()
+        assertStillHome()
+    }
+
+    @Test fun backClosesTheDrawerThenStopsAtHome() {
+        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
+        pressBack()
+        rule.waitUntil(timeoutMillis = 5_000) { !drawerOpen() }
+        assertStillHome()
+        pressBack()
+        assertStillHome()
+    }
+
     // The home button shows home plain: a folder left open stayed up over it.
     @Test fun theHomeButtonClosesAnOpenFolder() {
         twoAppPins()

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -73,6 +74,16 @@ class MainActivity : FragmentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
+        // Back ends at home. With no callback of its own, Android took a back
+        // swipe on home for "leave this app": it played its close animation,
+        // finished the activity and started home again (owner, 2026-12-11).
+        // Added first and for good, so the drawer's, a sheet's or a strip's
+        // own handler, each added later, is asked before it.
+        onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                screen = Screen.HOME
+            }
+        })
         val app = App.instance
         screen = screenAsked(intent)
         setContent {
