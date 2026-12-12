@@ -296,20 +296,14 @@ object LayoutOps {
     }
 
     /**
-     * A lifted pin dropped on [to]'s cell: in its middle, they make (or
-     * join) a folder; near its edges, the pin moves there, before the cell
-     * or ([after]) after it (owner, 2026-11-14: apps couldn't be moved).
+     * A lifted pin let go on [to]'s icon once it lit: the two make a folder,
+     * or the pin joins the folder there. A folder never goes into another
+     * (a lifted folder only moves: [move]).
      */
-    fun drop(d: LayoutData, from: Int, to: Int, middle: Boolean, after: Boolean) {
+    fun drop(d: LayoutData, from: Int, to: Int) {
         if (from == to || from !in d.pins.indices || to !in d.pins.indices) return
-        if (!middle || d.pins[from] is Pin.FolderRef) {
-            val p = d.pins.removeAt(from)
-            var at = to + if (after) 1 else 0
-            if (from < at) at -= 1
-            d.pins.add(at.coerceIn(0, d.pins.size), p)
-            return
-        }
         val dragged = d.pins[from]
+        if (dragged is Pin.FolderRef) return
         val target = d.pins[to]
         if (target is Pin.FolderRef) {
             d.pins.removeAt(from)

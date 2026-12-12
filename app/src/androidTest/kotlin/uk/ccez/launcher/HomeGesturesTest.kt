@@ -110,6 +110,38 @@ class HomeGesturesTest {
         assertEquals("the swipe moved no pin", before, App.instance.layout.data.value.pins)
     }
 
+    // The home button shows home plain: a folder left open stayed up over it.
+    @Test fun theHomeButtonClosesAnOpenFolder() {
+        twoAppPins()
+        App.instance.layout.update { d ->
+            d.folders["ftest"] = Folder("ftest", "Outils", mutableListOf(d.pins[0], d.pins[1]))
+            d.pins.removeAt(1)
+            d.pins[0] = Pin.FolderRef("ftest")
+        }
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithTag("folderpin:ftest").fetchSemanticsNodes().isNotEmpty()
+        }
+        fun folderOpen() = rule.onAllNodesWithTag("folder").fetchSemanticsNodes().isNotEmpty()
+        val origin = rule.onNodeWithTag("pins").fetchSemanticsNode().boundsInRoot.topLeft
+        val at = rule.onNodeWithTag("folderpin:ftest").fetchSemanticsNode().boundsInRoot.center - origin
+        rule.onNodeWithTag("pins").performTouchInput {
+            down(at)
+            advanceEventTime(60)
+            up()
+        }
+        rule.waitUntil(timeoutMillis = 5_000) { folderOpen() }
+        // The home button reaches a home that is already up as a new intent
+        // (the key itself would start a second home beside the test's).
+        rule.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                rule.activity,
+                android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+            )
+        }
+        rule.waitUntil(timeoutMillis = 5_000) { !folderOpen() }
+        rule.onNodeWithTag("home").assertIsDisplayed()
+    }
+
     @Test fun swipeUpOnTheAskFieldOpensTheDrawer() {
         rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }

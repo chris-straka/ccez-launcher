@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,11 +61,17 @@ class MainActivity : FragmentActivity() {
     private var screen by mutableStateOf(Screen.HOME)
     private var menuTarget by mutableStateOf<MenuTarget?>(null)
 
-    // Stage 4 fills this in: the word shown before a gated app.
+    /** The word shown before a gated app (Gate.kt). */
     internal var gateWord by mutableStateOf<GateWord?>(null)
 
+    /** Counts the home button: what home opened over itself (a folder, a widget's menu) closes on it. */
+    private var homePresses by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Home is black whatever the phone's theme: the bars' icons stay light
+        // (with the phone in its light theme they were dark, unseen on black).
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         val app = App.instance
         screen = screenAsked(intent)
@@ -103,6 +111,7 @@ class MainActivity : FragmentActivity() {
                                     onLaunch = launch,
                                     onMenu = openMenu,
                                     onOpenDash = { screen = Screen.DASH },
+                                    homePresses = homePresses,
                                 )
                             }
                             Box(Modifier.weight(1.2f)) {
@@ -128,6 +137,7 @@ class MainActivity : FragmentActivity() {
                                     onLaunch = launch,
                                     onMenu = openMenu,
                                     onOpenDash = { screen = Screen.DASH },
+                                    homePresses = homePresses,
                                 )
                                 Screen.DASH -> DashScreen(onBack = { screen = Screen.HOME })
                                 Screen.DRAWER -> DrawerScreen(
@@ -180,6 +190,7 @@ class MainActivity : FragmentActivity() {
         screen = screenAsked(intent)
         menuTarget = null
         gateWord = null
+        homePresses++
     }
 
     private fun screenAsked(intent: Intent?): Screen {

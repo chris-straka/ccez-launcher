@@ -76,9 +76,9 @@ fun dockColumns(widthDp: Int, pins: Int): Int {
     return if (pins == base + 1 && widthDp / pins >= 64) pins else base
 }
 
-/** A long-press lift dropped on a cell: folder or join in its middle, a move near its edges (LayoutOps.drop). */
-fun pinDrop(store: LayoutStore, from: Int, to: Int, middle: Boolean = true, after: Boolean = false) {
-    store.update { d -> LayoutOps.drop(d, from, to, middle, after) }
+/** A lifted pin let go on another's lit icon: the two make a folder, or it joins the one there (LayoutOps.drop). */
+fun pinDrop(store: LayoutStore, from: Int, to: Int) {
+    store.update { d -> LayoutOps.drop(d, from, to) }
 }
 
 /**
@@ -133,7 +133,11 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
     val settingsTick by app.settings.version.collectAsState()
     val inLang = remember(settingsTick) { app.settings.bool("words.clock_lang") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
+    // Read again on every return to home, then each minute: the wait to the
+    // next minute doesn't count time the phone slept, so after a sleep the
+    // clock could stand at the old time for most of a minute.
+    val resumed = rememberResumeTick()
+    LaunchedEffect(resumed) {
         while (true) {
             now = LocalDateTime.now()
             val intoMinute = (now.second * 1000 + now.nano / 1_000_000).toLong()
@@ -161,8 +165,8 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
         time = remember(now, spoken) { ClockWords.time(spoken, now) }
         date = remember(now, spoken) { ClockWords.date(spoken, now.toLocalDate()) }
     } else {
-        // The phone's own 12/24-hour setting, read each minute so a change
-        // there shows by the next tick.
+        // The phone's own 12/24-hour setting, read with the time: a change
+        // there shows on the way back to home.
         time = remember(now) {
             val pattern = if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm a"
             now.format(DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
@@ -233,6 +237,8 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
     onOpenDash: () -> Unit = {},
+    /** MainActivity's count of the home button: an open folder or widget menu closes on it. */
+    homePresses: Int = 0,
 ) {
     val app = App.instance
     val layout by app.layout.data.collectAsState()
@@ -244,7 +250,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
     val isHome by androidx.compose.runtime.produceState(true, settingsTick, resumed) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.apps.isDefaultHome() }
     }
-    var folderOpen by remember { mutableStateOf<Folder?>(null) }
+    var folderOpen by remember(homePresses) { mutableStateOf<Folder?>(null) }
 
     // Widgets together take at most a quarter of the screen, so the clock,
     // the strips and the pins below them still fit on a phone.
@@ -285,7 +291,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
             // Learning words live here from Stage 2 (HomeWords.kt).
             HomeWordLayer(Modifier.fillMaxSize(), onLaunch = onLaunch)
         }
-        WidgetStrip(maxHeight = widgetCap)
+        WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
         DashStrip(onOpen = onOpenDash)
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
             ContinueStrip(onLaunch = onLaunch)
@@ -496,7 +502,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
             val count = livePins.size
             val to = grid.slotAt(at, count)
             when {
-                lit != null && lit != from -> pinDrop(app.layout, from, lit, middle = true)
+                lit != null && lit != from -> pinDrop(app.layout, from, lit)
                 to == from -> if (!wandered) openMenu(from)
                 from in 0 until count && to in 0 until count -> app.layout.update { d ->
                     if (from in d.pins.indices && to in d.pins.indices) LayoutOps.move(d, from, to)

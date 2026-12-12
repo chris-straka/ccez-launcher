@@ -415,7 +415,6 @@ object Speaker {
 object AppNames {
     private val ONE = Mutex()
     val shown = MutableStateFlow<Map<String, String>>(emptyMap())
-    @Volatile private var shownLang: String? = null
     @Volatile private var shownDay: Long = Long.MIN_VALUE
 
     /** The name to show for an app right now (its usual one when off). */
@@ -481,7 +480,6 @@ object AppNames {
                 cached(componentOf(entry), entry.label)?.let { out[entry.key] = it }
             }
             shown.value = out
-            shownLang = lang
             shownDay = LocalDate.now().toEpochDay()
             app.launcherLog.log("info", "app-names", "lang" to lang, "count" to out.size)
         }

@@ -2,7 +2,7 @@
 // Runs ccez-launcher from the Mac, over adb (Control.kt, AgentCommands.kt):
 //   bun scripts/launcher.ts status|schema|dump|screen
 //   bun scripts/launcher.ts get [setting]      set <setting> <json>
-//   bun scripts/launcher.ts log [lines]        update
+//   bun scripts/launcher.ts log [lines]        update        sync [lang]
 //   bun scripts/launcher.ts word <lang> <word> [new|learning|known]
 //   bun scripts/launcher.ts backup [file]      restore [file]
 // The layout, each one call, checked on the phone before anything changes,
@@ -15,7 +15,7 @@
 //   folder <name> <app> <app>…   (makes it, or adds to it)
 //   unfolder <name>   rename-folder <old> <new>
 //   gate <app> on|off         ("Word first" before the app)
-//   open <app>   home   drawer
+//   open <app>   home   drawer   dash
 //   shortcuts <app> [--json]  pin-shortcut <app> <shortcut id|label> [--at N]
 // <app> is a label (any case, a unique prefix will do), a package or a key
 // (pkg/activity@user, as `apps` prints it). A name that fits several lists

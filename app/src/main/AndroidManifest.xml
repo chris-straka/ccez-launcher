@@ -65,8 +65,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Apps asking the launcher to pin a shortcut (Stage 1) or a
-             widget (Stage 6 hosts it; until then it is refused plainly). -->
+        <!-- Apps asking the launcher to pin a shortcut or a widget. -->
         <activity
             android:name=".PinItemActivity"
             android:excludeFromRecents="true"

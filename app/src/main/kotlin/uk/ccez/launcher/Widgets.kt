@@ -98,13 +98,14 @@ object Widgets {
 
 /**
  * The hosted widgets, over the pinned row, together never taller than
- * [maxHeight] (the dock stays on screen). A hold takes one off.
+ * [maxHeight] (the dock stays on screen). A hold takes one off; its menu
+ * closes when [closeKey] changes (the home button).
  */
-@Composable fun WidgetStrip(maxHeight: Dp) {
+@Composable fun WidgetStrip(maxHeight: Dp, closeKey: Int = 0) {
     val app = App.instance
     val ctx = LocalContext.current
     val layout by app.layout.data.collectAsState()
-    var removing by remember { mutableStateOf<WidgetEntry?>(null) }
+    var removing by remember(closeKey) { mutableStateOf<WidgetEntry?>(null) }
     if (layout.widgets.isEmpty()) return
     val density = LocalDensity.current.density
     val infos = remember(layout.widgets) { layout.widgets.map { Widgets.info(ctx, it) } }

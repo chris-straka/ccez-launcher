@@ -59,7 +59,9 @@ class App : Application() {
         scope.launch {
             kotlinx.coroutines.flow.combine(apps.apps, layout.data) { list, _ -> list }
                 .collect { list ->
-                    if (apps.loaded.value && list.isNotEmpty()) {
+                    // A list with apps in it is a loaded one (`loaded` turns
+                    // true just after the list is set: not asked here).
+                    if (list.isNotEmpty()) {
                         reconcilePins(list)
                         // Home's icons and names saved for the next start's first frame.
                         apps.saveHome(homeKeys(layout.data.value))

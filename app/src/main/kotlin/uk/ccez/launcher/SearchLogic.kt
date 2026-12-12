@@ -117,8 +117,9 @@ object Calc {
         }
 
         private fun unary(): Double? = when {
-            eat('-') -> unary()?.let { -it }
-            eat('+') -> unary()
+            // The sign binds looser than the power: -2^2 is -(2^2).
+            eat('-') -> factor()?.let { -it }
+            eat('+') -> factor()
             eat('(') -> {
                 val v = expr() ?: return null
                 if (eat(')')) v else null
@@ -130,7 +131,7 @@ object Calc {
 
 /** `5 km to mi`, `72 f to c`, `1.5 lb to g`: the everyday conversions. */
 object Units {
-    private val FORM = Regex("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-zA-Z°]+)\\s+(?:to|in)\\s+([a-zA-Z°]+)\\s*$")
+    private val FORM = Regex("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*([a-zA-Z°/]+)\\s+(?:to|in)\\s+([a-zA-Z°/]+)\\s*$")
 
     private class Group(val toBase: Map<String, Double>, val names: Map<String, String>)
 
@@ -168,7 +169,7 @@ object Units {
             Triple("ml", "millilitre,millilitres,milliliter,milliliters", 0.001),
             Triple("l", "litre,litres,liter,liters", 1.0),
             Triple("gal", "gallon,gallons", 3.785411784),
-            Triple("floz", "fl oz,fluidounce,fluidounces", 0.0295735295625),
+            Triple("floz", "fluidounce,fluidounces", 0.0295735295625),
             Triple("cup", "cups", 0.2365882365),
         ),
         group(

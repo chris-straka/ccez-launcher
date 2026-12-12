@@ -203,22 +203,28 @@ class LayoutOpsTest {
         assertTrue(refused { LayoutOps.pinShortcut(d, s) }.contains("already pinned"))
     }
 
-    @Test fun aPinDroppedNearACellsEdgeMovesThereAndInItsMiddleMakesAFolder() {
+    @Test fun aPinMovesToACellAndDroppedOnAnotherMakesAFolder() {
         val d = LayoutData()
         listOf(chrome, camera, calendar, clock).forEach { d.pins.add(Pin.App(it.id)) }
-        LayoutOps.drop(d, 0, 2, middle = false, after = true) // chrome after calendar
+        LayoutOps.move(d, 0, 2) // chrome after calendar
         assertEquals(listOf(camera, calendar, chrome, clock).map { it.id }, d.pins.map { (it as Pin.App).id })
-        LayoutOps.drop(d, 3, 0, middle = false, after = false) // clock first
+        LayoutOps.move(d, 3, 0) // clock first
         assertEquals(listOf(clock, camera, calendar, chrome).map { it.id }, d.pins.map { (it as Pin.App).id })
-        LayoutOps.drop(d, 1, 2, middle = true, after = false) // camera onto calendar: a folder
+        LayoutOps.drop(d, 1, 2) // camera onto calendar: a folder
         assertEquals(3, d.pins.size)
-        assertTrue(d.pins[1] is Pin.FolderRef)
+        val folder = d.pins[1] as Pin.FolderRef
+        LayoutOps.drop(d, 2, 1) // chrome onto the folder: it joins
+        assertEquals(listOf(calendar, camera, chrome).map { Pin.App(it.id) }, d.folders.getValue(folder.folderId).items)
+        // A folder is never put in another pin: nothing changes.
+        val before = d.pins.toList()
+        LayoutOps.drop(d, 1, 0)
+        assertEquals(before, d.pins)
     }
 
     @Test fun aFolderDownToOneAppBecomesThatApp() {
         val d = LayoutData()
         listOf(chrome, camera, calendar).forEach { d.pins.add(Pin.App(it.id)) }
-        LayoutOps.drop(d, 1, 2, middle = true, after = false)
+        LayoutOps.drop(d, 1, 2)
         val id = (d.pins[1] as Pin.FolderRef).folderId
         d.folders.getValue(id).items.removeAt(0)
         LayoutOps.tidyFolders(d)
@@ -243,7 +249,7 @@ class LayoutOpsTest {
     @Test fun aCellResolvesToThePinItShowsAfterAMove() {
         val d = row(horloge, agenda, karte)
         val byId = listOf(horloge, agenda, karte).associate { it.id to it.label }
-        LayoutOps.drop(d, 0, 2, middle = false, after = true) // Horloge to the end
+        LayoutOps.move(d, 0, 2) // Horloge to the end
         assertEquals(PinTarget.AppPin("Kalender"), PinTarget.at(d.pins, 0, byId, d.folders))
         assertEquals(PinTarget.AppPin("Horloge"), PinTarget.at(d.pins, 2, byId, d.folders))
         assertEquals(null, PinTarget.at(d.pins, 3, byId, d.folders))

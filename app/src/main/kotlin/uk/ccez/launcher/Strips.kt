@@ -48,8 +48,8 @@ import uk.ccez.keys.core.WordStatus
 
 /**
  * The Stage 6 strips: today's quiet numbers, the latest copy as a word,
- * carrying on in ccez-tube, and asking ccez-llm. Each shows only when
- * it has something to say.
+ * carrying on in the app used last, and asking ccez-llm. Each shows only
+ * when it has something to say.
  */
 @Composable fun TodayStrip() {
     val reviewed by Today.reviewed.collectAsState()
@@ -95,9 +95,11 @@ import uk.ccez.keys.core.WordStatus
             found
         }
     }
-    val word = hit ?: return
+    // The lookup keeps the copy before's card until this one's is in: never
+    // shown for this text (its Learning mark stuck to the new word).
+    val word = hit?.takeIf { it.typed == text } ?: return
     val head = word.card.lemma.ifEmpty { word.card.word }
-    var saved by remember(text) { mutableStateOf(word.card.status == WordStatus.LEARNING) }
+    var saved by remember(word) { mutableStateOf(word.card.status == WordStatus.LEARNING) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp)
             .clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
@@ -214,7 +216,7 @@ object LastApp {
     }.getOrNull()
 }
 
-/** Ask ccez-llm, through its `ccez-llm://send?text=` deep link. */
+/** The Ask field: answered on home by ccez-llm's AskService (Ask.kt), else through its `ccez-llm://send?text=` link. */
 @Composable fun LlmAskStrip() {
     val app = App.instance
     val ctx = LocalContext.current

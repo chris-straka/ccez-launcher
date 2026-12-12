@@ -48,14 +48,6 @@ fun settingsMatches(query: String): List<SettingsPage> {
         .map { it.second }
 }
 
-fun appMatches(apps: List<AppEntry>, query: String): List<AppEntry> {
-    if (query.isBlank()) return emptyList()
-    val q = normalized(query)
-    return apps.mapNotNull { a -> matchRank(a.label, q).takeIf { it >= 0 }?.let { it to a } }
-        .sortedWith(compareBy({ it.first }, { normalized(it.second.label) }))
-        .map { it.second }
-}
-
 /** People by name, when the contacts permission is there. Empty without it. */
 suspend fun contactMatches(ctx: Context, query: String): List<ContactHit> = withContext(Dispatchers.IO) {
     if (query.isBlank()) return@withContext emptyList()

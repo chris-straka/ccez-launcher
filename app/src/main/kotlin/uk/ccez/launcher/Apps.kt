@@ -47,9 +47,6 @@ class AppRepository(private val ctx: Context, private val scope: CoroutineScope,
 
     val apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val loaded = MutableStateFlow(false)
-    /** Bumped when any app's shortcuts change (menus read shortcuts fresh). */
-    val shortcutsVersion = MutableStateFlow(0)
-
     // By bytes, not count: a phone's 170 px icon is 110 KB, so 256 of them
     // could reach 28 MB (audit 2026-11-18).
     private val icons = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
@@ -91,9 +88,6 @@ class AppRepository(private val ctx: Context, private val scope: CoroutineScope,
         override fun onPackagesUnavailable(pkgs: Array<out String>?, user: UserHandle?, replacing: Boolean) = refresh(pkgs?.toList().orEmpty())
         override fun onPackagesSuspended(pkgs: Array<out String>?, user: UserHandle?) = refresh()
         override fun onPackagesUnsuspended(pkgs: Array<out String>?, user: UserHandle?) = refresh()
-        override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
-            shortcutsVersion.value += 1
-        }
     }
 
     fun start() {

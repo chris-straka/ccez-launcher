@@ -18,6 +18,11 @@ class SearchLogicTest {
         assertNull(Calc.eval("4"))
         assertNull(Calc.eval("1/0"))
         assertNull(Calc.eval("2++"))
+        // The sign after the power, as written maths has it.
+        assertEquals("-4", Calc.eval("-2^2"))
+        assertEquals("4", Calc.eval("(-2)^2"))
+        assertEquals("0.25", Calc.eval("2^-2"))
+        assertEquals("-1", Calc.eval("2*-3+5"))
     }
 
     @Test fun conversions() {
@@ -27,6 +32,8 @@ class SearchLogicTest {
         assertEquals("-40", Units.convert("-40 c to f")?.value)
         assertEquals("60", Units.convert("1 h to min")?.value)
         assertEquals("2.20462", Units.convert("1 kg to lb")?.value)
+        assertEquals("55.9234", Units.convert("90 km/h to mph")?.value)
+        assertEquals("36", Units.convert("10 m/s to km/h")?.value)
         assertNull(Units.convert("5 km to kg"))
         assertNull(Units.convert("five km to mi"))
         assertNull(Units.convert("5 km"))
