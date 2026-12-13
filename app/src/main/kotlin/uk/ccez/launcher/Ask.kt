@@ -176,7 +176,7 @@ object Ask {
 
         override fun onServiceDisconnected(name: ComponentName) {
             service = null
-            update { if (it.done) it else it.copy(failed = "ccez-llm stopped before answering.", done = true) }
+            update { if (it.done) it else it.copy(failed = "LLM stopped before answering.", done = true) }
         }
     }
 
@@ -228,7 +228,7 @@ object Ask {
             putString("messages", AskThread.messages(turns.value.dropLast(1)))
         }
         runCatching { s.send(m) }.onFailure {
-            update { t -> t.copy(failed = "ccez-llm didn't take the question.", done = true) }
+            update { t -> t.copy(failed = "LLM didn't take the question.", done = true) }
         }
     }
 
@@ -357,7 +357,7 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Carry on in ccez-llm", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                "Carry on in LLM", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { Ask.carryOn(ctx) }.padding(8.dp).testTag("ask-carry-on"),
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))

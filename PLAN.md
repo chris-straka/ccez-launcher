@@ -185,6 +185,8 @@ isn't installed there.
 
 ## Status
 
+The home app is named Launcher. Ask opens conversations in LLM.
+
 Layout saves verify the previous file before rotating the backup. A failed rotation
 leaves the primary intact, and later changes retry the save.
 

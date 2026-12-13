@@ -246,7 +246,7 @@ object AgentCommands {
 
     private fun shortcutsOf(app: App, a: AppRef): List<ShortcutInfo> {
         val la = app.getSystemService(LauncherApps::class.java)
-        if (la?.hasShortcutHostPermission() != true) throw AgentError("app shortcuts need ccez-launcher as the home app")
+        if (la?.hasShortcutHostPermission() != true) throw AgentError("app shortcuts need Launcher as the home app")
         val e = app.apps.byId(a.id) ?: throw AgentError("${a.label} isn't installed")
         return runBlocking { app.apps.shortcuts(e) }
     }
