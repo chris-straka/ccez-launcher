@@ -198,31 +198,49 @@ function show(text: string, json: boolean, lines: (v: Json) => string[]): void {
   console.log(json ? text : lines(JSON.parse(text)).join("\n"));
 }
 
-const HELP = `launcher status|schema|dump|screen|update|sync [lang]
-launcher get [setting]
-launcher set <setting> <json>
-launcher log [lines]
-launcher word <lang> <word> [new|learning|known]
-launcher backup [file]
-launcher restore [file]
-launcher apps [--json] [query]
-launcher pins [--json]
-launcher pin <app> [--at N]
-launcher unpin <app|N>
-launcher move <app|N> <to>
-launcher hide <app>
-launcher unhide <app>
-launcher hidden [--json]
-launcher folder <name> <app> <app>...
-launcher unfolder <name>
-launcher rename-folder <old> <new>
-launcher gate <app> on|off
-launcher open <app>
-launcher home | drawer | dash | my-apps
-launcher shortcuts <app> [--json]
-launcher pin-shortcut <app> <shortcut id|label> [--at N]
-<app>: label (any case, unique prefix), package or key. N: row position, 0 first.
-Device: LAUNCHER_SERIAL (a serial, or host:port for wireless debugging), or the only one connected.`;
+const HELP = `Manage the Android home screen over adb.
+
+Usage: bun scripts/launcher.ts <command> [options]
+
+Inspect:
+  apps [query] [--json]     Find installed apps and their keys
+  pins [--json]             Show the pinned row in order
+  hidden [--json]           List hidden apps
+  shortcuts <app> [--json]  List an app’s shortcuts
+  status | screen | dump    Inspect Launcher and the current screen
+  log [lines]               Read recent events
+
+Open:
+  home | drawer | dash | my-apps  Switch screens on the device
+  open <app>                      Launch an app
+
+Change the layout:
+  pin <app> [--at N]                      Pin an app at position N
+  pin-shortcut <app> <shortcut> [--at N]  Pin a shortcut by ID or label
+  unpin <app|N>                           Remove a pin
+  move <app|N> <to>                       Move a pin to another position
+  hide <app> | unhide <app>               Change app visibility
+  folder <name> <app> <app>...            Create or extend a folder
+  rename-folder <old> <new>               Rename a folder
+  unfolder <name>                         Dissolve a folder
+  gate <app> on|off                       Toggle Word first
+
+Settings and data:
+  schema | get [setting]          Read settings or their definitions
+  set <setting> <json>            Change a setting
+  backup [file]                   Save to a file or write to stdout
+  restore [file]                  Restore from a file or stdin
+  update                          Check for an update
+  sync [lang]                     Sync vocabulary
+  word <lang> <word> [status]     Read or set new, learning or known
+
+Use an app label, unique prefix, package or key. Quote names with spaces.
+Positions start at 0. Set LAUNCHER_SERIAL to a serial or host:port, or
+connect just one device. Layout changes appear immediately.
+
+Examples:
+  bun scripts/launcher.ts apps --json
+  bun scripts/launcher.ts pins --json`;
 
 function main(): void {
   const [cmd, ...rest] = process.argv.slice(2);
