@@ -185,6 +185,10 @@ isn't installed there.
 
 ## Status
 
+Live speech prefers the paired Mac through Keys. Warm-up sends only a
+language tag. Keys → Learning → Use Mac voices disables it for all apps.
+A missing, unpaired or slow keyboard leaves speech to Android.
+
 The home app is named Launcher. Ask opens conversations in LLM.
 
 Layout saves verify the previous file before rotating the backup. A failed rotation

@@ -360,6 +360,7 @@ object ClockWords {
 
 /** Says text with the phone's best voice for the language (as ccez-keys). Only ever made on a tap. */
 object Speaker {
+    private val mac by lazy { uk.ccez.voice.MacVoice(App.instance) }
     private var tts: TextToSpeech? = null
     @Volatile private var ready = false
     private var pending: Pair<String, String>? = null
@@ -378,6 +379,12 @@ object Speaker {
     }.also { tts = it }
 
     fun say(ctx: Context, text: String, lang: String) {
+        pending = null
+        if (ready) tts?.stop()
+        mac.say(text, lang, 0.9f) { local(ctx.applicationContext, text, lang) }
+    }
+
+    private fun local(ctx: Context, text: String, lang: String) {
         engine(ctx)
         if (!ready) {
             pending = text to lang
