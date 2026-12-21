@@ -40,9 +40,10 @@ class SearchLogicTest {
     }
 
     @Test fun matchingIgnoresCaseAndAccents() {
-        assertEquals(0, matchRank("Café", normalized("caf")))
-        assertEquals(0, matchRank("Google Maps", normalized("map")))
-        assertEquals(1, matchRank("Chrome", normalized("rom")))
+        assertEquals(0, matchRank("Café", normalized("cafe")))
+        assertEquals(1, matchRank("Café", normalized("caf")))
+        assertEquals(1, matchRank("Google Maps", normalized("map")))
+        assertEquals(2, matchRank("Chrome", normalized("rom")))
         assertEquals(-1, matchRank("Chrome", normalized("xyz")))
     }
 

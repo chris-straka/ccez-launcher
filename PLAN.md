@@ -47,20 +47,20 @@ lights, a folder; a hold let go where it started opens the menu; home's
 icons and names kept on disk so a restart draws them on the first
 frame); swipe up anywhere on home (over the pins, the strips and the Ask
 field too; a hold is the pin's lift, never the drawer) opens the drawer
-with search (apps, contacts, settings pages, calculator, units; Enter
-launches the top app). Opening the drawer leaves search unfocused and
+with apps-only search by default. Enter launches the top app.
+Opening the drawer leaves search unfocused and
 the keyboard down; a tap on the field brings both (owner, 2026-11-12); a
 swipe down with the drawer's list at its top closes it (owner,
 2026-11-26); back goes one step at a time (owner, 2026-12-11): out of
-the hidden space to the drawer's list, a typed search cleared, then the
+Private to the drawer's list, a typed search cleared, then the
 drawer closed (Settings, a folder or menu and the Ask panel close on it
 too), and does nothing on home; the home button shows home plain (an open
 folder or menu closes); an app's menu has only rows that do something (no
 "Pinned" for an app already on home, no Uninstall for a system app); app shortcuts on a hold
-and pinned on home; hidden apps live only in the hidden space (swipe
-right in the drawer, fingerprint when set, asked again each time the
-launcher was left; a Private space profile shows
-there too, locked ones with an Unlock row); swipe down pulls the shade
+and pinned on home. Hidden apps sit below a divider. Swipe right in the
+drawer to open Private, which also shows Android Private space with an
+Unlock row for a locked profile. The optional fingerprint lock resets
+when you leave Launcher. A swipe down pulls the shade
 (status-bar call, verified on the emulator); double-tap to lock through
 a small accessibility service, only when turned on. Still open from this
 stage: the S24 check (One UI gesture navigation and Recents with a
@@ -80,9 +80,9 @@ Settings: `words.count` (0–12) and `words.langs`, mirrored into the
 core. Verified on launcher_avd with a live French dictionary
 ("parvenir à" → "to reach").
 
-## Stage 3: search is also a dictionary — shipped
+## Stage 3: optional dictionary in search — shipped
 
-Shipped 2026-11-11: search also asks the core's `word_card` (learning
+With **Search apps only** off, search also asks the core's `word_card` (learning
 languages in the owner's order, first hit): headword as the lemma with
 the typed form under it, article, gender, reading, parts of speech,
 meanings with More for the rest, Learning / Known toggles by lemma,
@@ -141,6 +141,7 @@ isn't installed there.
 - The layout too, without tapping through the app (owner, 2026-11-12):
   `launcher apps [--json] [query]`, `pins`, `pin <app> [--at N]`,
   `unpin <app|N>`, `move <app|N> <to>`, `hide`/`unhide <app>`, `hidden`,
+  `place <app> drawer|hidden|private`,
   `folder <name> <app>…`, `unfolder <name>`, `rename-folder <old> <new>`,
   `gate <app> on|off`, `open <app>`, `home`, `drawer`, `shortcuts <app>`,
   `pin-shortcut <app> <id|label>` (AgentCommands.kt, the pure part in
@@ -156,7 +157,7 @@ isn't installed there.
   and port live outside this repo (the port changes when wireless
   debugging restarts). Another computer pairs once (`adb pair`, the code
   the phone shows) before connecting.
-- Backup and restore of the layout: pins, hidden apps, hidden space,
+- Backup and restore of the layout: pins, hidden apps, Private,
   folders, settings, as one JSON file, with `scripts/launcher.ts backup|
   restore` over adb (validated before writing), as ccez-keys' keyboard
   does (`Backup.kt`, `keys backup/restore`). Restores tested on the
@@ -168,7 +169,7 @@ isn't installed there.
   to ccez-keys' core, synced through ccez-words), never a schedule of their
   own.
 - Quality gates, run before every release: unit tests, Compose UI tests
-  on the emulator, screenshot tests of home, drawer, search, hidden space
+  on the emulator, screenshot tests of home, drawer, search, Private
   and a word card (kept under `screenshots/`, diffs reviewed), and a
   Macrobenchmark of cold start and return-to-home that fails the release
   when either gets slower than the numbers recorded here.
@@ -184,6 +185,17 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+Drawer search defaults to apps only. Exact names rank first, including
+apps below the divider. Turning off **Search apps only** restores sums,
+conversions, dictionary cards and settings pages. Launcher no longer
+reads contacts. Older backups can still be restored.
+
+Hold an app or search result to choose **Hide** or **Move to Private**.
+Hidden apps stay searchable and appear A–Z below the last normal row.
+Private apps stay off home and out of drawer search. On upgrade, old
+fingerprint-protected entries stay in Private. Other hidden entries
+move below the divider. The existing lock setting applies to Private.
 
 Live speech prefers the paired Mac through Keys. Warm-up sends only a
 language tag. Keys → Learning → Use Mac voices disables it for all apps.
@@ -206,7 +218,7 @@ a search typed it clears the search and the next one closes the drawer
 drawer's list, then home (it went straight home; nothing here recorded
 that as wanted). (2) The hidden space, with its fingerprint setting on,
 locks again whenever the launcher is left: a hidden app opened, another
-app, Recents, the screen off (`HiddenLock`, shut on the activity's stop;
+app, Recents, the screen off (`PrivateLock`, shut on the activity's stop;
 it stayed open as long as the drawer did, through a hidden app opened and
 closed). Something over the launcher that doesn't take its place, the
 fingerprint prompt included, leaves it open. (3) An app's menu has no row

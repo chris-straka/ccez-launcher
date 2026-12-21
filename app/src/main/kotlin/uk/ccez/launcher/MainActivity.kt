@@ -2,13 +2,11 @@ package uk.ccez.launcher
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,13 +86,7 @@ class MainActivity : FragmentActivity() {
         screen = screenAsked(intent)
         setContent {
             val layout by app.layout.data.collectAsState()
-            val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
             LaunchedEffect(Unit) {
-                if (app.settings.bool("search.contacts") &&
-                    checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    askContacts.launch(android.Manifest.permission.READ_CONTACTS)
-                }
                 // Ask to be the home app once; Settings keeps the button after.
                 val prefs = getSharedPreferences("launcher", Context.MODE_PRIVATE)
                 if (!app.apps.isDefaultHome() && !prefs.getBoolean("asked_home", false)) {
@@ -173,7 +165,6 @@ class MainActivity : FragmentActivity() {
             menuTarget?.let { target ->
                 val entry = when (target) {
                     is MenuTarget.DrawerApp -> target.entry
-                    is MenuTarget.HiddenApp -> target.entry
                     is MenuTarget.HomeApp -> target.entry
                     else -> null
                 }
@@ -291,6 +282,8 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        // A menu on top of Private must not survive its page locking again.
+        if ((menuTarget as? MenuTarget.DrawerApp)?.place?.isPrivate == true) menuTarget = null
         Widgets.stopListening(this)
         super.onStop()
     }
@@ -361,13 +354,9 @@ class MainActivity : FragmentActivity() {
                 if (d.pins.none { (it as? Pin.App)?.id == action.entry.id }) d.pins.add(Pin.App(action.entry.id))
             }
             is MenuAction.Unpin -> app.layout.update { d -> LayoutOps.unpinShown(d, action.index, action.pin) }
-            is MenuAction.Hide -> app.layout.update { d ->
-                d.hidden.add(action.entry.key)
-                d.pins.removeAll { (it as? Pin.App)?.id == action.entry.id }
-                d.folders.values.forEach { f -> f.items.removeAll { (it as? Pin.App)?.id == action.entry.id } }
-                LayoutOps.tidyFolders(d)
+            is MenuAction.PlaceApp -> app.layout.update { d ->
+                LayoutOps.place(d, action.entry.id, action.section)
             }
-            is MenuAction.Unhide -> app.layout.update { it.hidden.remove(action.entry.key) }
             is MenuAction.Info -> runCatching {
                 startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${action.entry.id.pkg}"))

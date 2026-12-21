@@ -3,8 +3,6 @@
 
     <!-- A launcher lists every app (sideloaded; no Play policy in play). -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <!-- Search can find people (asked at run time; off when refused). -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Self-update from GitHub releases; dictionaries and word sync (core). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

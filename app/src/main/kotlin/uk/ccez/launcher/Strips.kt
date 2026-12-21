@@ -149,10 +149,11 @@ import uk.ccez.keys.core.WordStatus
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
+    val layout by app.layout.data.collectAsState()
     val last by produceState<AppEntry?>(null, apps, tick) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LastApp.find(ctx, apps) }
     }
-    val entry = last ?: return
+    val entry = last?.takeUnless { it.key in layout.privateApps || it.key in layout.hidden } ?: return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp)
             .clip(RoundedCornerShape(Look.radius)).background(Palette.cell)

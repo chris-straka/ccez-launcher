@@ -67,6 +67,8 @@ sealed class Spot {
     data class InFolder(val folderId: String, val index: Int) : Spot()
 }
 
+enum class AppSection { Drawer, Hidden, Private }
+
 object LayoutOps {
     fun findApp(apps: List<AppRef>, query: String): AppRef =
         Match.find(query, apps, { it.label }, { listOf(it.key, it.id.pkg) }).one("app", query) { it.describe() }
@@ -113,15 +115,24 @@ object LayoutOps {
     fun folderOf(d: LayoutData, id: AppId): Folder? =
         d.folders.values.firstOrNull { f -> f.items.any { (it as? Pin.App)?.id == id } }
 
+    private fun requirePinnable(d: LayoutData, app: AppRef) {
+        if (app.key in d.privateApps || app.profile == "private") throw AgentError("Move the app out of Private first")
+        if (app.key in d.hidden) throw AgentError("${app.label} is hidden; unhide it first")
+    }
+
+    private fun isPrivateShortcut(d: LayoutData, pin: Pin.Shortcut): Boolean =
+        d.privateApps.any { it.startsWith("${pin.pkg}/") && it.endsWith("@${pin.user}") }
+
     /** Pins [app] into the row at [at] (end when null); returns where it went. */
     fun pin(d: LayoutData, app: AppRef, at: Int? = null): Int {
-        if (app.key in d.hidden) throw AgentError("${app.label} is hidden; unhide it first")
+        requirePinnable(d, app)
         val already = rowIndexOf(d, app.id)
         if (already >= 0) throw AgentError("${app.label} is already pinned at $already (move moves it)")
         return insert(d, Pin.App(app.id), at)
     }
 
     fun pinShortcut(d: LayoutData, s: Pin.Shortcut, at: Int? = null): Int {
+        if (isPrivateShortcut(d, s)) throw AgentError("Move the app out of Private first")
         val already = d.pins.indexOfFirst { it is Pin.Shortcut && it.pkg == s.pkg && it.shortcutId == s.shortcutId && it.user == s.user }
         if (already >= 0) throw AgentError("${s.label} is already pinned at $already")
         return insert(d, s, at)
@@ -164,6 +175,7 @@ object LayoutOps {
 
     /** A shortcut pinned from a menu or another app's request: once only. */
     fun addShortcutOnce(d: LayoutData, s: Pin.Shortcut): Boolean {
+        if (isPrivateShortcut(d, s)) return false
         if (d.pins.any { it is Pin.Shortcut && it.pkg == s.pkg && it.shortcutId == s.shortcutId && it.user == s.user }) return false
         d.pins.add(s)
         return true
@@ -210,13 +222,43 @@ object LayoutOps {
         d.pins.add(to, p)
     }
 
-    /** Hidden apps leave home: the row and every folder (as the menu's Hide). */
+    /** One launcher entry belongs to one section. Hidden and Private both leave home. */
+    fun place(d: LayoutData, id: AppId, section: AppSection) {
+        val key = id.key()
+        d.hidden.remove(key)
+        d.privateApps.remove(key)
+        when (section) {
+            AppSection.Drawer -> return
+            AppSection.Hidden -> d.hidden.add(key)
+            AppSection.Private -> d.privateApps.add(key)
+        }
+        if (section == AppSection.Private) removePrivatePins(d)
+        else removePins(d) { (it as? Pin.App)?.id == id }
+    }
+
+    fun removePrivatePins(d: LayoutData) {
+        removePins(d) { pin ->
+            when (pin) {
+                is Pin.App -> pin.id.key() in d.privateApps
+                is Pin.Shortcut -> isPrivateShortcut(d, pin)
+                is Pin.FolderRef -> false
+            }
+        }
+    }
+
+    private fun removePins(d: LayoutData, matches: (Pin) -> Boolean) {
+        d.pins.removeAll(matches)
+        var folderChanged = false
+        for (folder in d.folders.values) {
+            if (folder.items.removeAll(matches)) folderChanged = true
+        }
+        if (folderChanged) tidyFolders(d)
+    }
+
     fun hide(d: LayoutData, app: AppRef) {
         if (app.key in d.hidden) throw AgentError("${app.label} is already hidden")
-        d.hidden.add(app.key)
-        d.pins.removeAll { (it as? Pin.App)?.id == app.id }
-        d.folders.values.forEach { f -> f.items.removeAll { (it as? Pin.App)?.id == app.id } }
-        tidyFolders(d)
+        if (app.key in d.privateApps || app.profile == "private") throw AgentError("Move the app out of Private first")
+        place(d, app.id, AppSection.Hidden)
     }
 
     fun unhide(d: LayoutData, key: String, label: String) {
@@ -233,7 +275,7 @@ object LayoutOps {
         val n = name.trim()
         if (n.isEmpty()) throw AgentError("a folder needs a name")
         if (apps.isEmpty()) throw AgentError("a folder needs at least one app")
-        apps.firstOrNull { it.key in d.hidden }?.let { throw AgentError("${it.label} is hidden; unhide it first") }
+        apps.forEach { requirePinnable(d, it) }
         val existing = d.folders.values.firstOrNull { normalized(it.name) == normalized(n) }
         val wanted = apps.distinctBy { it.id }
         // A one-app folder is just the app (owner, 2026-11-14).

@@ -2,13 +2,7 @@ package uk.ccez.launcher
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.ContactsContract
 import android.provider.Settings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-data class ContactHit(val name: String, val lookupUri: Uri)
 
 data class SettingsPage(val name: String, val action: String)
 
@@ -46,46 +40,6 @@ fun settingsMatches(query: String): List<SettingsPage> {
     return SETTINGS_PAGES.mapNotNull { p -> matchRank(p.name, q).takeIf { it >= 0 }?.let { it to p } }
         .sortedWith(compareBy({ it.first }, { normalized(it.second.name) }))
         .map { it.second }
-}
-
-/** People by name, when the contacts permission is there. Empty without it. */
-suspend fun contactMatches(ctx: Context, query: String): List<ContactHit> = withContext(Dispatchers.IO) {
-    if (query.isBlank()) return@withContext emptyList()
-    if (ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        return@withContext emptyList()
-    }
-    runCatching {
-        val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(query))
-        val out = ArrayList<ContactHit>()
-        ctx.contentResolver.query(
-            uri,
-            arrayOf(
-                ContactsContract.Contacts.DISPLAY_NAME,
-                ContactsContract.Contacts.LOOKUP_KEY,
-                ContactsContract.Contacts._ID,
-            ),
-            null, null, null,
-        )?.use { c ->
-            val nameI = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
-            val lookI = c.getColumnIndex(ContactsContract.Contacts.LOOKUP_KEY)
-            val idI = c.getColumnIndex(ContactsContract.Contacts._ID)
-            while (c.moveToNext() && out.size < 8) {
-                val name = if (nameI >= 0) c.getString(nameI).orEmpty() else ""
-                val lookup = if (lookI >= 0) c.getString(lookI).orEmpty() else ""
-                val id = if (idI >= 0) c.getLong(idI) else 0L
-                if (name.isNotBlank() && lookup.isNotBlank()) {
-                    out.add(ContactHit(name, ContactsContract.Contacts.getLookupUri(id, lookup)))
-                }
-            }
-        }
-        out
-    }.getOrDefault(emptyList())
-}
-
-fun openContact(ctx: Context, hit: ContactHit) {
-    runCatching {
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, hit.lookupUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
 }
 
 fun openSettingsPage(ctx: Context, page: SettingsPage) {

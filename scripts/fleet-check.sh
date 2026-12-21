@@ -62,7 +62,6 @@ echo "== install as home"
 "$ADB" -s "$SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
 "$ADB" -s "$SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 "$ADB" -s "$SERIAL" shell cmd role add-role-holder android.app.role.HOME uk.ccez.launcher >/dev/null 2>&1 || true
-"$ADB" -s "$SERIAL" shell pm grant uk.ccez.launcher android.permission.READ_CONTACTS >/dev/null 2>&1 || true
 "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
 sleep 3
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/home.png" || true

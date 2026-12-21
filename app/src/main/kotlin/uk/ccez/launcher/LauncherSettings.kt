@@ -28,9 +28,9 @@ object SettingDefs {
 
     val ALL: List<Def> = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
-        Def("search.contacts", Kind.Bool, true, "Search contacts", "Search finds people too (needs the contacts permission)."),
+        Def("search.apps_only", Kind.Bool, true, "Search apps only", "Turn off to include sums, conversions, dictionary cards and Android settings pages."),
         Def("drawer.by_use", Kind.Bool, true, "Drawer by use", "The drawer puts apps used lately and often first, rarely used ones last, never used ones last in A–Z (off: A–Z). From Android's usage record when allowed (`appops set uk.ccez.launcher GET_USAGE_STATS allow`), else launches from here."),
-        Def("hidden.biometric", Kind.Bool, false, "Fingerprint for hidden apps", "The hidden space asks for a fingerprint first."),
+        Def("hidden.biometric", Kind.Bool, false, "Fingerprint for Private", "Ask for a fingerprint before showing the Private page."),
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),
         Def("words.count", Kind.IntRange(0, 12), 4, "Words on home", "Learning words on home (0: off). Mirrors the core's learning.screen."),
@@ -77,6 +77,8 @@ object SettingDefs {
         val keys = o.keys()
         while (keys.hasNext()) {
             val key = keys.next()
+            // Backups from before apps-only search always include this retired setting.
+            if (key == "search.contacts") continue
             val d = def(key) ?: error("no setting called $key; `launcher schema` lists them")
             out[key] = checked(d, o.get(key))
         }

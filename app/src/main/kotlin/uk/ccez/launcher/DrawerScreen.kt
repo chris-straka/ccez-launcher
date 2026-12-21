@@ -6,6 +6,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -44,7 +46,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,18 +73,16 @@ import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /**
- * Swipe up: the drawer (apps used lately first, or A–Z) with search at the top. Swipe right in it:
- * the hidden space — hidden apps and Private space, nowhere else, in
- * no search. Behind a fingerprint when its setting says so, asked again
- * each time the launcher has been left.
+ * Swipe up for the drawer. Swipe right for Private, which has its own
+ * optional lock and never contributes to the grid or search results.
  */
 @Composable fun DrawerScreen(
     onClose: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
 ) {
-    // Back goes one step at a time (owner, 2026-12-11): out of the hidden
-    // space to the list, a typed search cleared (DrawerPage), then closed.
+    // Back goes one step at a time: out of Private to the list,
+    // a typed search cleared (DrawerPage), then closed.
     // The later a handler is added, the sooner it is asked.
     BackHandler(onBack = onClose)
     val pager = rememberPagerState(initialPage = 1, pageCount = { 2 })
@@ -95,7 +94,7 @@ import kotlinx.coroutines.launch
     }
     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().background(Palette.bg)) { page ->
         if (page == 0) {
-            HiddenPage(onLaunch = onLaunch, onMenu = onMenu)
+            PrivatePage(onLaunch = onLaunch, onMenu = onMenu)
         } else {
             DrawerPage(inFront = pager.currentPage == 1, onClose = onClose, onLaunch = onLaunch, onMenu = onMenu)
         }
@@ -130,9 +129,10 @@ import kotlinx.coroutines.launch
 }
 
 /** An app found by search: its icon on the field's text line, then its name. */
-@Composable private fun AppResultRow(entry: AppEntry, name: String, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable private fun AppResultRow(entry: AppEntry, name: String, onLongClick: () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = Look.margin + Look.inset, vertical = 8.dp)
             .semantics(mergeDescendants = true) {}
             .testTag("result-app"),
@@ -149,7 +149,7 @@ import kotlinx.coroutines.launch
 }
 
 @Composable private fun DrawerPage(
-    /** This page is the one showing (not the hidden space beside it). */
+    /** This page is the one showing (not Private beside it). */
     inFront: Boolean,
     onClose: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
@@ -175,19 +175,33 @@ import kotlinx.coroutines.launch
     // reordered under the finger would also scroll away from its top, since
     // the grid follows its first app by key.
     val opens = remember { app.use.opens.value }
-    val visible = remember(apps, layout.hidden, privateUser, byUse) {
-        val shown = apps.filter { it.key !in layout.hidden && it.user != privateUser }
-        if (byUse) UseRank.ordered(shown, opens, System.currentTimeMillis()) { it.id.pkg } else shown
+    // Hide moves an app below the divider. Search ranks all drawer
+    // apps together, so a hidden exact match can still be launched with Enter.
+    val searchable = remember(apps, layout.privateApps, privateUser) {
+        apps.filter { it.user != privateUser && it.key !in layout.privateApps }
     }
-    val calc = remember(query) { Calc.eval(query) }
-    val unit = remember(query) { Units.convert(query) }
+    val (visible, hidden) = remember(searchable, layout.hidden, byUse) {
+        val (main, bottom) = searchable.partition { it.key !in layout.hidden }
+        val ordered = if (byUse) UseRank.ordered(main, opens, System.currentTimeMillis()) { it.id.pkg } else main
+        ordered to bottom
+    }
+    fun menu(e: AppEntry) {
+        onMenu(MenuTarget.DrawerApp(e, if (e.key in layout.hidden) AppMenu.Place.Hidden else AppMenu.Place.Drawer))
+    }
+    val appsOnly = remember(settingsTick) { app.settings.bool("search.apps_only") }
+    val extras = !appsOnly && query.isNotBlank()
+    val calc = if (extras) remember(query) { Calc.eval(query) } else null
+    val unit = if (extras) remember(query) { Units.convert(query) } else null
+    val settingsHits = if (extras) remember(query) { settingsMatches(query) } else emptyList()
+    val wordCard = if (extras) rememberWordCard(query) else null
+
     // Search finds an app by its usual name or the name shown today.
-    val appHits = remember(visible, query, shownNames) {
+    val appHits = remember(searchable, query, shownNames) {
         if (query.isBlank()) {
             emptyList()
         } else {
             val q = normalized(query)
-            visible.mapNotNull { e ->
+            searchable.mapNotNull { e ->
                 val r = listOf(
                     matchRank(e.label, q),
                     matchRank(shownNames[e.key] ?: e.label, q),
@@ -196,20 +210,12 @@ import kotlinx.coroutines.launch
             }.sortedWith(compareBy({ it.first }, { normalized(it.second.label) })).map { it.second }
         }
     }
-    val settingsHits = remember(query) { settingsMatches(query) }
-    val wantContacts = remember(settingsTick) { app.settings.bool("search.contacts") }
-    val contacts by produceState<List<ContactHit>>(emptyList(), query, wantContacts) {
-        value = if (wantContacts) contactMatches(ctx, query) else emptyList()
-    }
-    // Stage 3: a word in a learning language shows its card here too.
-    val wordCard = rememberWordCard(query)
-
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().testTag("drawer")) {
         PillField(
             value = query,
             onValueChange = { query = it },
-            placeholder = "Search",
+            placeholder = if (appsOnly) "Search apps" else "Search",
             modifier = Modifier.padding(start = Look.margin, end = Look.margin, top = 12.dp, bottom = 8.dp)
                 .testTag("search"),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -227,11 +233,12 @@ import kotlinx.coroutines.launch
                 visible,
                 Modifier.fillMaxSize().drawerSwipeClose(gridState) { close() }.testTag("drawer-grid"),
                 state = gridState,
+                belowDivider = hidden,
             ) { e, w ->
                 AppCell(
                     e,
                     onClick = { onLaunch(e); onClose() },
-                    onLongClick = { onMenu(MenuTarget.DrawerApp(e)) },
+                    onLongClick = { menu(e) },
                     labelOverride = shownNames[e.key],
                     width = w,
                 )
@@ -260,7 +267,7 @@ import kotlinx.coroutines.launch
                     }
                 }
                 items(appHits, key = { it.key }) { e ->
-                    AppResultRow(e, shownNames[e.key] ?: e.label) {
+                    AppResultRow(e, shownNames[e.key] ?: e.label, onLongClick = { menu(e) }) {
                         onLaunch(e)
                         onClose()
                     }
@@ -268,12 +275,6 @@ import kotlinx.coroutines.launch
                 // Stage 3 word card slots in here (WordCardUi.kt).
                 wordCard?.let { wc ->
                     item { WordCardRow(wc) }
-                }
-                items(contacts, key = { it.lookupUri.toString() }) { c ->
-                    ResultRow(c.name, "Contact", "result-contact") {
-                        openContact(ctx, c)
-                        onClose()
-                    }
                 }
                 items(settingsHits, key = { it.action }) { p ->
                     ResultRow(p.name, "Settings", "result-settings") {
@@ -286,8 +287,8 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** The hidden space's lock, when its fingerprint setting is on: opened by a fingerprint, shut again by leaving. */
-class HiddenLock {
+/** The Private page's lock, when its fingerprint setting is on: opened by a fingerprint, shut again by leaving. */
+class PrivateLock {
     var unlocked by mutableStateOf(false)
 }
 
@@ -301,10 +302,10 @@ class HiddenLock {
     }
 }
 
-@Composable internal fun HiddenPage(
+@Composable internal fun PrivatePage(
     onLaunch: (AppEntry) -> Unit,
     onMenu: (MenuTarget) -> Unit,
-    lock: HiddenLock = remember { HiddenLock() },
+    lock: PrivateLock = remember { PrivateLock() },
     canAuthenticate: Boolean = rememberCanAuthenticate(),
 ) {
     val app = App.instance
@@ -314,7 +315,7 @@ class HiddenLock {
     val settingsTick by app.settings.version.collectAsState()
     val gateOn = remember(settingsTick) { app.settings.bool("hidden.biometric") }
     // Unlocked only while the launcher stays in front (owner, 2026-12-11):
-    // a hidden app opened, another app, Recents or the screen going off
+    // a private app opened, another app, Recents or the screen going off
     // locks it again. It used to stay open as long as the drawer did.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, lock) {
@@ -340,7 +341,7 @@ class HiddenLock {
             },
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Hidden apps")
+            .setTitle("Private")
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
             )
@@ -356,7 +357,7 @@ class HiddenLock {
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
-                "Hidden", color = Palette.dim, fontSize = Look.bodySize, fontWeight = FontWeight.Medium,
+                "Private", color = Palette.dim, fontSize = Look.bodySize, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = Look.inset).semantics { heading() },
             )
         }
@@ -366,14 +367,16 @@ class HiddenLock {
             }
             return@Column
         }
-        val hiddenApps = apps.filter { it.key in layout.hidden }
         val privateUser = app.apps.privateUser
-        val privateApps = if (privateUser != null) apps.filter { it.user == privateUser } else emptyList()
-        AppGrid(hiddenApps + privateApps, Modifier.fillMaxWidth().weight(1f).testTag("hidden-grid")) { e, w ->
+        val privateApps = apps.filter { it.user == privateUser || it.key in layout.privateApps }
+        AppGrid(privateApps, Modifier.fillMaxWidth().weight(1f).testTag("hidden-grid")) { e, w ->
             AppCell(
                 e,
                 onClick = { onLaunch(e) },
-                onLongClick = { onMenu(MenuTarget.HiddenApp(e)) },
+                onLongClick = {
+                    val place = if (e.user == privateUser) AppMenu.Place.PrivateProfile else AppMenu.Place.Private
+                    onMenu(MenuTarget.DrawerApp(e, place))
+                },
                 width = w,
             )
         }
@@ -454,6 +457,7 @@ private fun Modifier.drawerSwipeClose(
     apps: List<AppEntry>,
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    belowDivider: List<AppEntry> = emptyList(),
     cell: @Composable (AppEntry, Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
@@ -468,6 +472,14 @@ private fun Modifier.drawerSwipeClose(
         ) {
             items(apps, key = { it.key }) { e ->
                 Box(contentAlignment = Alignment.Center) { cell(e, cellW) }
+            }
+            if (belowDivider.isNotEmpty()) {
+                item(key = "hidden-divider", span = { GridItemSpan(maxLineSpan) }) {
+                    Hairline(Modifier.padding(horizontal = Look.margin - side, vertical = 12.dp).testTag("hidden-divider"))
+                }
+                items(belowDivider, key = { it.key }) { e ->
+                    Box(contentAlignment = Alignment.Center) { cell(e, cellW) }
+                }
             }
         }
     }

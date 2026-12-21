@@ -11,12 +11,12 @@ import uk.ccez.launcher.AppMenu.Row
 class AppMenuTest {
     @Test fun anAppFromTheDrawerPinsOnlyWhenItIsNotOnHome() {
         assertEquals(
-            listOf(Row.Pin, Row.Hide, Row.WordFirst, Row.Shortcuts, Row.Info, Row.Uninstall),
+            listOf(Row.Pin, Row.Hide, Row.MakePrivate, Row.WordFirst, Row.Shortcuts, Row.Info, Row.Uninstall),
             AppMenu.rows(Place.Drawer, pinned = false, system = false),
         )
         // Already on home: no pin row at all (it was a grey "Pinned" that did nothing).
         assertEquals(
-            listOf(Row.Hide, Row.WordFirst, Row.Shortcuts, Row.Info, Row.Uninstall),
+            listOf(Row.Hide, Row.MakePrivate, Row.WordFirst, Row.Shortcuts, Row.Info, Row.Uninstall),
             AppMenu.rows(Place.Drawer, pinned = true, system = false),
         )
     }
@@ -34,10 +34,13 @@ class AppMenuTest {
 
     @Test fun eachPlaceLeadsWithItsOwnRow() {
         assertEquals(Row.Unhide, AppMenu.rows(Place.Hidden, pinned = false, system = false).first())
+        assertTrue(Row.MakePrivate in AppMenu.rows(Place.Hidden, pinned = false, system = false))
+        assertEquals(Row.ShowInDrawer, AppMenu.rows(Place.Private, pinned = false, system = false).first())
+        assertFalse(Row.ShowInDrawer in AppMenu.rows(Place.PrivateProfile, pinned = false, system = false))
         assertEquals(Row.Unpin, AppMenu.rows(Place.Home, pinned = true, system = false).first())
         assertEquals(Row.TakeOut, AppMenu.rows(Place.Folder, pinned = true, system = false).first())
         // Only the drawer offers Pin and Hide.
-        for (place in listOf(Place.Hidden, Place.Home, Place.Folder)) {
+        for (place in listOf(Place.Hidden, Place.Private, Place.PrivateProfile, Place.Home, Place.Folder)) {
             val rows = AppMenu.rows(place, pinned = false, system = false)
             assertFalse("$place", Row.Pin in rows || Row.Hide in rows)
         }

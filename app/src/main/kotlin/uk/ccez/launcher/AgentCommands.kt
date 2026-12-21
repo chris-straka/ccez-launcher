@@ -16,7 +16,7 @@ import org.json.JSONObject
  */
 object AgentCommands {
     val methods = setOf(
-        "apps", "pins", "hidden", "pin", "unpin", "move", "hide", "unhide",
+        "apps", "pins", "hidden", "pin", "unpin", "move", "hide", "unhide", "place",
         "folder", "unfolder", "rename-folder", "gate", "open", "home", "drawer", "dash", "my-apps",
         "shortcuts", "pin-shortcut",
     )
@@ -67,6 +67,15 @@ object AgentCommands {
                 }
                 said
             }
+            "place" -> {
+                val a = findApp(app, args.str("app"))
+                if (a.profile == "private") throw AgentError("Android manages this profile")
+                val name = args.str("section")
+                val section = AppSection.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?: throw AgentError("place takes drawer, hidden or private")
+                app.layout.update { d -> LayoutOps.place(d, a.id, section) }
+                "moved to $section"
+            }
             "hide" -> {
                 val a = findApp(app, args.str("app"))
                 app.layout.update { d -> LayoutOps.hide(d, a) }
@@ -74,7 +83,7 @@ object AgentCommands {
             }
             "unhide" -> {
                 val q = args.str("app")
-                // Hidden apps only, by the same matching (an uninstalled one by key).
+                // Apps below the divider only, by the same matching (an uninstalled one by key).
                 val hidden = app.layout.data.value.hidden.map { key ->
                     app.apps.byKey(key)?.let { ref(app, it) } ?: AppRef(AppId.parse(key), key, "gone")
                 }
@@ -147,6 +156,7 @@ object AgentCommands {
             }
             "pin-shortcut" -> {
                 val a = findApp(app, args.str("app"))
+                if (a.profile == "private") throw AgentError("The app is in Android Private space")
                 val q = args.str("shortcut")
                 val si = Match.find(q, shortcutsOf(app, a), { it.label() }, { listOf(it.id) })
                     .one("shortcut", q) { "${it.label()}  ${it.id}" }
@@ -206,6 +216,7 @@ object AgentCommands {
                     .put("pkg", e.id.pkg)
                     .put("profile", profile(app, e))
                     .put("hidden", e.key in d.hidden)
+                    .put("private", e.key in d.privateApps || e.user == app.apps.privateUser)
                     .put("pinned", LayoutOps.rowIndexOf(d, e.id).takeIf { it >= 0 } ?: JSONObject.NULL)
                     .put("folder", LayoutOps.folderOf(d, e.id)?.let { it.name.ifBlank { it.id } } ?: JSONObject.NULL)
                     .put("gated", e.key in d.gates)

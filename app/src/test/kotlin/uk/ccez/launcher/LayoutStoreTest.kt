@@ -14,6 +14,30 @@ class LayoutStoreTest {
 
     private fun dir(): File = Files.createTempDirectory("layout").toFile()
 
+    @Test fun lockedLegacyAppsStayPrivateAndUnlockedOnesMoveBelowTheDivider() {
+        for (locked in listOf(true, false)) {
+            val dir = dir()
+            val keys = setOf(horloge.id.key())
+            File(dir, "layout.json").writeText("""{"hidden":["fr.example.horloge/.Horloge@0"]}""")
+            val store = LayoutStore(dir, LauncherLog(dir), legacyLocked = locked)
+            store.flush()
+            val data = store.data.value
+            assertEquals(if (locked) keys else emptySet<String>(), data.privateApps)
+            assertEquals(if (locked) emptySet<String>() else keys, data.hidden)
+            val reopened = LayoutStore(dir, LauncherLog(dir), legacyLocked = !locked)
+            assertEquals(data, reopened.data.value)
+        }
+    }
+
+    @Test fun lockedBackupDropsOldShortcutsFromHome() {
+        val shortcut = Pin.Shortcut(horloge.id.pkg, "alarm", horloge.id.user, "Alarm")
+        val layout = LayoutData(hidden = mutableSetOf(horloge.id.key()), pins = mutableListOf(shortcut, karte))
+        val old = org.json.JSONObject(layout.toJson()).apply { remove("private") }
+        val restored = LayoutData.parse(old, legacyLocked = true)
+        assertEquals(listOf<Pin>(karte), restored.pins)
+        assertTrue(horloge.id.key() in restored.privateApps)
+    }
+
     @Test fun aFirstRunIsFresh() {
         val d = dir()
         val store = LayoutStore(d, LauncherLog(d))

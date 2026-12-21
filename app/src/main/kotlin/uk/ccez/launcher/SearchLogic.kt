@@ -12,12 +12,13 @@ fun normalized(s: String): String {
     return n.replace(MARKS, "").trim()
 }
 
-/** 0: a word starts with the query. 1: the query is inside. -1: no. */
+/** Prefer an exact name, then a word prefix, then a substring. -1 means no match. */
 fun matchRank(label: String, query: String): Int {
     if (query.isEmpty()) return 0
     val l = normalized(label)
-    if (l.split(SPACES).any { it.startsWith(query) }) return 0
-    return if (l.contains(query)) 1 else -1
+    if (l == query) return 0
+    if (l.split(SPACES).any { it.startsWith(query) }) return 1
+    return if (l.contains(query)) 2 else -1
 }
 
 /** A typed sum worked out: `2+3*4`, `(80/2)^2`, `10%3`. Nothing else. */

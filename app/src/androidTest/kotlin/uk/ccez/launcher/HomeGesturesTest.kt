@@ -41,7 +41,6 @@ class HomeGesturesTest {
     @Before fun setUp() {
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         ui.executeShellCommand("cmd role add-role-holder android.app.role.HOME uk.ccez.launcher").close()
-        ui.executeShellCommand("pm grant uk.ccez.launcher android.permission.READ_CONTACTS").close()
         App.instance.settings.set("words.app_name_langs", "false")
         App.instance.settings.set("words.clock_lang", "false")
         // The AVD has a hardware keyboard, which keeps the soft keyboard
@@ -95,9 +94,9 @@ class HomeGesturesTest {
         rule.onNodeWithTag("search").performClick()
         rule.onNodeWithTag("search").assertIsFocused()
         rule.waitUntil(timeoutMillis = 10_000) { imeShown() }
-        // Typing still searches, Enter still launches from the field.
-        rule.onNodeWithTag("search").performTextInput("2+2")
-        rule.onNodeWithTag("result-calc").assertIsDisplayed()
+        // Typing still searches from the field.
+        rule.onNodeWithTag("search").performTextInput("settings")
+        rule.onNodeWithTag("result-app").assertIsDisplayed()
     }
 
     @Test fun swipeUpOnAPinOpensTheDrawer() {
@@ -156,10 +155,10 @@ class HomeGesturesTest {
     @Test fun backClearsATypedSearchThenClosesTheDrawer() {
         rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
         rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
-        rule.onNodeWithTag("search").performTextInput("2+3")
-        rule.onNodeWithTag("result-calc").assertIsDisplayed()
+        rule.onNodeWithTag("search").performTextInput("settings")
+        rule.onNodeWithTag("result-app").assertIsDisplayed()
         backStep()
-        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("result-calc").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("result-app").fetchSemanticsNodes().isEmpty() }
         assertTrue("the first back only clears the search", drawerOpen())
         rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
         backStep()

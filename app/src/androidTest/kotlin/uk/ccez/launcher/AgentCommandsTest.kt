@@ -37,7 +37,6 @@ class AgentCommandsTest {
         @JvmStatic @org.junit.BeforeClass fun deviceReady() {
             val ui = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
             ui.executeShellCommand("cmd role add-role-holder android.app.role.HOME uk.ccez.launcher").close()
-            ui.executeShellCommand("pm grant uk.ccez.launcher android.permission.READ_CONTACTS").close()
             App.instance.settings.set("words.app_name_langs", "false")
             App.instance.settings.set("words.clock_lang", "false")
         }
@@ -74,7 +73,7 @@ class AgentCommandsTest {
         val d = App.instance.layout.data.value
         val all = App.instance.apps.apps.value
         val free = all.filter { e ->
-            e.key !in d.hidden && LayoutOps.rowIndexOf(d, e.id) < 0 && LayoutOps.folderOf(d, e.id) == null &&
+            e.key !in d.hidden && e.key !in d.privateApps && LayoutOps.rowIndexOf(d, e.id) < 0 && LayoutOps.folderOf(d, e.id) == null &&
                 all.count { normalized(it.label) == normalized(e.label) } == 1
         }
         org.junit.Assume.assumeTrue("needs two unpinned apps", free.size >= 2)
@@ -103,6 +102,23 @@ class AgentCommandsTest {
         assertFalse(a.key in App.instance.layout.data.value.hidden)
         // The command left its trace for agents.
         assertTrue(App.instance.launcherLog.tail(10).contains("\"event\":\"agent\""))
+    }
+
+    @Test fun movingOnePrivateAppBelowTheDividerLeavesTheOtherPrivate() {
+        val (one, two) = twoFreeApps()
+        fun place(e: AppEntry, section: String) {
+            ok("place", JSONObject().put("app", e.key).put("section", section))
+        }
+        place(one, "private")
+        place(two, "private")
+        place(one, "hidden")
+        val after = App.instance.layout.data.value
+        assertEquals(saved.privateApps + two.key, after.privateApps)
+        assertEquals(saved.hidden + one.key, after.hidden)
+        place(one, "drawer")
+        place(two, "drawer")
+        assertEquals(saved.privateApps, App.instance.layout.data.value.privateApps)
+        assertEquals(saved.hidden, App.instance.layout.data.value.hidden)
     }
 
     @Test fun badCommandsAreRefusedAndChangeNothing() {

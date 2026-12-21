@@ -125,6 +125,25 @@ class LayoutOpsTest {
         assertTrue(refused { LayoutOps.unhide(d, chrome.key, chrome.label) }.contains("isn't hidden"))
     }
 
+    @Test fun privateIsSeparateFromHiddenAndRemovesHomeShortcutsForJustThatProfile() {
+        val d = row(camera, workChrome)
+        val shortcut = Pin.Shortcut(chrome.id.pkg, "tab", 0, "Tab")
+        val work = shortcut.copy(user = 10)
+        d.pins.addAll(listOf(shortcut, work))
+        LayoutOps.hide(d, chrome)
+        LayoutOps.place(d, chrome.id, AppSection.Private)
+        assertEquals(setOf(chrome.key), d.privateApps)
+        assertTrue(d.hidden.isEmpty())
+        assertEquals(listOf(Pin.App(camera.id), Pin.App(workChrome.id), work), d.pins)
+        refused { LayoutOps.hide(d, chrome) }
+        refused { LayoutOps.pin(d, chrome) }
+        refused { LayoutOps.folder(d, "Tools", listOf(chrome, camera)) }
+        refused { LayoutOps.pinShortcut(d, shortcut) }
+        assertFalse(LayoutOps.addShortcutOnce(d, shortcut))
+        assertTrue(d.copyDeep().privateApps.remove(chrome.key))
+        assertTrue(chrome.key in d.privateApps)
+    }
+
     @Test fun folderTakesThePlaceOfItsFirstPinnedApp() {
         val d = row(chrome, camera, clock, calendar)
         val (f, made) = LayoutOps.folder(d, "Time", listOf(clock, calendar))

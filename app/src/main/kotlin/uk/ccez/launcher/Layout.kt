@@ -58,9 +58,8 @@ data class WidgetEntry(val appWidgetId: Int, val pkg: String, val cls: String) {
 
 /**
  * The layout as one JSON file (files/launcher/layout.json): pins in
- * order, folders, hidden apps (the hidden space's; shown nowhere else,
- * in no search), and the Stage 4 word-before-app list. Validated whole
- * before a restore writes anything.
+ * order, folders, apps below the drawer divider, Private, word gates
+ * and widgets. Validated whole before a restore writes anything.
  */
 data class LayoutData(
     val pins: MutableList<Pin> = mutableListOf(),
@@ -69,6 +68,7 @@ data class LayoutData(
     val gates: MutableSet<String> = mutableSetOf(),
     var nextFolder: Int = 1,
     val widgets: MutableList<WidgetEntry> = mutableListOf(),
+    val privateApps: MutableSet<String> = mutableSetOf(),
 ) {
     /** A copy whose lists and folders can change without touching this one. */
     fun copyDeep(): LayoutData = LayoutData(
@@ -78,6 +78,7 @@ data class LayoutData(
         gates.toMutableSet(),
         nextFolder,
         widgets.toMutableList(),
+        privateApps.toMutableSet(),
     )
 
     fun toJson(): String {
@@ -90,6 +91,7 @@ data class LayoutData(
         }
         o.put("folders", fs)
         o.put("hidden", JSONArray(hidden.toList()))
+        o.put("private", JSONArray(privateApps.toList()))
         o.put("gates", JSONArray(gates.toList()))
         o.put("nextFolder", nextFolder)
         o.put("widgets", JSONArray().apply { widgets.forEach { put(it.toJson()) } })
@@ -98,8 +100,9 @@ data class LayoutData(
 
     companion object {
         /** Throws on anything not shaped like a layout (restore relies on it). */
-        fun parse(text: String): LayoutData {
-            val o = JSONObject(text)
+        fun parse(text: String): LayoutData = parse(JSONObject(text))
+
+        fun parse(o: JSONObject, legacyLocked: Boolean = false): LayoutData {
             val d = LayoutData()
             val pins = o.optJSONArray("pins") ?: JSONArray()
             for (i in 0 until pins.length()) d.pins.add(Pin.parse(pins.getJSONObject(i)))
@@ -121,18 +124,22 @@ data class LayoutData(
             for (p in d.pins) {
                 if (p is Pin.FolderRef) require(d.folders.containsKey(p.folderId)) { "pin for missing folder ${p.folderId}" }
             }
-            val hidden = o.optJSONArray("hidden") ?: JSONArray()
-            for (i in 0 until hidden.length()) {
-                val s = hidden.getString(i)
-                AppId.parse(s)
-                d.hidden.add(s)
+            fun readKeys(field: String, into: MutableSet<String>) {
+                if (!o.has(field)) return
+                val keys = o.getJSONArray(field)
+                for (i in 0 until keys.length()) {
+                    val key = keys.getString(i)
+                    AppId.parse(key)
+                    into.add(key)
+                }
             }
-            val gates = o.optJSONArray("gates") ?: JSONArray()
-            for (i in 0 until gates.length()) {
-                val s = gates.getString(i)
-                AppId.parse(s)
-                d.gates.add(s)
-            }
+            // A locked legacy page must not become searchable on upgrade or restore.
+            readKeys("private", d.privateApps)
+            readKeys("hidden", if (legacyLocked && !o.has("private")) d.privateApps else d.hidden)
+            require(d.hidden.none { it in d.privateApps }) { "an app in both Hidden and Private" }
+            // Old Hide removed the app pin but could leave shortcuts on home.
+            if (d.privateApps.isNotEmpty()) LayoutOps.removePrivatePins(d)
+            readKeys("gates", d.gates)
             d.nextFolder = o.optInt("nextFolder", 1).coerceAtLeast(1)
             val widgets = o.optJSONArray("widgets") ?: JSONArray()
             for (i in 0 until widgets.length()) d.widgets.add(WidgetEntry.parse(widgets.getJSONObject(i)))
@@ -141,7 +148,12 @@ data class LayoutData(
     }
 }
 
-class LayoutStore(dir: File, private val log: LauncherLog, private val onSaveFailure: () -> Unit = {}) {
+class LayoutStore(
+    dir: File,
+    private val log: LauncherLog,
+    private val legacyLocked: Boolean = false,
+    private val onSaveFailure: () -> Unit = {},
+) {
     private val file = File(dir, "layout.json")
     /** The layout as it was before the last save: the fallback for a bad file. */
     private val backup = File(dir, "layout.json.bak")
@@ -150,11 +162,17 @@ class LayoutStore(dir: File, private val log: LauncherLog, private val onSaveFai
     var fresh: Boolean = false
         private set
 
+    private var migrated = false
     val data = MutableStateFlow(load())
 
-    private fun read(f: File): LayoutData =
-        // One-app folders left by older builds become their app.
-        LayoutData.parse(f.readText()).also { LayoutOps.tidyFolders(it) }
+    private fun read(f: File): LayoutData {
+        val json = JSONObject(f.readText())
+        val layout = LayoutData.parse(json, legacyLocked)
+        // Persist the choice once so changing the lock later cannot move apps.
+        migrated = (layout.privateApps.isNotEmpty() || layout.hidden.isNotEmpty()) && !json.has("private")
+        LayoutOps.tidyFolders(layout)
+        return layout
+    }
 
     private fun load(): LayoutData {
         if (!file.exists()) {
@@ -209,6 +227,10 @@ class LayoutStore(dir: File, private val log: LauncherLog, private val onSaveFai
     private val queued = Any()
     private var pending: LayoutData? = null
     @Volatile private var failed: Exception? = null
+
+    init {
+        if (migrated) queueSave(data.value)
+    }
 
     private fun queueSave(d: LayoutData) {
         val start = synchronized(queued) {

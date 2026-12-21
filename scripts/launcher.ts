@@ -8,10 +8,11 @@
 // The layout, each one call, checked on the phone before anything changes,
 // logged ("agent" events) and on screen at once:
 //   apps [--json] [query]     every launchable app: label, key, profile,
-//                             hidden, pinned, folder, word first
+//                             hidden, private, pinned, folder, word first
 //   pins [--json]             the pinned row in order (folders with items)
 //   pin <app> [--at N]        unpin <app|N>        move <app|N> <to>
 //   hide <app>   unhide <app>   hidden [--json]
+//   place <app> drawer|hidden|private
 //   folder <name> <app> <app>…   (makes it, or adds to it)
 //   unfolder <name>   rename-folder <old> <new>
 //   gate <app> on|off         ("Word first" before the app)
@@ -174,6 +175,7 @@ function appLine(a: Json): string {
   const notes: string[] = [];
   if (a.profile !== "main") notes.push(a.profile);
   if (a.hidden) notes.push("hidden");
+  if (a.private && a.profile !== "private") notes.push("private");
   if (a.pinned !== null) notes.push(`pinned ${a.pinned}`);
   if (a.folder !== null) notes.push(`in ${a.folder}`);
   if (a.gated) notes.push("word first");
@@ -205,7 +207,7 @@ Usage: bun scripts/launcher.ts <command> [options]
 Inspect:
   apps [query] [--json]     Find installed apps and their keys
   pins [--json]             Show the pinned row in order
-  hidden [--json]           List hidden apps
+  hidden [--json]           List apps below the drawer divider
   shortcuts <app> [--json]  List an app’s shortcuts
   status | screen | dump    Inspect Launcher and the current screen
   log [lines]               Read recent events
@@ -219,7 +221,8 @@ Change the layout:
   pin-shortcut <app> <shortcut> [--at N]  Pin a shortcut by ID or label
   unpin <app|N>                           Remove a pin
   move <app|N> <to>                       Move a pin to another position
-  hide <app> | unhide <app>               Change app visibility
+  hide <app> | unhide <app>               Move below or above the divider
+  place <app> drawer|hidden|private       Move between drawer sections and Private
   folder <name> <app> <app>...            Create or extend a folder
   rename-folder <old> <new>               Rename a folder
   unfolder <name>                         Dissolve a folder
@@ -290,6 +293,11 @@ function layout(cmd: string | undefined, words: string[]): void {
       const to = Number(rest[rest.length - 1]);
       if (!Number.isInteger(to)) throw new Error("move: <to> is a row position (0 first)");
       console.log(agent("move", { pin: rest.slice(0, -1).join(" "), to }));
+      break;
+    }
+    case "place": {
+      need(rest, 2, "place <app> drawer|hidden|private");
+      console.log(agent("place", { app: rest.slice(0, -1).join(" "), section: rest[rest.length - 1] }));
       break;
     }
     case "hide": need(rest, 1, "hide <app>"); console.log(agent("hide", { app: joined })); break;

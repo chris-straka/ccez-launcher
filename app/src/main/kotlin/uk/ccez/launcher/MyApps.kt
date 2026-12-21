@@ -49,9 +49,9 @@ private fun parseDirectory(body: String): List<Item> {
     val context = LocalContext.current
     val apps by app.apps.apps.collectAsState()
     val layout by app.layout.data.collectAsState()
-    val visible = apps.filter { !it.otherProfile && it.key !in layout.hidden && it.user != app.apps.privateUser }
+    val visible = apps.filter { !it.otherProfile && it.key !in layout.hidden && it.key !in layout.privateApps && it.user != app.apps.privateUser }
         .groupBy { it.id.pkg }
-    val excluded = apps.filter { it.key in layout.hidden || it.user == app.apps.privateUser }.map { it.id.pkg }.toSet()
+    val excluded = apps.filter { it.key in layout.hidden || it.key in layout.privateApps || it.user == app.apps.privateUser }.map { it.id.pkg }.toSet()
     val server = Dash.server()
     var remote by remember(server) { mutableStateOf(emptyList<Item>()) }
     var note by remember(server) { mutableStateOf("Checking directory…") }

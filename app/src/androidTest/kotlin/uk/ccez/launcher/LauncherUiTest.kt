@@ -1,6 +1,9 @@
 package uk.ccez.launcher
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -8,9 +11,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -23,12 +29,10 @@ class LauncherUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     companion object {
-        // Like check.sh sets up: the home role held and contacts granted,
-        // so no first-run dialog sits over the screens under test.
+        // Hold the home role so the first-run dialog stays out of the way.
         @JvmStatic @org.junit.BeforeClass fun deviceReady() {
             val ui = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
             ui.executeShellCommand("cmd role add-role-holder android.app.role.HOME uk.ccez.launcher").close()
-            ui.executeShellCommand("pm grant uk.ccez.launcher android.permission.READ_CONTACTS").close()
             // Plain names and clock while screens are under test.
             App.instance.settings.set("words.app_name_langs", "false")
             App.instance.settings.set("words.clock_lang", "false")
@@ -41,7 +45,36 @@ class LauncherUiTest {
         rule.waitForIdle()
     }
 
-    @Test fun swipeUpOpensDrawerSearchAnswersSums() {
+    private fun withSearchExtras(test: () -> Unit) {
+        val settings = App.instance.settings
+        val before = settings.bool("search.apps_only")
+        try {
+            settings.set("search.apps_only", "false")
+            test()
+        } finally {
+            settings.set("search.apps_only", before.toString())
+        }
+    }
+
+    @Test fun searchDefaultsToAppsOnlyWithoutContactsPermission() {
+        val ctx = rule.activity
+        val permissions = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+        org.junit.Assert.assertFalse(android.Manifest.permission.READ_CONTACTS in permissions.requestedPermissions.orEmpty())
+        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithText("Search apps").assertIsDisplayed()
+        val field = rule.onNodeWithTag("search")
+        field.performTextInput("settings")
+        rule.onNodeWithTag("result-app").assertIsDisplayed().assertTextContains("Settings")
+        rule.onNodeWithTag("result-settings").assertDoesNotExist()
+        field.performTextClearance()
+        field.performTextInput("2+3*4")
+        rule.onNodeWithTag("result-calc").assertDoesNotExist()
+        field.performTextClearance()
+        field.performTextInput("5 km to mi")
+        rule.onNodeWithTag("result-unit").assertDoesNotExist()
+    }
+
+    @Test fun swipeUpOpensDrawerSearchAnswersSums() = withSearchExtras {
         rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
         rule.onNodeWithTag("drawer").assertIsDisplayed()
         rule.onNodeWithTag("search").assertIsDisplayed()
@@ -53,7 +86,7 @@ class LauncherUiTest {
         rule.onNodeWithTag("result-unit").assertIsDisplayed()
     }
 
-    @Test fun searchFindsAppsAndSettingsPages() {
+    @Test fun searchFindsAppsAndSettingsPages() = withSearchExtras {
         rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
         rule.onNodeWithTag("search").performTextInput("bluetooth")
         rule.onNodeWithTag("result-settings").assertIsDisplayed()
@@ -93,24 +126,46 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun hideMovesAnAppToTheHiddenSpaceOnly() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
-        rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
-        // Long-press the first app cell: its menu offers Hide.
-        val cells = rule.onAllNodesWithText("Camera")
-        cells[0].performTouchInput { longClick() }
-        rule.onNodeWithTag("menu-hide").performClick()
-        // Gone from the drawer, present in the hidden space.
-        rule.onNodeWithTag("drawer").assertIsDisplayed()
-        rule.waitForIdle()
-        // Restore through the store (the menu path is the same update):
-        // unhide, and put the pin back Hide took off home.
-        val camera = App.instance.apps.apps.value.firstOrNull { it.label == "Camera" }
-        App.instance.layout.update { d ->
-            d.hidden.removeAll { it.contains("camera") }
-            if (camera != null && d.pins.none { (it as? Pin.App)?.id == camera.id }) {
-                d.pins.add(Pin.App(camera.id))
-            }
+    @Test fun hiddenAppsMoveBelowTheDividerAndStaySearchableUntilMovedToPrivate() {
+        val app = App.instance
+        rule.waitUntil(timeoutMillis = 10_000) { app.apps.loaded.value }
+        val before = app.layout.data.value
+        val camera = app.apps.apps.value.first { it.label == "Camera" }
+        val tag = "app:${camera.key}"
+        try {
+            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            val grid = rule.onNodeWithTag("drawer-grid")
+            grid.performScrollToNode(hasTestTag(tag))
+            rule.onNodeWithTag(tag).performTouchInput { longClick() }
+            rule.onNodeWithTag("menu-hide").performClick()
+            grid.performScrollToNode(hasTestTag("hidden-divider"))
+            grid.performScrollToNode(hasTestTag(tag))
+            val line = rule.onNodeWithTag("hidden-divider").assertIsDisplayed().fetchSemanticsNode()
+            val cell = rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
+            org.junit.Assert.assertTrue(cell.boundsInRoot.top >= line.boundsInRoot.bottom)
+            val search = rule.onNodeWithTag("search")
+            search.performTextInput("camera")
+            val hit = rule.onNodeWithTag("result-app").assertIsDisplayed().assertTextContains("Camera")
+            hit.performTouchInput { longClick() }
+            rule.onNodeWithTag("menu-private").performClick()
+            rule.onNodeWithTag("result-app").assertDoesNotExist()
+            search.performTextClearance()
+            rule.onNodeWithTag("hidden-divider").assertDoesNotExist()
+            // The pager can keep the other page composed just off screen.
+            val inDrawer = rule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("drawer-grid")))
+            val inPrivate = rule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("hidden-grid")))
+            inDrawer.assertDoesNotExist()
+            grid.performTouchInput { swipeRight() }
+            rule.onNodeWithText("Private").assertIsDisplayed()
+            inPrivate.assertIsDisplayed().performTouchInput { longClick() }
+            rule.onNodeWithTag("menu-show").performClick()
+            inPrivate.assertDoesNotExist()
+            rule.onNodeWithTag("hidden-grid").performTouchInput { swipeLeft() }
+            grid.performScrollToNode(hasTestTag(tag))
+            inDrawer.assertIsDisplayed()
+            org.junit.Assert.assertFalse(camera.key in app.layout.data.value.privateApps)
+        } finally {
+            app.layout.replace(before)
         }
     }
 
@@ -182,7 +237,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun searchShowsAWordCardWithLearningAndKnown() {
+    @Test fun searchShowsAWordCardWithLearningAndKnown() = withSearchExtras {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val ready = kotlinx.coroutines.runBlocking { Dictionaries.ensure(ctx, "fr") || Dictionaries.ready(ctx, "fr") }
         org.junit.Assume.assumeTrue("French dictionary needs the network", ready)

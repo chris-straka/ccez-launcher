@@ -96,7 +96,7 @@ object Look {
         return pad.coerceIn(0f, margin.value).dp
     }
 
-    /** Drawer and hidden space: as many 76 dp columns as fit, never under four. */
+    /** Drawer and Private: as many 76 dp columns as fit, never under four. */
     fun drawerColumns(width: Dp): Int = (width.value / cell.value).toInt().coerceAtLeast(4)
 }
 
@@ -230,8 +230,7 @@ object Look {
 }
 
 sealed class MenuTarget {
-    data class DrawerApp(val entry: AppEntry) : MenuTarget()
-    data class HiddenApp(val entry: AppEntry) : MenuTarget()
+    data class DrawerApp(val entry: AppEntry, val place: AppMenu.Place) : MenuTarget()
     data class HomeApp(val index: Int, val entry: AppEntry) : MenuTarget()
     data class HomeShortcut(val index: Int, val pin: Pin.Shortcut) : MenuTarget()
     data class HomeFolder(val index: Int, val folder: Folder) : MenuTarget()
@@ -243,8 +242,7 @@ sealed class MenuTarget {
 sealed class MenuAction {
     data class PinApp(val entry: AppEntry) : MenuAction()
     data class Unpin(val index: Int, val pin: Pin) : MenuAction()
-    data class Hide(val entry: AppEntry) : MenuAction()
-    data class Unhide(val entry: AppEntry) : MenuAction()
+    data class PlaceApp(val entry: AppEntry, val section: AppSection) : MenuAction()
     data class Info(val entry: AppEntry) : MenuAction()
     data class Uninstall(val entry: AppEntry) : MenuAction()
     data class StartShortcut(val entry: AppEntry, val shortcut: ShortcutInfo) : MenuAction()
@@ -262,16 +260,25 @@ sealed class MenuAction {
  * updates come off from App info). Owner, 2026-12-11.
  */
 object AppMenu {
-    enum class Place { Drawer, Hidden, Home, Folder }
-    enum class Row { Pin, Hide, Unhide, Unpin, TakeOut, WordFirst, Shortcuts, Info, Uninstall }
+    enum class Place {
+        Drawer, Hidden, Private, PrivateProfile, Home, Folder;
+        val isPrivate get() = this == Private || this == PrivateProfile
+    }
+    enum class Row { Pin, Hide, Unhide, MakePrivate, ShowInDrawer, Unpin, TakeOut, WordFirst, Shortcuts, Info, Uninstall }
 
     fun rows(place: Place, pinned: Boolean, system: Boolean): List<Row> = buildList {
         when (place) {
             Place.Drawer -> {
                 if (!pinned) add(Row.Pin)
                 add(Row.Hide)
+                add(Row.MakePrivate)
             }
-            Place.Hidden -> add(Row.Unhide)
+            Place.Hidden -> {
+                add(Row.Unhide)
+                add(Row.MakePrivate)
+            }
+            Place.Private -> add(Row.ShowInDrawer)
+            Place.PrivateProfile -> Unit // Only Android can move apps between profiles.
             Place.Home -> add(Row.Unpin)
             Place.Folder -> add(Row.TakeOut)
         }
@@ -368,7 +375,6 @@ object AppMenu {
 ) {
     val entry: AppEntry? = when (target) {
         is MenuTarget.DrawerApp -> target.entry
-        is MenuTarget.HiddenApp -> target.entry
         is MenuTarget.HomeApp -> target.entry
         is MenuTarget.FolderItem -> (target.pin as? Pin.App)?.let { App.instance.apps.byId(it.id) }
         else -> null
@@ -393,8 +399,7 @@ object AppMenu {
     }
 
     val place = when (target) {
-        is MenuTarget.DrawerApp -> AppMenu.Place.Drawer
-        is MenuTarget.HiddenApp -> AppMenu.Place.Hidden
+        is MenuTarget.DrawerApp -> target.place
         is MenuTarget.HomeApp -> AppMenu.Place.Home
         is MenuTarget.FolderItem -> AppMenu.Place.Folder
         else -> null
@@ -404,8 +409,10 @@ object AppMenu {
             // An app: its rows by where it was held (AppMenu.rows).
             for (row in AppMenu.rows(place, pinned, entry.system)) when (row) {
                 AppMenu.Row.Pin -> MenuRow("Pin to home", "menu-pin") { onAction(MenuAction.PinApp(entry)) }
-                AppMenu.Row.Hide -> MenuRow("Hide", "menu-hide") { onAction(MenuAction.Hide(entry)) }
-                AppMenu.Row.Unhide -> MenuRow("Unhide", "menu-unhide") { onAction(MenuAction.Unhide(entry)) }
+                AppMenu.Row.Hide -> MenuRow("Hide", "menu-hide") { onAction(MenuAction.PlaceApp(entry, AppSection.Hidden)) }
+                AppMenu.Row.Unhide -> MenuRow("Unhide", "menu-unhide") { onAction(MenuAction.PlaceApp(entry, AppSection.Drawer)) }
+                AppMenu.Row.MakePrivate -> MenuRow("Move to Private", "menu-private") { onAction(MenuAction.PlaceApp(entry, AppSection.Private)) }
+                AppMenu.Row.ShowInDrawer -> MenuRow("Move to drawer", "menu-show") { onAction(MenuAction.PlaceApp(entry, AppSection.Drawer)) }
                 AppMenu.Row.Unpin -> if (target is MenuTarget.HomeApp) MenuRow("Unpin", "menu-unpin") {
                     onAction(MenuAction.Unpin(target.index, Pin.App(entry.id)))
                 }
@@ -423,7 +430,7 @@ object AppMenu {
                             Box(Modifier.weight(1f)) {
                                 MenuRow(label, "menu-shortcut") { onAction(MenuAction.StartShortcut(entry, si)) }
                             }
-                            IconAction(
+                            if (!place.isPrivate) IconAction(
                                 LauncherIcons.Pin, "Pin $label", Modifier.padding(end = 8.dp).testTag("menu-pin-shortcut"),
                                 tint = Palette.dim,
                             ) { onAction(MenuAction.PinShortcut(entry, si)) }

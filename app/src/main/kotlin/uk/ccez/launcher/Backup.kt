@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /**
  * The layout as one JSON file, for `launcher backup` / `launcher
- * restore`: pins, hidden apps, hidden space, folders and settings.
+ * restore`: pins, hidden apps, Private, folders and settings.
  * Read and checked whole before anything is written, as ccez-keys does.
  */
 object Backup {
@@ -30,7 +30,8 @@ object Backup {
         val settings = o.optJSONObject("settings")
         val checked = settings?.let { SettingDefs.validated(it) }
         val layoutObj = o.optJSONObject("layout")
-        val layout = layoutObj?.let { LayoutData.parse(it.toString()) }
+        val legacyLocked = checked?.get("hidden.biometric") as? Boolean ?: app.settings.bool("hidden.biometric")
+        val layout = layoutObj?.let { LayoutData.parse(it, legacyLocked) }
         require(checked != null || layout != null) { "nothing to restore" }
         try {
             checked?.let { app.settings.replaceAll(it) }

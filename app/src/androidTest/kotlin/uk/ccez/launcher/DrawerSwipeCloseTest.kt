@@ -52,7 +52,6 @@ class DrawerSwipeCloseTest {
 
     @Before fun setUp() {
         shell("cmd role add-role-holder android.app.role.HOME uk.ccez.launcher")
-        shell("pm grant uk.ccez.launcher android.permission.READ_CONTACTS")
         App.instance.settings.set("words.app_name_langs", "false")
         App.instance.settings.set("words.clock_lang", "false")
         layoutBefore = LayoutData.parse(App.instance.layout.data.value.toJson())

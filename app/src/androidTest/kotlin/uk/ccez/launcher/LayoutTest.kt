@@ -17,6 +17,7 @@ class LayoutTest {
             pins = mutableListOf(Pin.App(app), Pin.FolderRef("f1")),
             folders = mutableMapOf("f1" to Folder("f1", "Games", mutableListOf(Pin.App(app2)))),
             hidden = mutableSetOf(app2.key()),
+            privateApps = mutableSetOf(AppId("com.example.c", ".Main", 0).key()),
             gates = mutableSetOf(app.key()),
             nextFolder = 2,
         )
@@ -25,6 +26,7 @@ class LayoutTest {
         assertEquals(d.folders["f1"]?.name, back.folders["f1"]?.name)
         assertEquals(d.folders["f1"]?.items, back.folders["f1"]?.items)
         assertEquals(d.hidden, back.hidden)
+        assertEquals(d.privateApps, back.privateApps)
         assertEquals(d.gates, back.gates)
         assertEquals(2, back.nextFolder)
     }
@@ -34,6 +36,8 @@ class LayoutTest {
             "not json",
             """{"pins":[{"t":"folder","id":"nope"}]}""",
             """{"hidden":["no-slash"]}""",
+            """{"private":["no-slash"]}""",
+            """{"private":["a/b@0"],"hidden":["a/b@0"]}""",
             """{"folders":{"f1":{"name":"x","items":[{"t":"folder","id":"f1"}]}}}""",
             """{"pins":[{"t":"widget"}]}""",
         )) {
@@ -84,6 +88,10 @@ class LayoutTest {
             }
         }
         assertTrue(SettingDefs.schema().contains("words.count"))
+        val legacy = SettingDefs.validated(JSONObject("""{"search.contacts":true,"words.count":3}"""))
+        assertEquals(mapOf("words.count" to 3), legacy)
+        assertEquals(true, SettingDefs.def("search.apps_only")?.default)
+        assertEquals(null, SettingDefs.def("search.contacts"))
     }
 
     private fun createTempDir(): File {

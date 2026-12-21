@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The hidden space's lock (owner, 2026-12-11): once unlocked it stayed open
+ * The Private page's lock (owner, 2026-12-11): once unlocked it stayed open
  * for as long as the drawer did, through a hidden app opened and closed.
  * Now it locks again whenever the launcher has been left. The page itself,
  * on a plain activity: the fingerprint prompt is Android's own, so the test
@@ -40,8 +40,8 @@ class HiddenLockTest {
     private fun shown(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun theHiddenSpaceLocksAgainOnceTheLauncherWasLeft() {
-        val lock = HiddenLock()
-        rule.setContent { HiddenPage(onLaunch = {}, onMenu = {}, lock = lock, canAuthenticate = true) }
+        val lock = PrivateLock()
+        rule.setContent { PrivatePage(onLaunch = {}, onMenu = {}, lock = lock, canAuthenticate = true) }
         rule.onNodeWithTag("hidden-unlock").assertIsDisplayed()
         assertFalse("locked: no apps", shown("hidden-grid"))
 
@@ -67,7 +67,7 @@ class HiddenLockTest {
 
     @Test fun withoutTheSettingTheHiddenSpaceHasNoLock() {
         App.instance.settings.set("hidden.biometric", "false")
-        rule.setContent { HiddenPage(onLaunch = {}, onMenu = {}, canAuthenticate = true) }
+        rule.setContent { PrivatePage(onLaunch = {}, onMenu = {}, canAuthenticate = true) }
         rule.onNodeWithTag("hidden-grid").assertIsDisplayed()
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)

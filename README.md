@@ -2,17 +2,21 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home, drawer (swipe up; apps used lately first, or A–Z; swipe down at
-  its top closes it), hidden space (swipe right in the drawer; its
-  fingerprint lock, when on, shuts again whenever the launcher is left),
-  search that also does sums and conversions. Back goes one step: out of
-  the hidden space, a typed search cleared, the drawer closed; on home it
-  does nothing.
+- Swipe up for the drawer. Search finds apps by name. Enter opens the
+  best match. Turn off **Search apps only** for sums, conversions, word
+  cards and Android settings. Launcher never requests contacts.
+- Hold an app in the grid or search results. **Hide** puts it below the
+  divider at the end of the drawer and keeps it searchable. **Move to
+  Private** removes it from the drawer and search. Swipe right in the
+  drawer to open **Private**. Its optional fingerprint lock resets when
+  you leave Launcher.
+- Swipe down at the top of the drawer to close it. Back exits Private,
+  clears a search or closes the drawer, one step at a time.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
   re-written in Kotlin.
 - Agents run it over adb: `bun scripts/launcher.ts status|get|set|log|dump|backup|restore`,
-  and the layout (`apps`, `pins`, `pin`, `move`, `hide`, `folder`, …; `--help` lists them).
+  and the layout (`apps`, `pins`, `pin`, `move`, `hide`, `place`, `folder`, …; `--help` lists them).
 - Build and release locally (public repo since 2026-11-12, no Actions):
   `scripts/build.sh`, `scripts/release.sh`. Gates: `scripts/check.sh`
   (needs `LAUNCHER_SERIAL`, an emulator's); the unit and UI tests alone,
