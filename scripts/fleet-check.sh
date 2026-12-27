@@ -117,6 +117,12 @@ while kill -0 "$run" 2>/dev/null; do
   fi
 done
 wait "$run" || true
+# These tests render fixed examples into the debug app's private files.
+for image in review-word review-card letter-art kanji-art hanzi-help; do
+  if "$ADB" -s "$SERIAL" shell run-as uk.ccez.launcher test -s "files/$image.png"; then
+    "$ADB" -s "$SERIAL" exec-out run-as uk.ccez.launcher cat "files/$image.png" >"$OUT/$image.png"
+  fi
+done
 # The runner's own summary: "OK (32 tests)", or "FAILURES!!!" then
 # "Tests run: 32,  Failures: 1"; failed tests are named after "Error in".
 tail -3 "$OUT/instrument.txt"
