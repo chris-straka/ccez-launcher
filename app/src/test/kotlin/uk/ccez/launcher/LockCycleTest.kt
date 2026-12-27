@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import java.text.Normalizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,23 @@ class LockCycleTest {
                 assertTrue(example.highlight.contains(example.letter))
                 assertTrue(example.word.contains(example.highlight))
                 assertTrue(example.reading.isNotBlank() && example.meaning.isNotBlank() && example.sound.isNotBlank())
+            }
+        }
+    }
+
+    @Test fun eachHanziHasItsOwnGlossAndTheColorOfItsWrittenTone() {
+        val marks = mapOf(
+            '\u0304' to Tone.First, '\u0301' to Tone.Second,
+            '\u030c' to Tone.Third, '\u0300' to Tone.Fourth,
+        )
+        for (example in LetterExamples.chinese) {
+            assertEquals(2, example.hanzi.size)
+            assertEquals(example.word, example.hanzi.joinToString("") { it.glyph })
+            assertEquals(example.reading, example.hanzi.joinToString("") { it.pinyin })
+            for (part in example.hanzi) {
+                assertTrue(part.gloss.isNotBlank() && part.pinyin.isNotBlank())
+                val decomposed = Normalizer.normalize(part.pinyin, Normalizer.Form.NFD)
+                assertEquals(part.pinyin, decomposed.firstNotNullOfOrNull { marks[it] } ?: Tone.Neutral, part.tone)
             }
         }
     }

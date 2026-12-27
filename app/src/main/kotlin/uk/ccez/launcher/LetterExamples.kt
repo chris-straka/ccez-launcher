@@ -1,5 +1,7 @@
 package uk.ccez.launcher
 
+import uk.ccez.launcher.Tone.*
+
 /** Offline lettering for the wallpaper. Each example is typeset as a whole word.
  * The marked run includes its vowel or conjunct so shaping survives a colour change.
  */
@@ -93,41 +95,43 @@ internal object LetterExamples {
 
     // Each compound starts with the featured character. The sound is its reading
     // in this word (especially for kanji, where the same character has several).
-    private fun zh(word: String, sound: String, reading: String, meaning: String) =
-        LockLetter("zh", word.take(1), sound, word, word.take(1), reading, meaning)
+    private fun zh(first: Hanzi, second: Hanzi, meaning: String) = LockLetter(
+        "zh", first.glyph, first.pinyin, first.glyph + second.glyph, first.glyph,
+        first.pinyin + second.pinyin, meaning, listOf(first, second),
+    )
 
     private fun ja(word: String, sound: String, reading: String, meaning: String) =
         LockLetter("ja", word.take(1), sound, word, word.take(1), reading, meaning)
 
     val chinese = listOf(
-        zh("火山", "huǒ", "huǒshān", "volcano"),
-        zh("月光", "yuè", "yuèguāng", "moonlight"),
-        zh("山谷", "shān", "shāngǔ", "valley"),
-        zh("白云", "bái", "báiyún", "white cloud"),
-        zh("风筝", "fēng", "fēngzheng", "kite"),
-        zh("日出", "rì", "rìchū", "sunrise"),
-        zh("雨伞", "yǔ", "yǔsǎn", "umbrella"),
-        zh("天空", "tiān", "tiānkōng", "sky"),
-        zh("树叶", "shù", "shùyè", "leaf"),
-        zh("海浪", "hǎi", "hǎilàng", "wave"),
-        zh("星空", "xīng", "xīngkōng", "starry sky"),
-        zh("花园", "huā", "huāyuán", "garden"),
-        zh("熊猫", "xióng", "xióngmāo", "panda"),
-        zh("雪花", "xuě", "xuěhuā", "snowflake"),
-        zh("河流", "hé", "héliú", "river"),
-        zh("水母", "shuǐ", "shuǐmǔ", "jellyfish"),
-        zh("茶叶", "chá", "cháyè", "tea leaves"),
-        zh("森林", "sēn", "sēnlín", "forest"),
-        zh("彩虹", "cǎi", "cǎihóng", "rainbow"),
-        zh("灯塔", "dēng", "dēngtǎ", "lighthouse"),
-        zh("蝴蝶", "hú", "húdié", "butterfly"),
-        zh("沙漠", "shā", "shāmò", "desert"),
-        zh("音乐", "yīn", "yīnyuè", "music"),
-        zh("春天", "chūn", "chūntiān", "spring"),
-        zh("夜晚", "yè", "yèwǎn", "night"),
-        zh("金鱼", "jīn", "jīnyú", "goldfish"),
-        zh("眼睛", "yǎn", "yǎnjing", "eye"),
-        zh("竹林", "zhú", "zhúlín", "bamboo grove"),
+        zh(Hanzi("火", "huǒ", Third, "fire"), Hanzi("山", "shān", First, "mountain"), "volcano"),
+        zh(Hanzi("月", "yuè", Fourth, "moon"), Hanzi("光", "guāng", First, "light"), "moonlight"),
+        zh(Hanzi("山", "shān", First, "mountain"), Hanzi("谷", "gǔ", Third, "valley"), "valley"),
+        zh(Hanzi("白", "bái", Second, "white"), Hanzi("云", "yún", Second, "cloud"), "white cloud"),
+        zh(Hanzi("风", "fēng", First, "wind"), Hanzi("筝", "zheng", Neutral, "zither"), "kite"),
+        zh(Hanzi("日", "rì", Fourth, "sun"), Hanzi("出", "chū", First, "to emerge"), "sunrise"),
+        zh(Hanzi("雨", "yǔ", Third, "rain"), Hanzi("伞", "sǎn", Third, "umbrella"), "umbrella"),
+        zh(Hanzi("天", "tiān", First, "sky"), Hanzi("空", "kōng", First, "air, space"), "sky"),
+        zh(Hanzi("树", "shù", Fourth, "tree"), Hanzi("叶", "yè", Fourth, "leaf"), "leaf"),
+        zh(Hanzi("海", "hǎi", Third, "sea"), Hanzi("浪", "làng", Fourth, "wave"), "wave"),
+        zh(Hanzi("星", "xīng", First, "star"), Hanzi("空", "kōng", First, "sky"), "starry sky"),
+        zh(Hanzi("花", "huā", First, "flower"), Hanzi("园", "yuán", Second, "garden, park"), "garden"),
+        zh(Hanzi("熊", "xióng", Second, "bear"), Hanzi("猫", "māo", First, "cat"), "panda"),
+        zh(Hanzi("雪", "xuě", Third, "snow"), Hanzi("花", "huā", First, "flower"), "snowflake"),
+        zh(Hanzi("河", "hé", Second, "river"), Hanzi("流", "liú", Second, "to flow"), "river"),
+        zh(Hanzi("水", "shuǐ", Third, "water"), Hanzi("母", "mǔ", Third, "mother"), "jellyfish"),
+        zh(Hanzi("茶", "chá", Second, "tea"), Hanzi("叶", "yè", Fourth, "leaf"), "tea leaves"),
+        zh(Hanzi("森", "sēn", First, "densely wooded"), Hanzi("林", "lín", Second, "woods"), "forest"),
+        zh(Hanzi("彩", "cǎi", Third, "color"), Hanzi("虹", "hóng", Second, "rainbow"), "rainbow"),
+        zh(Hanzi("灯", "dēng", First, "lamp"), Hanzi("塔", "tǎ", Third, "tower"), "lighthouse"),
+        zh(Hanzi("蝴", "hú", Second, "used in 蝴蝶"), Hanzi("蝶", "dié", Second, "butterfly"), "butterfly"),
+        zh(Hanzi("沙", "shā", First, "sand"), Hanzi("漠", "mò", Fourth, "desert"), "desert"),
+        zh(Hanzi("音", "yīn", First, "sound"), Hanzi("乐", "yuè", Fourth, "music"), "music"),
+        zh(Hanzi("春", "chūn", First, "spring"), Hanzi("天", "tiān", First, "day"), "spring"),
+        zh(Hanzi("夜", "yè", Fourth, "night"), Hanzi("晚", "wǎn", Third, "evening"), "night"),
+        zh(Hanzi("金", "jīn", First, "gold"), Hanzi("鱼", "yú", Second, "fish"), "goldfish"),
+        zh(Hanzi("眼", "yǎn", Third, "eye"), Hanzi("睛", "jing", Neutral, "eyeball"), "eye"),
+        zh(Hanzi("竹", "zhú", Second, "bamboo"), Hanzi("林", "lín", Second, "woods"), "bamboo grove"),
     )
 
     val japanese = listOf(

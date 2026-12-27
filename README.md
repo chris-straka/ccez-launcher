@@ -36,9 +36,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Use a small clock at the top. Each new lock cycles through Arabic,
   Hindi, simplified Chinese and Japanese. The highlighted character
   appears in a word with a reading (including pinyin or kana) and
-  meaning. The wallpaper works offline and has its own examples.
+  meaning. In Chinese, pinyin sits above each character. The two
+  share a tone color (red, orange, green, blue or neutral gray).
+  The wallpaper works offline and has its own examples.
   After unlocking, tap the character beside Ask to see it again and
-  hear the word. Your Learning words and review schedule stay separate.
+  hear the word. Chinese examples also show what each character means.
+  Your Learning words and review schedule stay separate.
   To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is

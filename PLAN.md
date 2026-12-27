@@ -192,7 +192,9 @@ reading and meaning on black. Android owns the clock, lock and fingerprint
 reader. Use the small top clock. One turn per lock cycle, unchanged on a
 second wake while locked. A four-way rotation draws from 28 Arabic,
 46 Hindi, 28 simplified Chinese and 28 Japanese examples. The Chinese
-words have tone-marked pinyin, the Japanese ones kana. No vocabulary,
+words have pinyin over each character. Both use the ccez-lang colors
+for tones one through four (red, orange, green, blue) or gray for neutral.
+The Japanese words use kana. No vocabulary,
 grades or network calls. Only the turn number and whether the next turn
 is ready are saved in private preferences.
 
@@ -210,7 +212,10 @@ publish a letter or move the sequence.
 
 After unlock, tap the letter beside Ask to revisit the last example,
 see its sound and hear the word with Launcher’s usual speech service.
-There is no button without an example and no effect on grades.
+For Chinese the card pairs each character with its reading in the word
+and a short gloss. The wallpaper leaves room above the system sensor
+and keeps the glosses on the card. There is no button without an
+example and no effect on grades.
 
 2026-12-27 — Home shows Japanese words in large type with furigana
 above the kanji in place of the language label. Kana stay bare. A tap

@@ -3,6 +3,14 @@ package uk.ccez.launcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Reading and character gloss in this compound. Use the same palette as ccez-lang. */
+enum class Tone(val ink: Int) {
+    First(0xffff7070.toInt()), Second(0xffffb547.toInt()), Third(0xff63d471.toInt()),
+    Fourth(0xff6cb4ff.toInt()), Neutral(0xffc3c7cf.toInt()),
+}
+
+data class Hanzi(val glyph: String, val pinyin: String, val tone: Tone, val gloss: String)
+
 /** A printed example, independent of the user's vocabulary and review history.
  * [highlight] includes the vowel signs on the letter as it appears in [word].
  * It is a substring, not necessarily a prefix (e.g. ण in गणित). */
@@ -14,6 +22,7 @@ data class LockLetter(
     val highlight: String,
     val reading: String,
     val meaning: String,
+    val hanzi: List<Hanzi> = emptyList(),
 )
 
 /** Home can offer help with the example actually shown on the lock screen. */
