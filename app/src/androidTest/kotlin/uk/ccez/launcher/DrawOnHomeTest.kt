@@ -72,6 +72,44 @@ class DrawOnHomeTest {
         assertEquals(1, lines.size)
     }
 
+    /** Two lines of capitals, as a finger would write them (dp). */
+    private val written: List<Ink> = run {
+        fun line(vararg p: Int) = FloatArray(p.size) { p[it].toFloat() }
+        // Between corners too: a finger leaves a point every dp or so.
+        fun ink(p: FloatArray): Ink {
+            val out = ArrayList<Float>()
+            for (i in 0 until p.size - 2 step 2) for (k in 0..9) {
+                out.add(p[i] + (p[i + 2] - p[i]) * k / 10); out.add(p[i + 1] + (p[i + 3] - p[i + 1]) * k / 10)
+            }
+            out.add(p[p.size - 2]); out.add(p.last())
+            return Ink(0, out.toFloatArray())
+        }
+        listOf(
+            // MILK
+            line(20, 140, 20, 100, 35, 125, 50, 100, 50, 140), line(65, 100, 65, 140), line(80, 100, 80, 140, 100, 140),
+            line(115, 100, 115, 140), line(138, 100, 116, 121, 140, 140),
+            // TEA
+            line(20, 180, 50, 180), line(35, 180, 35, 220), line(85, 180, 62, 180, 62, 220, 85, 220), line(62, 200, 80, 200),
+            line(100, 220, 115, 180, 130, 220), line(106, 206, 124, 206),
+        ).map(::ink)
+    }
+
+    @Test fun copyTakesTheWordsWritten() {
+        app.drawing.update { Drawing(written) }
+        // The reader's model is a download: no network, nothing to test.
+        val read = kotlinx.coroutines.runBlocking { runCatching { InkReader.read(written) } }
+        org.junit.Assume.assumeTrue("no reader: ${read.exceptionOrNull()}", read.isSuccess)
+        assertEquals("milk\ntea", read.getOrThrow().lowercase())
+        rule.onNodeWithTag("ink-copy").performClick()
+        val clip = app.getSystemService(android.content.ClipboardManager::class.java)
+        var got: String? = null
+        rule.waitUntil(20_000) {
+            rule.runOnUiThread { got = clip.primaryClip?.getItemAt(0)?.text?.toString() }
+            got?.lowercase() == "milk\ntea"
+        }
+        assertEquals("the drawing stays", written.size, lines.size)
+    }
+
     @Test fun aTapMarksOnlyJustAfterALine() {
         rule.onNodeWithTag("home-empty").performTouchInput { down(center); up() }
         rule.waitForIdle()

@@ -132,6 +132,8 @@ dependencies {
     implementation("${libs.jna.get()}@aar")
     // App names in the learning languages (Stage 5), translated on the phone.
     implementation(libs.mlkit.translate)
+    // Handwriting on home, read on the phone (InkRead.kt).
+    implementation(libs.mlkit.ink)
     testImplementation(libs.junit)
     // The real org.json for unit tests of the layout file (android.jar's is stubs).
     testImplementation(libs.json)

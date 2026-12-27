@@ -4,6 +4,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
 
 - Draw with a finger on the empty part of home. It stays until you
   undo or clear it. Hold to open Settings, where **Draw on home** turns it off.
+  **Copy words** reads your handwriting on the phone and copies it. **Send to
+  Keeps** makes the drawing and its words a note in
+  [ccez-keeps](https://github.com/chris-straka/ccez-keeps), under Sketches.
 - Swipe up from the strips or the pinned apps for the drawer (from anywhere
   with **Draw on home** off). Search finds apps by name. Enter opens the
   best match. Turn off **Search apps only** for sums, conversions, word

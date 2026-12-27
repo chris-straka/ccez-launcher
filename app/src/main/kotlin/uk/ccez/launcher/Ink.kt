@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -40,15 +42,16 @@ import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** One line drawn on home: a pen (its place in [Pens]) and x, y pairs in dp from home's top left. */
 class Ink(val pen: Int, val points: FloatArray) {
-    private val left = (points.indices step 2).minOf { points[it] }
-    private val right = (points.indices step 2).maxOf { points[it] }
-    private val top = (1 until points.size step 2).minOf { points[it] }
-    private val bottom = (1 until points.size step 2).maxOf { points[it] }
+    val left = (points.indices step 2).minOf { points[it] }
+    val right = (points.indices step 2).maxOf { points[it] }
+    val top = (1 until points.size step 2).minOf { points[it] }
+    val bottom = (1 until points.size step 2).maxOf { points[it] }
 
     /** Whether any of it lies in the box (dp). */
     fun touches(l: Float, t: Float, r: Float, b: Float): Boolean {
@@ -56,6 +59,9 @@ class Ink(val pen: Int, val points: FloatArray) {
         return (points.indices step 2).any { points[it] in l..r && points[it + 1] in t..b }
     }
 }
+
+/** How wide a line is drawn. */
+const val INK_DP = 4f
 
 val Pens = listOf(Palette.fg, Color(0xFFFF6B6B), Color(0xFFFFD166), Color(0xFF6FCF97), Palette.accent)
 
@@ -181,7 +187,7 @@ private fun Path.curveOn(from: Offset, to: Offset) =
     quadraticTo(from.x, from.y, (from.x + to.x) / 2, (from.y + to.y) / 2)
 
 private fun DrawScope.line(path: Path, end: Offset, color: Color) {
-    val width = 4.dp.toPx()
+    val width = INK_DP.dp.toPx()
     drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     // The path stops halfway to its last point; a dot is only this.
     drawCircle(color, width / 2, end)
@@ -259,7 +265,7 @@ fun Modifier.drawsInk(on: Boolean, live: LiveInk, origin: () -> Offset, onDrawn:
         }
     }
 
-/** Colour, undo and clear, there once something is drawn. */
+/** Colour, copy its words, send it to Keeps, undo and clear: there once something is drawn. */
 @Composable fun InkTools(modifier: Modifier = Modifier) {
     val store = App.instance.drawing
     val drawing = store.now
@@ -272,6 +278,16 @@ fun Modifier.drawsInk(on: Boolean, live: LiveInk, origin: () -> Offset, onDrawn:
             lapsed = true
         }
     }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // One read at a time; the first may wait on the reader's download.
+    var reading by remember { mutableStateOf(false) }
+    fun read(use: suspend (List<Ink>) -> Unit) {
+        if (reading) return
+        reading = true
+        scope.launch { try { use(store.now.inks) } finally { reading = false } }
+    }
+    val keeps = remember(blank) { !blank && Sketch.hasKeeps(ctx) }
     if (blank && (drawing.cleared == null || lapsed)) return
     Row(modifier.testTag("ink-tools"), verticalAlignment = Alignment.CenterVertically) {
         if (!blank) {
@@ -281,6 +297,13 @@ fun Modifier.drawsInk(on: Boolean, live: LiveInk, origin: () -> Offset, onDrawn:
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(16.dp).background(Pens[drawing.pen], CircleShape))
+            }
+        }
+        if (!blank) {
+            val tint = if (reading) Palette.accent else Palette.dim
+            IconAction(LauncherIcons.Copy, "Copy words", Modifier.testTag("ink-copy"), tint = tint) { read { Sketch.copyWords(ctx, it) } }
+            if (keeps) {
+                IconAction(LauncherIcons.Note, "Send to Keeps", Modifier.testTag("ink-keeps"), tint = tint) { read { Sketch.toKeeps(ctx, it) } }
             }
         }
         IconAction(LauncherIcons.Undo, "Undo", Modifier.testTag("ink-undo"), tint = Palette.dim) { store.update { it.undo() } }

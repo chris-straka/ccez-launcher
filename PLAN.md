@@ -201,6 +201,18 @@ DrawOnHomeTest, InkTest). The status bar's date and AM/PM are Samsung's:
 One UI 9 shows them only through Good Lock's QuickStar (SystemUI asks for
 its plugin before it reads either setting), never from adb alone.
 
+What's drawn can be read and kept (owner, 2026-12-27: "it should use OCR
+to detect what I typed so I can copy it in a note in ccez-keeps"). Copy
+words puts the text on the clipboard; Send to Keeps makes a note of the
+words and the drawing, on Keeps' Sketches tab. The drawing stays on home.
+The words are read from the strokes, not a picture (ML Kit digital ink, on
+the phone, about 20 MB on first use), a written line at a time, in the
+phone's language only: French or Japanese handwriting reads as English on
+an English phone. The strokes go over as strokes, thinned and fitted to
+Keeps' 3:2 page (its action `dev.cstraka.keeps.action.SKETCH`); without a
+Keeps that has it, the button isn't there (InkRead.kt, InkTest,
+DrawOnHomeTest).
+
 Drawer search defaults to apps only. Exact names rank first, including
 apps below the divider. Turning off **Search apps only** restores sums,
 conversions, dictionary cards and settings pages. Launcher no longer
