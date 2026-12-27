@@ -1,0 +1,16 @@
+Japanese lock screen annotations (letter-readings.tsv.gz)
+
+JMdict and KANJIDIC2 copyright the Electronic Dictionary Research and
+Development Group. https://www.edrdg.org/edrdg/licence.html
+
+The furigana alignments come from Doublevil's JmdictFurigana,
+version 2.3.1+2026-12-25, based on JMdict.
+https://github.com/Doublevil/JmdictFurigana
+
+KANJIDIC2 data via scriptin/jmdict-simplified 3.6.2+20261221203755.
+https://github.com/scriptin/jmdict-simplified
+
+This adaptation selects multi-part furigana and first English character
+meanings and reformats them as tab-separated records. These data are
+distributed under the Creative Commons Attribution-ShareAlike 4.0
+International license. https://creativecommons.org/licenses/by-sa/4.0/
