@@ -68,8 +68,10 @@ internal data class ReviewEntry(
         else w.word
 }
 
-/** Share a single lookup between the prompt and the opened card. The
- * Japanese prompt needs the reading even when it already has a gloss. */
+internal val ScreenWord.showReadingOnHome: Boolean
+    get() = lang == "ja" || lang == "zh"
+
+/** The prompt and card share one lookup. A saved gloss may have no reading. */
 @Composable internal fun rememberReviewEntry(w: ScreenWord, attempt: Int): ReviewEntry {
     val app = App.instance
     var entry by remember(w) { mutableStateOf(ReviewEntry(w.meaning, loading = true)) }
@@ -79,7 +81,7 @@ internal data class ReviewEntry(
         entry = withContext(Dispatchers.IO) {
             runCatching {
                 val engine = Words.engine(app)
-                if (attempt > 0 || w.lang == "ja" || w.meaning.isBlank()) {
+                if (attempt > 0 || w.showReadingOnHome || w.meaning.isBlank()) {
                     Dictionaries.ensure(app, w.lang, retry = attempt > 0)
                 }
                 val card = engine.wordCard(w.lang, w.word, "")
@@ -96,10 +98,10 @@ internal data class ReviewEntry(
     return entry
 }
 
-/** Size the whole line together so wide readings don't push the next kanji
+/** Size the whole line together so wide readings don't push the next character
  * over its neighbour. Long phrases can wrap between the core's ruby runs. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun ReadingHead(parts: List<Ruby>, maxSize: Int = 48, lang: String = "ja") {
+@Composable internal fun ReadingHead(parts: List<Ruby>, maxSize: Int = 48, lang: String) {
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("reading-head")) {
         val units = parts.sumOf { maxOf(it.text.length.toDouble(), it.rt.length * 0.4 + 0.08) }.toFloat()
         val available = with(LocalDensity.current) { maxWidth.toSp().value }
@@ -161,7 +163,7 @@ internal data class ReviewEntry(
                     if (card != null && card.reading.isNotBlank() && card.reading != w.word && (card.lemma.isBlank() || card.lemma == w.word)) {
                         Text(card.reading, color = Palette.accent, fontSize = 19.sp)
                     }
-                    ReviewHeading(w.shown, if (w.lang == "ja" || w.lang == "zh") 56 else 40)
+                    ReviewHeading(w.shown, if (w.showReadingOnHome) 56 else 40)
                 }
                 val lemma = card?.lemma.orEmpty().ifBlank { card?.word.orEmpty() }
                 if (lemma.isNotBlank() && lemma != w.word && lemma != w.shown) {

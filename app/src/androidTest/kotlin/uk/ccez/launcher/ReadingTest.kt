@@ -16,7 +16,7 @@ class ReadingTest {
     @Test fun chinesePinyinSitsOverItsOwnCharacters() {
         val parts = reviewRuby(Words.engine(App.instance), "zh", "好的", "hǎo de")
         assertEquals(listOf("好" to "hǎo", "的" to "de"), parts.map { it.text to it.rt })
-        rule.setContent { ReadingHead(parts) }
+        rule.setContent { ReadingHead(parts, lang = "zh") }
         rule.onNodeWithText("hǎo").assertIsDisplayed()
         rule.onNodeWithText("de").assertIsDisplayed()
     }
@@ -24,7 +24,7 @@ class ReadingTest {
     @Test fun japaneseFuriganaLeavesKanaBare() {
         val parts = reviewRuby(Words.engine(App.instance), "ja", "食べ物", "たべもの")
         assertEquals(listOf("食" to "た", "べ" to "", "物" to "もの"), parts.map { it.text to it.rt })
-        rule.setContent { ReadingHead(parts) }
+        rule.setContent { ReadingHead(parts, lang = "ja") }
         rule.onNodeWithText("た").assertIsDisplayed()
         rule.onNodeWithText("べ").assertIsDisplayed()
         rule.onNodeWithText("もの").assertIsDisplayed()

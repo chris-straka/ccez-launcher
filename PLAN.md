@@ -226,11 +226,12 @@ and a short gloss. The wallpaper leaves room above the system sensor
 and keeps the glosses on the card. There is no button without an
 example and no effect on grades.
 
-2026-12-27 — Home shows Japanese words in large type with furigana
-above the kanji in place of the language label. Kana stay bare. A tap
+2026-12-27 — Home shows Chinese and Japanese words in large type with
+readings in place of the language label. Home and the card put tone-marked
+pinyin above each Chinese character and furigana above Japanese kanji.
+Kana stay bare. A tap
 gives haptic feedback, plays the word and opens a review card. Tap the
-heading or speaker to hear it again. Chinese cards put tone-marked
-pinyin over the corresponding characters. The Keys core supplies the
+heading or speaker to hear it again. The Keys core supplies the
 readings through `stripWords` and `rubySplit`. Grades work during a
 dictionary download. Tapping retries a failed background download, as
 does `launcher sync <lang>`. Opening or closing a card never grades.

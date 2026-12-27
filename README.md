@@ -2,9 +2,10 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home shows one Learning word and its meaning at a time. Japanese
-  words have furigana above the kanji. Tap a word to hear it and open
-  its card, where Chinese words show pinyin above the characters.
+- Home shows one Learning word and its meaning at a time. On home and
+  on the card, Chinese words show tone-marked pinyin above the characters
+  and Japanese words show furigana above the kanji. Tap a word to hear
+  it and open its card.
   Tap the heading or speaker to replay it. Choose **Again**, **Good**
   or **Easy** on home or the card. Swipe sideways on home to skip
   without grading. Hold the word to copy it or hold Easy to mark it

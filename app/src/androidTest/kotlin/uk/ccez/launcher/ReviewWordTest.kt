@@ -1,6 +1,7 @@
 package uk.ccez.launcher
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,6 +10,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -56,7 +58,7 @@ class ReviewWordTest {
         }
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides feedback) {
-                Box(Modifier.size(348.dp, 310.dp)) {
+                Box(Modifier.size(348.dp, 310.dp).background(Palette.bg).testTag("review-prompt")) {
                     ReviewWord(w, entry, onRetry = {}, onSkip = { skips++ }, onGrade = { grades.add(it) },
                         onStatus = { error("Unexpected status change") }, say = { text, lang -> spoken.add(text to lang) })
                 }
@@ -69,7 +71,7 @@ class ReviewWordTest {
         rule.onNodeWithText("Japanese").assertDoesNotExist()
         rule.onNodeWithText("た", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("もの", useUnmergedTree = true).assertIsDisplayed()
-        capture("word:ja:食べ物", "review-word.png")
+        capture("review-prompt", "review-word.png")
         assertTrue(spoken.isEmpty() && ticks.isEmpty())
         rule.onNodeWithTag("word:ja:食べ物").performClick()
         rule.onNodeWithTag("review-card").assertIsDisplayed()
@@ -89,13 +91,23 @@ class ReviewWordTest {
         assertTrue(grades.isEmpty())
     }
 
-    @Test fun chineseShowsPinyinOnTheCardAndUsesTheSameThreeGrades() {
+    @Test fun chineseShowsPinyinOnHomeAndOnTheCardAndUsesTheSameThreeGrades() {
         show(zh, "hǎo de")
-        rule.onNodeWithTag("pronunciation").assertDoesNotExist()
+        rule.onNodeWithText("Chinese", useUnmergedTree = true).assertDoesNotExist()
+        for ((reading, glyph) in listOf("hǎo" to "好", "de" to "的")) {
+            val above = rule.onNodeWithText(reading, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val below = rule.onNodeWithText(glyph, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(above.bottom <= below.top)
+            assertEquals(below.center.x, above.center.x, 1f)
+        }
+        capture("review-prompt", "review-pinyin.png")
+        assertTrue(spoken.isEmpty() && ticks.isEmpty() && grades.isEmpty())
         val labels = listOf("Again", "Good", "Easy")
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         rule.onNodeWithTag("word:zh:好的").performClick()
+        rule.onNodeWithTag("review-card").assertIsDisplayed()
         rule.onNodeWithText("hǎo", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("de", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(listOf("好的" to "zh"), spoken)
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         val expected = listOf(Grade.AGAIN, Grade.GOOD, Grade.EASY)

@@ -139,7 +139,6 @@ import uk.ccez.keys.core.WordStatus
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val compact = maxHeight < 226.dp
         val tight = maxHeight < 166.dp
-        val japanese = w.lang == "ja"
         Column(
             Modifier.fillMaxWidth()
                 .pointerInput(w) {
@@ -170,18 +169,18 @@ import uk.ccez.keys.core.WordStatus
                     .padding(vertical = if (compact) 2.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (!compact && !japanese) {
+                if (!compact && !w.showReadingOnHome) {
                     val language = remember(w.lang) { Locale.forLanguageTag(w.lang).displayLanguage }
                     Text(language, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 val size = when {
                     tight -> 34
                     compact -> 46
-                    japanese || w.lang == "zh" -> 72
+                    w.showReadingOnHome -> 72
                     else -> 48
                 }
-                if (japanese && entry.ruby.isNotEmpty()) {
-                    ReadingHead(entry.ruby, size)
+                if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
+                    ReadingHead(entry.ruby, size, w.lang)
                 } else {
                     ReviewHeading(w.shown, size)
                 }
