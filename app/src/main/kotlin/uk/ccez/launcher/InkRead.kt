@@ -195,7 +195,13 @@ object Sketch {
     }
 
     suspend fun toKeeps(ctx: Context, inks: List<Ink>) {
-        val words = words(inks).orEmpty()
+        // The model downloader can wait indefinitely for connectivity.
+        // A sketch is still a valid note when the reader is offline.
+        val words = kotlinx.coroutines.withTimeoutOrNull(60_000) { words(inks).orEmpty() }
+            ?: run {
+                App.instance.launcherLog.log("warn", "ink-model-timeout")
+                ""
+            }
         val bytes = strokes(inks).toString().toByteArray()
         App.instance.launcherLog.log("info", "ink-to-keeps", "lines" to inks.size, "bytes" to bytes.size, "read" to words.isNotEmpty())
         runCatching {
