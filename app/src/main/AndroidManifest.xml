@@ -17,6 +17,7 @@
     <!-- Ask on home: ccez-llm's AskService (Ask.kt). -->
     <uses-permission android:name="studio.ccez.app.permission.ASK_FROM_HOME" />
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="uk.ccez.keys" />
         <package android:name="studio.ccez.app" />
         <package android:name="studio.ccez.app.debug" />

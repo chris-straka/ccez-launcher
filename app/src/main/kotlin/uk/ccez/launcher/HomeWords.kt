@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -41,8 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -56,7 +61,7 @@ import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
 
-/** One word at a time, like Keys. Only an explicit answer changes the schedule. */
+/** Only an explicit answer changes the schedule. */
 @Composable fun HomeWordLayer(modifier: Modifier = Modifier) {
     val app = App.instance
     val settings by app.settings.version.collectAsState()
@@ -65,7 +70,6 @@ import uk.ccez.keys.core.WordStatus
     var skip by remember { mutableStateOf<ScreenWord?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
-    var details by remember { mutableStateOf<ScreenWord?>(null) }
 
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
@@ -86,9 +90,8 @@ import uk.ccez.keys.core.WordStatus
         }
     }
 
-    BoxWithConstraints(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
-        val w = word ?: return@BoxWithConstraints
-        val compact = maxHeight < 190.dp
+    Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
+        val w = word ?: return@Box
         fun advance(save: (() -> Job)? = null) {
             if (word !== w) return
             word = null
@@ -96,102 +99,141 @@ import uk.ccez.keys.core.WordStatus
             saving = save?.invoke()
             next++
         }
-        fun grade(g: Grade) = advance { Words.grade(app, w, g, app.scope) }
+        var attempt by remember(w) { mutableIntStateOf(0) }
+        val entry = rememberReviewEntry(w, attempt)
+        ReviewWord(
+            w, entry, onRetry = { attempt++ }, onSkip = { advance() },
+            onGrade = { grade -> advance { Words.grade(app, w, grade, app.scope) } },
+            onStatus = { status -> advance { Words.setStatus(app, w.lang, w.word, status, app.scope) } },
+            say = { text, lang -> Speaker.say(app, text, lang) },
+        )
+    }
+}
+
+@Composable internal fun ReviewWord(
+    w: ScreenWord, entry: ReviewEntry, onRetry: () -> Unit, onSkip: () -> Unit,
+    onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
+) {
+    var open by remember(w) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    fun hear() {
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        say(entry.spoken(w), w.lang)
+    }
+    fun grade(answer: Grade) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onGrade(answer)
+    }
+    fun copy() {
+        App.instance.getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText("Word", w.word))
+    }
+    val known = { onStatus(WordStatus.KNOWN) }
+    if (open) {
+        val close = { open = false }
+        Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            ReviewDetails(w, entry, onRetry, ::hear, ::copy, close, ::grade, onStatus)
+        }
+        return
+    }
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val compact = maxHeight < 226.dp
+        val tight = maxHeight < 166.dp
+        val japanese = w.lang == "ja"
         Column(
             Modifier.fillMaxWidth()
                 .pointerInput(w) {
                     var dx = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { dx = 0f },
-                        onDragEnd = { if (abs(dx) >= 32.dp.toPx()) advance() },
+                        onDragEnd = { if (abs(dx) >= 32.dp.toPx()) onSkip() },
                     ) { _, delta -> dx += delta }
                 }
                 .semantics {
-                    customActions = listOf(CustomAccessibilityAction("Next word") { advance(); true })
+                    customActions = listOf(CustomAccessibilityAction("Next word") { onSkip(); true })
                 }
                 .padding(horizontal = Look.margin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            var meaning by remember(w) { mutableStateOf(w.meaning) }
-            LaunchedEffect(w) {
-                if (meaning.isBlank()) meaning = withContext(Dispatchers.IO) {
-                    runCatching {
-                        Dictionaries.ensure(app, w.lang)
-                        Words.engine(app).cardMeaning(w.lang, w.word)
-                    }.getOrDefault("")
-                }
-            }
             Column(
                 Modifier.weight(1f, fill = false)
                     .combinedClickable(
-                        onClick = { details = w },
-                        onLongClick = {
-                            app.getSystemService(ClipboardManager::class.java)
-                                .setPrimaryClip(ClipData.newPlainText("Word", w.word))
+                        role = Role.Button, onClickLabel = "Hear word and open card",
+                        onClick = {
+                            hear()
+                            open = true
+                            if (entry.retry) onRetry()
                         },
+                        onLongClickLabel = "Copy word", onLongClick = ::copy,
                     )
                     .testTag("word:${w.lang}:${w.word}")
                     .padding(vertical = if (compact) 2.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (!compact) {
+                if (!compact && !japanese) {
                     val language = remember(w.lang) { Locale.forLanguageTag(w.lang).displayLanguage }
                     Text(language, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                 }
-                Text(
-                    w.shown, fontSize = if (compact) 22.sp else 36.sp, fontWeight = FontWeight.Medium,
-                    color = Palette.fg, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                if (meaning.isNotBlank()) {
+                val size = when {
+                    tight -> 34
+                    compact -> 46
+                    japanese || w.lang == "zh" -> 72
+                    else -> 48
+                }
+                if (japanese && entry.ruby.isNotEmpty()) {
+                    ReadingHead(entry.ruby, size)
+                } else {
+                    ReviewHeading(w.shown, size)
+                }
+                if (!tight && entry.meaning.isNotBlank()) {
                     Text(
-                        meaning, color = Palette.label, fontSize = if (compact) 15.sp else 19.sp,
-                        textAlign = TextAlign.Center, maxLines = if (compact) 1 else 3, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = if (compact) 2.dp else 6.dp).testTag("review-meaning"),
+                        entry.meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
+                        textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).testTag("review-meaning"),
                     )
                 }
             }
-            Row(
-                Modifier.padding(top = if (compact) 4.dp else 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                ReviewButton("Easy", LauncherIcons.Easy, Color(0xFF8FD3A8), onKnown = {
-                    advance { Words.setStatus(app, w.lang, w.word, WordStatus.KNOWN, app.scope) }
-                }) { grade(Grade.EASY) }
-                ReviewButton("Medium", LauncherIcons.Check, Color(0xFFE6C979)) { grade(Grade.GOOD) }
-                ReviewButton("Hard", LauncherIcons.Refresh, Color(0xFFFF8A80)) { grade(Grade.AGAIN) }
-            }
-        }
-    }
-
-    details?.let { tapped ->
-        Dialog(onDismissRequest = { details = null }) {
-            Box(Modifier.verticalScroll(rememberScrollState())) {
-                ReviewDetails(tapped, onStatusChanged = { save ->
-                    details = null
-                    word = null
-                    saving = save
-                    next++
-                })
-            }
+            ReviewGrades(::grade, known, Modifier.padding(top = if (compact) 4.dp else 14.dp))
         }
     }
 }
 
-@Composable private fun ReviewButton(
-    label: String,
-    icon: ImageVector,
-    color: Color,
-    onKnown: (() -> Unit)? = null,
-    onGrade: () -> Unit,
-) {
-    Box(
-        Modifier.size(52.dp).clip(CircleShape).background(Palette.raised)
-            .combinedClickable(
-                role = Role.Button, onClick = onGrade, onLongClick = onKnown,
-                onLongClickLabel = if (onKnown != null) "Mark known" else null,
-            ).testTag("review-${label.lowercase()}"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, tint = color, modifier = Modifier.size(24.dp))
+@Composable internal fun ReviewHeading(text: String, maxSize: Int) {
+    Text(
+        text, autoSize = TextAutoSize.StepBased(21.sp, maxSize.sp, 2.sp), lineHeight = 1.2.em,
+        color = Palette.fg, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+        maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable internal fun ReviewGrades(onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @Composable fun Answer(label: String, icon: ImageVector, grade: Grade) {
+            val primary = grade == Grade.GOOD
+            val tint = if (primary) Palette.accent else Palette.fg
+            val markKnown = if (grade == Grade.EASY) onKnown else null
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                    .background(if (primary) Palette.accent.copy(alpha = 0.17f) else Palette.fg.copy(alpha = 0.09f))
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = { onGrade(grade) },
+                        onLongClick = markKnown, onLongClickLabel = if (markKnown != null) "Mark known" else null,
+                    )
+                    .heightIn(min = 52.dp).testTag("review-${label.lowercase()}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            ) {
+                BoxWithConstraints {
+                    if (maxWidth >= with(LocalDensity.current) { 50.sp.toDp() } + 30.dp) {
+                        Icon(icon, null, tint = if (primary) tint else Palette.label, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text(label, color = tint, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Answer("Again", LauncherIcons.Refresh, Grade.AGAIN)
+        Answer("Good", LauncherIcons.Check, Grade.GOOD)
+        Answer("Easy", LauncherIcons.Easy, Grade.EASY)
     }
 }

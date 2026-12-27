@@ -242,13 +242,13 @@ class LauncherUiTest {
             fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
             rule.waitUntil(timeoutMillis = 20_000) { visible() }
             rule.onNodeWithTag("review-easy").assertIsDisplayed()
-            rule.onNodeWithTag("review-hard").assertIsDisplayed()
+            rule.onNodeWithTag("review-again").assertIsDisplayed()
             rule.onNodeWithTag("sketchpad").performClick()
-            rule.onNodeWithTag("review-medium").assertDoesNotExist()
+            rule.onNodeWithTag("review-good").assertDoesNotExist()
             org.junit.Assert.assertTrue(e.reviewDue("fr", word))
             rule.onNodeWithTag("sketchpad").performClick()
             rule.waitUntil(timeoutMillis = 10_000) { visible() }
-            rule.onNodeWithTag("review-medium").performClick()
+            rule.onNodeWithTag("review-good").performClick()
             rule.waitUntil(timeoutMillis = 10_000) { !visible() && !e.reviewDue("fr", word) }
             // Graded Good: the core no longer offers it right away.
             val due = Words.screenWords(ctx, emptyList()).map { it.word }

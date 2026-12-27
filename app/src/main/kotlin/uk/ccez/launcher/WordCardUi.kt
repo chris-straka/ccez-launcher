@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Card
-import uk.ccez.keys.core.Ruby
 import uk.ccez.keys.core.WordStatus
 
 /** A typed word found in a learning language, with the core's card for it. */
@@ -74,7 +73,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
 }
 
 /** Learning / Known: an outlined pill, filled softly when it holds. */
-@Composable private fun StatusChip(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
+@Composable internal fun StatusChip(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(
         // A 36 dp pill in a 48 dp touch area.
@@ -93,7 +92,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
 
 /** The word card in search, as the keyboard's card: Learning and Known toggle. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun WordCardRow(hit: WordHit, ruby: List<Ruby> = emptyList(), onStatusChanged: (kotlinx.coroutines.Job) -> Unit = {}) {
+@Composable fun WordCardRow(hit: WordHit) {
     val app = App.instance
     val ctx = LocalContext.current
     val card = hit.card
@@ -103,7 +102,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
 
     fun setStatus(next: WordStatus) {
         status = next
-        onStatusChanged(Words.setStatus(ctx, hit.lang, head, next, app.scope))
+        Words.setStatus(ctx, hit.lang, head, next, app.scope)
     }
 
     Column(
@@ -115,47 +114,39 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
             }
             .testTag("word-card"),
     ) {
-        if (ruby.any { it.rt.isNotBlank() }) {
-            ReadingHead(ruby)
-            if (hit.lang == "zh" && card.reading.contains(",")) {
-                Text(card.reading, color = Palette.label, fontSize = 16.sp)
-            }
-            if (head != hit.typed) Text(head, color = Palette.dim, fontSize = 16.sp)
-        } else {
-            // The reading over the word, the parts of speech level with it on the right.
-            if (card.reading.isNotEmpty() && card.reading != head) {
-                Text(card.reading, color = Palette.dim, fontSize = Look.smallSize, lineHeight = 16.sp)
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Row(Modifier.weight(1f).alignByBaseline(), verticalAlignment = Alignment.Bottom) {
-                    if (card.article.isNotEmpty()) {
-                        Text(
-                            if (card.article.endsWith("'")) card.article else "${card.article} ",
-                            color = Palette.dim, fontSize = 22.sp, fontWeight = FontWeight.Light,
-                            modifier = Modifier.alignByBaseline(),
-                        )
-                    }
+        // The reading over the word, the parts of speech level with it on the right.
+        if (card.reading.isNotEmpty() && card.reading != head) {
+            Text(card.reading, color = Palette.dim, fontSize = Look.smallSize, lineHeight = 16.sp)
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.weight(1f).alignByBaseline(), verticalAlignment = Alignment.Bottom) {
+                if (card.article.isNotEmpty()) {
                     Text(
-                        head, color = Palette.fg, fontSize = 30.sp, lineHeight = 36.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        if (card.article.endsWith("'")) card.article else "${card.article} ",
+                        color = Palette.dim, fontSize = 22.sp, fontWeight = FontWeight.Light,
                         modifier = Modifier.alignByBaseline(),
                     )
-                    if (card.gender.isNotEmpty() && card.article.isEmpty()) {
-                        Text(
-                            card.gender, color = Palette.dim, fontSize = Look.smallSize,
-                            modifier = Modifier.alignByBaseline().padding(start = 8.dp),
-                        )
-                    }
                 }
-                run {
+                Text(
+                    head, color = Palette.fg, fontSize = 30.sp, lineHeight = 36.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                if (card.gender.isNotEmpty() && card.article.isEmpty()) {
                     Text(
-                        (card.pos.take(2) + hit.lang).joinToString(" · "),
-                        color = Palette.faint, fontSize = 12.sp, letterSpacing = 0.3.sp,
-                        maxLines = 1,
-                        modifier = Modifier.alignByBaseline().padding(start = 12.dp),
+                        card.gender, color = Palette.dim, fontSize = Look.smallSize,
+                        modifier = Modifier.alignByBaseline().padding(start = 8.dp),
                     )
                 }
+            }
+            run {
+                Text(
+                    (card.pos.take(2) + hit.lang).joinToString(" · "),
+                    color = Palette.faint, fontSize = 12.sp, letterSpacing = 0.3.sp,
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline().padding(start = 12.dp),
+                )
             }
         }
         val form = when {
@@ -163,7 +154,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
             card.word != head -> card.word
             else -> null
         }
-        if (form != null && (ruby.isEmpty() || form != hit.typed)) Text(form, color = Palette.faint, fontSize = Look.smallSize, lineHeight = 18.sp)
+        if (form != null) Text(form, color = Palette.faint, fontSize = Look.smallSize, lineHeight = 18.sp)
         card.meanings.firstOrNull()?.let {
             Text(
                 it, color = Palette.fg, fontSize = 17.sp, lineHeight = 24.sp, maxLines = 3,
