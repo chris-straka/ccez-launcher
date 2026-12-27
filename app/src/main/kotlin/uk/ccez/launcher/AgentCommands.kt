@@ -3,6 +3,7 @@ package uk.ccez.launcher
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +19,7 @@ object AgentCommands {
     val methods = setOf(
         "apps", "pins", "hidden", "pin", "unpin", "move", "hide", "unhide", "place",
         "folder", "unfolder", "rename-folder", "gate", "open", "home", "drawer", "dash", "my-apps",
-        "shortcuts", "pin-shortcut",
+        "shortcuts", "pin-shortcut", "send-sketch",
     )
 
     /** MainActivity reads this extra: which screen to show. */
@@ -141,6 +142,15 @@ object AgentCommands {
                 // Straight to the app: an agent's open is not a word moment.
                 app.apps.launch(app.apps.byId(a.id) ?: throw AgentError("${a.label} isn't installed"))
                 "opened ${a.label}"
+            }
+            // Share supplied strokes through the same reader and intent as
+            // the button, without reading or replacing the user's page.
+            "send-sketch" -> {
+                val page = Drawing.parse(args)
+                if (page.inks.isEmpty()) throw AgentError("empty sketch")
+                if (!Sketch.hasKeeps(app)) throw AgentError("Keeps with Sketches required")
+                app.scope.launch(kotlinx.coroutines.Dispatchers.Main) { Sketch.toKeeps(app, page.inks) }
+                "sending sketch"
             }
             "home", "drawer", "dash", "my-apps" -> {
                 app.startActivity(

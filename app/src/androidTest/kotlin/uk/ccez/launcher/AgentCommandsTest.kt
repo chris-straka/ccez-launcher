@@ -80,6 +80,12 @@ class AgentCommandsTest {
         return free.take(2)
     }
 
+    @Test fun emptySketchRefusedWithoutChangingHome() {
+        val before = App.instance.drawing.now
+        assertEquals("empty sketch", call("send-sketch", Drawing().toJson()).second)
+        assertEquals(before, App.instance.drawing.now)
+    }
+
     @Test fun pinMoveHideRedrawHomeAtOnce() {
         val (a, _) = twoFreeApps()
         assertTrue(ok("pin", JSONObject().put("app", a.label.lowercase())).startsWith("pinned ${a.label}"))

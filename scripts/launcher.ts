@@ -233,6 +233,7 @@ Settings and data:
   set <setting> <json>            Change a setting
   backup [file]                   Save to a file or write to stdout
   restore [file]                  Restore from a file or stdin
+  send-sketch <drawing.json>      Send supplied strokes to Keeps without changing home
   update                          Check for an update
   sync [lang]                     Sync vocabulary
   word <lang> <word> [status]     Read or set new, learning or known
@@ -319,6 +320,13 @@ function layout(cmd: string | undefined, words: string[]): void {
       break;
     }
     case "open": need(rest, 1, "open <app>"); console.log(agent("open", { app: joined })); break;
+    case "send-sketch": {
+      need(rest, 1, "send-sketch <drawing.json>");
+      const drawing = JSON.parse(readFileSync(rest[0], "utf8"));
+      if (!Array.isArray(drawing?.inks)) throw new Error("expected a drawing with inks");
+      console.log(agent("send-sketch", drawing));
+      break;
+    }
     case "home": console.log(agent("home")); break;
     case "drawer": console.log(agent("drawer")); break;
     case "my-apps": console.log(agent("my-apps")); break;

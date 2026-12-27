@@ -27,7 +27,8 @@ class App : Application() {
     }
 
     /** What's drawn on home. */
-    val drawing by lazy { DrawingStore(dir, launcherLog) }
+    lateinit var drawing: DrawingStore
+        private set
 
     /** Background work. A failure is logged, never a dead home screen. */
     val scope = CoroutineScope(
@@ -56,6 +57,9 @@ class App : Application() {
             previous?.uncaughtException(t, e)
         }
         launcherLog.log("info", "start", "version" to BuildConfig.VERSION_NAME)
+        // Create the store outside Compose. Otherwise the first composition
+        // can publish its blank snapshot over a fast background disk read.
+        drawing = DrawingStore(dir, launcherLog)
         Today.load(this)
         apps.start()
         use.refresh()

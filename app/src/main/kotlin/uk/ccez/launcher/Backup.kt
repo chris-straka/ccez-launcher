@@ -13,6 +13,7 @@ object Backup {
 
     fun export(): String {
         val app = App.instance
+        app.drawing.flush()
         return JSONObject()
             .put("ccez-launcher-backup", 1)
             .put("version", BuildConfig.VERSION_NAME)
