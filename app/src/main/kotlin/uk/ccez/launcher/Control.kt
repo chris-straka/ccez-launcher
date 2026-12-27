@@ -78,6 +78,7 @@ class Control : ContentProvider() {
                     .put("layout", JSONObject(app.layout.data.value.toJson()))
                     .put("apps", app.apps.apps.value.size)
                     .put("home_visible", app.homeVisible)
+                    .put("drawn_lines", app.drawing.now.inks.size)
                     .toString(2)
                 "update" -> {
                     Updater.force(app)

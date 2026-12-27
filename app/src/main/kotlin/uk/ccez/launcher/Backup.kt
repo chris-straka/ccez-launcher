@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /**
  * The layout as one JSON file, for `launcher backup` / `launcher
- * restore`: pins, hidden apps, Private, folders and settings.
+ * restore`: pins, hidden apps, Private, folders, settings and the drawing.
  * Read and checked whole before anything is written, as ccez-keys does.
  */
 object Backup {
@@ -19,6 +19,7 @@ object Backup {
             .put("made", System.currentTimeMillis())
             .put("settings", JSONObject(app.settings.toJson()))
             .put("layout", JSONObject(app.layout.data.value.toJson()))
+            .put("drawing", app.drawing.now.toJson())
             .toString(2)
     }
 
@@ -32,10 +33,12 @@ object Backup {
         val layoutObj = o.optJSONObject("layout")
         val legacyLocked = checked?.get("hidden.biometric") as? Boolean ?: app.settings.bool("hidden.biometric")
         val layout = layoutObj?.let { LayoutData.parse(it, legacyLocked) }
+        val drawing = o.optJSONObject("drawing")?.let { Drawing.parse(it) }
         require(checked != null || layout != null) { "nothing to restore" }
         try {
             checked?.let { app.settings.replaceAll(it) }
             layout?.let { app.layout.replace(it); app.layout.flush() }
+            drawing?.let { d -> app.drawing.update { d } }
         } catch (e: Exception) {
             throw WriteFailed(e)
         }

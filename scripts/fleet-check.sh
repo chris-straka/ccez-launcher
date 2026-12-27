@@ -65,6 +65,10 @@ echo "== install as home"
 "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
 sleep 3
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/home.png" || true
+# A curve and a line drawn on home, as a finger would.
+"$ADB" -s "$SERIAL" shell 'input motionevent DOWN 250 1000; for p in "300 900" "400 850" "500 900" "550 1000" "600 1100" "700 1150" "800 1100" "850 1000"; do input motionevent MOVE $p; done; input motionevent UP 850 1000; input swipe 300 1250 800 1200 200'
+sleep 1
+"$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/drawing.png" || true
 
 "$ADB" -s "$SERIAL" shell am start -W -n uk.ccez.launcher/.MainActivity --es uk.ccez.launcher.SCREEN my-apps >/dev/null
 sleep 2

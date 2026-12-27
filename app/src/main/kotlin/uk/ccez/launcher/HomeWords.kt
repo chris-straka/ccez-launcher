@@ -74,19 +74,23 @@ private class Area(val wDp: Float, val hDp: Float, val fontScale: Float)
 private fun spanOf(word: ScreenWord, a: Area): Float =
     ((word.shown.length * 12.5f + 20f) * a.fontScale / a.wDp).coerceIn(0.12f, 0.9f)
 
+/** The height a word and its meaning take (0..1). */
+private fun bandOf(a: Area): Float = ((26f + 40f) * a.fontScale + 12f) / a.hDp
+
 /**
  * A steadier spot for each word: its own hash, nudged off its neighbours.
  * Two words never share a band where their spans would touch: the band
- * is the word's line and a two-line meaning under it.
+ * is the word's line and a two-line meaning under it. Nor over a drawing.
  */
-private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area): Pair<Float, Float>? {
+private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area, drawnOn: (Float, Float, Float, Float) -> Boolean): Pair<Float, Float>? {
     // Long words start further left, so they never run off the edge.
     val est = spanOf(word, a)
     val span = ((0.94f - est - 0.05f) * 1000).toInt().coerceAtLeast(50)
-    val band = ((26f + 40f) * a.fontScale + 12f) / a.hDp
+    val band = bandOf(a)
     val ySpan = ((0.96f - band * 0.6f - 0.04f) * 1000).toInt().coerceAtLeast(50)
     var h = (word.lang + "\t" + word.word).hashCode().toLong() and 0xFFFFFFFFL
-    fun clear(x: Float, y: Float) = up.none {
+    fun plain(x: Float, y: Float) = !drawnOn(x, y, x + est, y + band)
+    fun clear(x: Float, y: Float) = plain(x, y) && up.none {
         val apart = x + est < it.x || it.x + spanOf(it.word, a) < x
         abs(it.y - y) < band && !apart
     }
@@ -100,7 +104,7 @@ private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area): Pair<Float, Fl
     }
     // No room without touching another: the first word always shows,
     // the rest wait for a later tick (big text, a crowded home).
-    return if (up.isEmpty()) first else null
+    return if (up.isEmpty()) first?.takeIf { plain(it.first, it.second) } else null
 }
 
 /**
@@ -110,7 +114,12 @@ private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area): Pair<Float, Fl
  * without moving it. Tap Good, hold Again, double-tap Easy: the core's
  * FSRS schedule says when it comes back, synced through ccez-words.
  */
-@Composable fun HomeWordLayer(modifier: Modifier = Modifier, onLaunch: (AppEntry) -> Unit = {}) {
+@Composable fun HomeWordLayer(
+    modifier: Modifier = Modifier,
+    onLaunch: (AppEntry) -> Unit = {},
+    /** Whether something is drawn in a box (left, top, right, bottom, 0..1 of this layer): words keep off it. */
+    drawnOn: (Float, Float, Float, Float) -> Boolean = { _, _, _, _ -> false },
+) {
     val app = App.instance
     val ctx = LocalContext.current
     val settingsTick by app.settings.version.collectAsState()
@@ -128,9 +137,9 @@ private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area): Pair<Float, Fl
         while (true) {
             val count = app.settings.number("words.count")
             val now = System.currentTimeMillis()
-            // Words whose time is up leave, quietly (not under a finger).
+            // Words whose time is up, or that were drawn over, leave quietly (not under a finger).
             up.value = up.value.filter { u ->
-                !u.gone && (u.held || u.touched || now - u.bornMs < LEAVE_MS)
+                !u.gone && (u.held || u.touched || (now - u.bornMs < LEAVE_MS && !drawnOn(u.x, u.y, u.x + spanOf(u.word, area), u.y + bandOf(area))))
             }
             if (count > 0 && up.value.size < count) {
                 val current = up.value.map { it.word }
@@ -138,7 +147,7 @@ private fun spotFor(word: ScreenWord, up: List<UpWord>, a: Area): Pair<Float, Fl
                 if (fresh.isNotEmpty()) {
                     val placed = up.value.toMutableList()
                     for (w in fresh) {
-                        val (x, y) = spotFor(w, placed, area) ?: continue
+                        val (x, y) = spotFor(w, placed, area, drawnOn) ?: continue
                         placed.add(UpWord(w, x, y, System.currentTimeMillis()))
                     }
                     up.value = placed

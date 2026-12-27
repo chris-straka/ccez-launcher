@@ -60,7 +60,7 @@ class LauncherUiTest {
         val ctx = rule.activity
         val permissions = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
         org.junit.Assert.assertFalse(android.Manifest.permission.READ_CONTACTS in permissions.requestedPermissions.orEmpty())
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.onNodeWithText("Search apps").assertIsDisplayed()
         val field = rule.onNodeWithTag("search")
         field.performTextInput("settings")
@@ -75,7 +75,7 @@ class LauncherUiTest {
     }
 
     @Test fun swipeUpOpensDrawerSearchAnswersSums() = withSearchExtras {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.onNodeWithTag("drawer").assertIsDisplayed()
         rule.onNodeWithTag("search").assertIsDisplayed()
         rule.onNodeWithTag("search").performTextInput("2+3*4")
@@ -87,7 +87,7 @@ class LauncherUiTest {
     }
 
     @Test fun searchFindsAppsAndSettingsPages() = withSearchExtras {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.onNodeWithTag("search").performTextInput("bluetooth")
         rule.onNodeWithTag("result-settings").assertIsDisplayed()
         rule.onNodeWithTag("search").performTextClearance()
@@ -112,13 +112,13 @@ class LauncherUiTest {
         }
         try {
             app.settings.set("drawer.by_use", "true")
-            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
             rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
             org.junit.Assert.assertTrue("${used.label} before ${unused.label}", before(used, unused))
             rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
             // Off: A–Z again.
             app.settings.set("drawer.by_use", "false")
-            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
             rule.onNodeWithTag("drawer-grid").assertIsDisplayed()
             org.junit.Assert.assertTrue("${unused.label} before ${used.label}", before(unused, used))
         } finally {
@@ -133,7 +133,7 @@ class LauncherUiTest {
         val camera = app.apps.apps.value.first { it.label == "Camera" }
         val tag = "app:${camera.key}"
         try {
-            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
             val grid = rule.onNodeWithTag("drawer-grid")
             grid.performScrollToNode(hasTestTag(tag))
             rule.onNodeWithTag(tag).performTouchInput { longClick() }
@@ -242,7 +242,7 @@ class LauncherUiTest {
         val ready = kotlinx.coroutines.runBlocking { Dictionaries.ensure(ctx, "fr") || Dictionaries.ready(ctx, "fr") }
         org.junit.Assume.assumeTrue("French dictionary needs the network", ready)
         try {
-            rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
             rule.onNodeWithTag("search").performTextInput("libre")
             rule.waitUntil(timeoutMillis = 15_000) {
                 rule.onAllNodesWithTag("word-card").fetchSemanticsNodes().isNotEmpty()

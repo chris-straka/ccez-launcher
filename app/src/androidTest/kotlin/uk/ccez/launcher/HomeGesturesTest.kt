@@ -83,7 +83,7 @@ class HomeGesturesTest {
     }
 
     @Test fun drawerOpensWithSearchUnfocusedAndNoKeyboard() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.onNodeWithTag("drawer").assertIsDisplayed()
         rule.onNodeWithTag("search").assertIsNotFocused()
         // Give a late focus or keyboard request time to land.
@@ -133,7 +133,7 @@ class HomeGesturesTest {
     }
 
     @Test fun backClosesTheDrawerThenStopsAtHome() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
         pressBack()
         rule.waitUntil(timeoutMillis = 5_000) { !drawerOpen() }
@@ -153,7 +153,7 @@ class HomeGesturesTest {
 
     // Owner, 2026-12-11: back with a search typed closed the whole drawer.
     @Test fun backClearsATypedSearchThenClosesTheDrawer() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
         rule.onNodeWithTag("search").performTextInput("settings")
         rule.onNodeWithTag("result-app").assertIsDisplayed()
@@ -168,7 +168,7 @@ class HomeGesturesTest {
 
     // And from the hidden space it went straight home, past the drawer's list.
     @Test fun backFromTheHiddenSpaceGoesToTheListThenHome() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
         rule.waitUntil(timeoutMillis = 5_000) { drawerOpen() }
         rule.onNodeWithTag("drawer-grid").performTouchInput { swipeRight() }
         rule.waitForIdle()

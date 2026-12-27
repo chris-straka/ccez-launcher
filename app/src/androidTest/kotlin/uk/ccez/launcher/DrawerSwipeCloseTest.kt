@@ -129,7 +129,7 @@ class DrawerSwipeCloseTest {
 
     /** A real swipe up on home's empty middle, as the owner opens the drawer. */
     private fun swipeUpOnHome() {
-        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp(durationMillis = 200) }
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp(durationMillis = 200) }
     }
 
     private fun openSettled() {

@@ -186,6 +186,21 @@ isn't installed there.
 
 ## Status
 
+Home draws (owner, 2026-12-27: "it would be cool if I could always draw
+on the front of it"; the clock off "so I have more space to draw"). A
+finger that moves on the empty part of home draws, with no mode to enter.
+So a swipe for the drawer or the notifications starts on the strips, Ask
+or the pins there; `home.draw` off gives the whole of home back to them.
+A hold still opens Settings. A tap marks a dot only within 3 s of a line.
+Colour, Undo and Clear show once something is drawn; Undo brings a cleared
+page back. Lines are kept in dp from home's top left in
+`files/launcher/drawing.json` and drawn behind the strips, so a strip that
+comes or goes moves nothing. Learning words keep off the lines, and one
+drawn over leaves. The drawing is in `launcher backup` (Ink.kt,
+DrawOnHomeTest, InkTest). The status bar's date and AM/PM are Samsung's:
+One UI 9 shows them only through Good Lock's QuickStar (SystemUI asks for
+its plugin before it reads either setting), never from adb alone.
+
 Drawer search defaults to apps only. Exact names rank first, including
 apps below the divider. Turning off **Search apps only** restores sums,
 conversions, dictionary cards and settings pages. Launcher no longer

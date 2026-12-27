@@ -26,6 +26,9 @@ class App : Application() {
         }
     }
 
+    /** What's drawn on home. */
+    val drawing by lazy { DrawingStore(dir, launcherLog) }
+
     /** Background work. A failure is logged, never a dead home screen. */
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->

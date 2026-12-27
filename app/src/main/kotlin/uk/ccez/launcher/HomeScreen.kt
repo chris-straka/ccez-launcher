@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.SystemClock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -87,11 +89,13 @@ fun pinDrop(store: LayoutStore, from: Int, to: Int) {
  * (Initial pass), so a vertical swipe is taken from whatever is under the
  * finger before its tap or hold fires. A hold that reaches the long-press
  * time first stays the child's (a pin's lift and drag, the home menu).
+ * One that starts where [draws] says so is a line being drawn (Ink.kt).
  */
-fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) -> Boolean = { false }): Modifier = pointerInput(Unit) {
     val distance = 70f
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (draws(down.position)) return@awaitEachGesture
         val holdMs = viewConfiguration.longPressTimeoutMillis
         val slop = viewConfiguration.touchSlop
         var taken = false
@@ -261,10 +265,22 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
     var homeTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var underClock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var overAsk by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { homeTop = it.boundsInRoot().top }) {
+    val canDraw = remember(settingsTick) { app.settings.bool("home.draw") }
+    val drawsNow by rememberUpdatedState(canDraw)
+    val locksOnDoubleTap = remember(settingsTick) { app.settings.bool("gestures.double_tap_lock") }
+    val liveInk = remember { LiveInk() }
+    // Home itself, and its empty part in it (px): where a finger draws.
+    val home = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val empty = remember { arrayOf(Rect.Zero) }
+    val lastDrawn = remember { longArrayOf(0L) }
+    Box(
+        Modifier.fillMaxSize().background(Palette.bg)
+            .onGloballyPositioned { homeTop = it.boundsInRoot().top; home[0] = it },
+    ) {
+    if (canDraw) InkLayer(liveInk, Modifier.fillMaxSize())
     Column(
-        Modifier.fillMaxSize().background(Palette.bg).testTag("home")
-            .homeSwipes(onUp = onOpenDrawer, onDown = onShade),
+        Modifier.fillMaxSize().testTag("home")
+            .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) }),
     ) {
         Column(Modifier.fillMaxWidth().onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
             if (showClock) ClockText()
@@ -282,15 +298,41 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
         ClipStrip()
         Box(
             Modifier.weight(1f).fillMaxWidth().testTag("home-empty")
-                .pointerInput(Unit) {
+                .onGloballyPositioned { at ->
+                    home[0]?.takeIf { it.isAttached }?.let { empty[0] = it.localBoundingBoxOf(at) }
+                }
+                .drawsInk(canDraw, liveInk, origin = { empty[0].topLeft }, onDrawn = { lastDrawn[0] = SystemClock.uptimeMillis() })
+                .pointerInput(canDraw, locksOnDoubleTap) {
                     detectTapGestures(
-                        onDoubleTap = { onDoubleTap() },
+                        onDoubleTap = if (locksOnDoubleTap) ({ onDoubleTap() }) else null,
                         onLongPress = { onOpenSettings() },
+                        // A tap just after a line is a dot (an i, a full stop);
+                        // any other tap leaves no mark.
+                        onTap = { at ->
+                            if (canDraw && SystemClock.uptimeMillis() - lastDrawn[0] < DOT_MS) {
+                                liveInk.add(at + empty[0].topLeft, density)
+                                liveInk.take(app.drawing.now.pen)?.let { ink -> app.drawing.update { it.add(ink) } }
+                                lastDrawn[0] = SystemClock.uptimeMillis()
+                            }
+                        },
                     )
                 },
         ) {
             // Learning words live here from Stage 2 (HomeWords.kt).
-            HomeWordLayer(Modifier.fillMaxSize(), onLaunch = onLaunch)
+            val perDp = LocalDensity.current.density
+            HomeWordLayer(
+                Modifier.fillMaxSize(), onLaunch = onLaunch,
+                drawnOn = { l, t, r, b ->
+                    val e = empty[0]
+                    drawsNow && app.drawing.now.inks.any {
+                        it.touches(
+                            (e.left + l * e.width) / perDp, (e.top + t * e.height) / perDp,
+                            (e.left + r * e.width) / perDp, (e.top + b * e.height) / perDp,
+                        )
+                    }
+                },
+            )
+            if (canDraw) InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
         }
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
         DashStrip(onOpen = onOpenDash)
@@ -633,6 +675,9 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = pointe
         }
     }
 }
+
+/** How long after a line a tap still draws a dot. */
+private const val DOT_MS = 3_000L
 
 /** How long a lifted pin rests over another app's icon to make a folder. */
 private const val FOLDER_REST_MS = 450L

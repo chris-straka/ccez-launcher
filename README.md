@@ -2,7 +2,10 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Swipe up for the drawer. Search finds apps by name. Enter opens the
+- Draw with a finger on the empty part of home. It stays until you
+  undo or clear it. Hold to open Settings, where **Draw on home** turns it off.
+- Swipe up from the strips or the pinned apps for the drawer (from anywhere
+  with **Draw on home** off). Search finds apps by name. Enter opens the
   best match. Turn off **Search apps only** for sums, conversions, word
   cards and Android settings. Launcher never requests contacts.
 - Hold an app in the grid or search results. **Hide** puts it below the
