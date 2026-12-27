@@ -1,0 +1,17 @@
+Arabic and Hindi lock screen pronunciation guides
+
+Derived from English Wiktionary by its contributors, via Tatu Ylonen's
+Wiktextract and the October 30, 2026 extracts from kaikki.org.
+https://kaikki.org/dictionary/Arabic/
+https://kaikki.org/dictionary/Hindi/
+https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+
+For entry histories and author attribution, visit
+https://en.wiktionary.org/wiki/WORD?action=history with the relevant
+headword in place of WORD.
+
+The alphabet-ar and alphabet-hi data select romanizations and matching
+Arabic vowel marks and reformat them as tab-separated display annotations.
+These adaptations are distributed under Creative Commons
+Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
