@@ -212,6 +212,11 @@ When only the Mac has access, `launcher pull-words` streams its downloads
 to the core via adb (`syncWordsVia`). Local changes stay pending until
 the next two-way sync.
 
+Speed check on the optimized review build (arm64 emulator, host graphics,
+best of five with `am start -W`): 105 ms cold, 53 ms back to home.
+Open Settings before each cold stop. With home in front Android could
+restart it automatically and report 0 ms for the already running activity.
+
 The pencil beside Ask switches to Sketchpad. The check, Back or leaving
 home returns to words. A drawing never takes touches in review. In
 Sketchpad start drawer and notification swipes on a strip, Ask or a pin.

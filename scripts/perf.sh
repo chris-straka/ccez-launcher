@@ -18,9 +18,12 @@ wait_ms() { grep -E "^WaitTime:" | head -1 | awk '{print $2}' || true; }
 adb -s "$SERIAL" shell cmd package compile -m speed-profile -f "$PKG" >/dev/null 2>&1 || true
 best=999999
 for i in 1 2 3 4 5; do
+  # Stopping the foreground HOME can make Android restart it before
+  # am start runs. That reports a spurious 0 ms for an existing instance.
+  adb -s "$SERIAL" shell am start -W -n com.android.settings/.Settings >/dev/null 2>&1
   adb -s "$SERIAL" shell am force-stop "$PKG" >/dev/null
   t=$(adb -s "$SERIAL" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n "$PKG/.MainActivity" | total_ms)
-  if [ -n "$t" ] && [ "$t" -lt "$best" ]; then best=$t; fi
+  if [ -n "$t" ] && [ "$t" -gt 0 ] && [ "$t" -lt "$best" ]; then best=$t; fi
 done
 cold=$best
 best=999999
