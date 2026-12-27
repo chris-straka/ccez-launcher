@@ -211,7 +211,11 @@ phone's language only: French or Japanese handwriting reads as English on
 an English phone. The strokes go over as strokes, thinned and fitted to
 Keeps' 3:2 page (its action `dev.cstraka.keeps.action.SKETCH`); without a
 Keeps that has it, the button isn't there (InkRead.kt, InkTest,
-DrawOnHomeTest).
+DrawOnHomeTest). The v0.1.97 release build keeps WorkManager's Room
+database, the ML Kit registrars and digital ink classes through shrinking.
+Checked on the emulator with the signed, optimized APK. A cold start
+succeeded and Copy words pasted the handwritten "HI" as "HI" with no
+`ink-read-failed` in the log.
 
 Drawer search defaults to apps only. Exact names rank first, including
 apps below the divider. Turning off **Search apps only** restores sums,
