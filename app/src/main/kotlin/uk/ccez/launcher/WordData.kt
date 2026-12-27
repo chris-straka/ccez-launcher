@@ -72,7 +72,7 @@ object Dictionaries {
                     }
                     file.delete()
                 }
-                if (lang == "ja" || lang == "zh") LockVocabulary.changed()
+                if (lang in lockLanguages) LockVocabulary.changed()
                 app.launcherLog.log("info", "dictionary", "lang" to lang, "ms" to (System.nanoTime() - started) / 1_000_000)
                 return true
             } catch (e: Exception) {

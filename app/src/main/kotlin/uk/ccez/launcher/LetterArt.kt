@@ -81,7 +81,14 @@ internal object LetterArt {
             setSpan(ForegroundColorSpan(accent), start, start + example.highlight.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         line(word, center + unit * .125f, style.wordSize, .18f, 0xfff4f4f5.toInt(), example.lang)
-        line("${example.reading}  ·  ${example.meaning}", center + unit * .285f, .064f, .078f, 0xffccccd1.toInt(), "en")
+        val caption = listOf(example.reading, example.meaning).filter { it.isNotBlank() }
+            .joinToString("  ·  ").ifBlank { example.sound }
+        if (caption.isNotBlank()) {
+            paint.typeface = null
+            paint.textSize = unit * .046f
+            val visible = TextUtils.ellipsize(caption, paint, w * .82f, TextUtils.TruncateAt.END)
+            line(visible, center + unit * .285f, .064f, .078f, 0xffccccd1.toInt(), "en")
+        }
     }
 
     /** Pinyin and furigana sit over the characters they pronounce. Leave room for

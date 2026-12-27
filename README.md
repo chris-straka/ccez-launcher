@@ -40,10 +40,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   meaning. In Chinese, pinyin sits above each character. The two
   share a tone color (red, orange, green, blue or neutral gray).
   Japanese kana appear above the matching kanji in pink and blue.
-  Chinese and Japanese use your ccez-words Learning lists, even if
-  home reviews only cover other languages. New words appear after
-  sync. Mark one Known to remove it. The wallpaper works offline
-  from the last sync. Arabic and Hindi keep their alphabet examples.
+  All four languages use your ccez-words Learning lists, even if
+  home reviews only cover other languages. Arabic and Hindi start
+  with their alphabet examples. Once you save words in either
+  language, its turns alternate between letters and your words.
+  New words appear after sync. Mark one Known to remove it from
+  the personal rotation. The wallpaper works offline from the last sync.
   After unlocking, tap the character beside Ask to see it again and
   hear the word. Chinese and Japanese cards explain each character.
   Seeing or hearing a word here never grades it or moves its review.

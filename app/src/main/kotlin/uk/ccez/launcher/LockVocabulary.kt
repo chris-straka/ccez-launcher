@@ -12,6 +12,8 @@ import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.LearningWord
 import uk.ccez.keys.core.Ruby
 
+internal val lockLanguages = setOf("ar", "hi", "zh", "ja")
+
 /** The core owns Learning membership and ordering. No due-card or grading calls. */
 internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null) {
     private val decks = if (personal == null) LetterExamples.decks else
@@ -20,13 +22,22 @@ internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null) {
 
     fun at(turn: Long): LockLetter {
         val deck = decks[(turn % decks.size).toInt()]
-        return deck[(turn / decks.size % deck.size).toInt()]
+        val round = turn / decks.size
+        val lang = deck.first().lang
+        val saved = personal?.get(lang)
+        // Each alphabet keeps all its letters, even if the two lists have
+        // different lengths or only one language has saved words.
+        if ((lang == "ar" || lang == "hi") && !saved.isNullOrEmpty()) {
+            val source = if (round % 2 == 0L) deck else saved
+            return source[(round / 2 % source.size).toInt()]
+        }
+        return deck[(round % deck.size).toInt()]
     }
 
     /** Verify sync and dictionary coverage without disclosing the words. */
     fun counts() = JSONObject().apply {
         put("personal", personal != null)
-        for (lang in listOf("ja", "zh")) {
+        for (lang in lockLanguages) {
             val words = personal?.get(lang).orEmpty()
             put(lang, JSONObject().put("words", words.size)
                 .put("readings", words.count { it.reading.isNotBlank() })
@@ -76,13 +87,17 @@ internal object LockVocabulary {
     fun detached() { current = null }
 
     private fun learning(engine: Engine) = engine.learningWords().filter {
-        (it.lang == "ja" || it.lang == "zh") && it.word.isNotBlank()
+        it.lang in lockLanguages && it.word.isNotBlank()
     }
 
     internal fun prepare(engine: Engine, words: List<LearningWord> = learning(engine)): LockDecks {
         val japanese = words.filter { it.lang == "ja" }.mapTo(mutableSetOf()) { it.word }
         val annotations = JapaneseAnnotations(japanese)
+        val alphabet = AlphabetReadings(words)
         val cards = words.map { (lang, word) ->
+            if (lang == "ar" || lang == "hi") {
+                return@map alphabet.example(lang, word, engine.cardMeaning(lang, word))
+            }
             val entry = engine.wordCard(lang, word, "")
             val reading = entry?.takeIf { it.lemma.isEmpty() || it.lemma == word }
                 ?.reading.orEmpty().substringBefore(", ").trim()

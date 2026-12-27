@@ -190,10 +190,14 @@ isn't installed there.
 wallpaper picker. The optional LetterWallpaper draws one letter, word,
 reading and meaning on black. Android owns the clock, lock and fingerprint
 reader. Use the small top clock. One turn per lock cycle, unchanged on a
-second wake while locked. Arabic (28) and Hindi (46) practice the alphabet.
-Chinese and Japanese rotate through the local ccez-words Learning
-lists, independent of the home review filters and schedule. A connected
-list with no Learning words for a language skips it. An unconfigured
+second wake while locked. All four scripts use local ccez-words Learning
+lists independently of home review filters and dates. Arabic (28) and
+Hindi (46) each cycle through the whole alphabet deck. With saved words
+in that language, every other turn draws from its Learning list. Without
+them all its turns practice letters. The highlight includes vowel marks
+and conjuncts. See `scripts/alphabet-readings.py` for the exact-spelling
+pronunciation guides. A connected list with no Chinese or Japanese
+Learning words skips the corresponding language. An unconfigured
 launcher without these lists uses offline examples. Only the turn number
 and whether the next turn is ready are saved in wallpaper preferences.
 Changes to words and dictionary installs refresh the in-memory cards on

@@ -69,7 +69,7 @@ import androidx.compose.ui.window.Dialog
                 return@Column
             }
             Text(e.letter, fontFamily = family, color = Palette.accent, fontSize = 60.sp)
-            Text(e.sound, color = Palette.label, fontSize = 18.sp)
+            if (e.sound.isNotBlank()) Text(e.sound, color = Palette.label, fontSize = 18.sp)
             // Keep the example a single run, including Arabic joins and vowel marks.
             val word = buildAnnotatedString {
                 append(e.word)
@@ -77,13 +77,14 @@ import androidx.compose.ui.window.Dialog
                 if (start >= 0) addStyle(SpanStyle(color = Palette.accent), start, start + e.highlight.length)
             }
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(word, fontFamily = family, color = Palette.fg, fontSize = 34.sp)
+                Text(word, fontFamily = family, color = Palette.fg, fontSize = 34.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 IconAction(LauncherIcons.Listen, "Hear word", tint = Palette.accent) {
                     Speaker.say(ctx, e.word, e.lang)
                 }
             }
-            Text(e.reading, color = Palette.label, fontSize = 18.sp)
-            Text(e.meaning, color = Palette.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
+            if (e.reading.isNotBlank()) Text(e.reading, color = Palette.label, fontSize = 18.sp)
+            if (e.meaning.isNotBlank()) Text(e.meaning, color = Palette.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
         }
     }
 }

@@ -36,6 +36,26 @@ class LockCycleTest {
         repeat(12) { assertTrue(empty.at(it.toLong()).lang in listOf("ar", "hi")) }
     }
 
+    @Test fun savedWordsShareTurnsWithoutDroppingLettersOrChangingOtherLanguages() {
+        val arabic = LetterExamples.arabic
+        val hindi = LetterExamples.hindi
+        val saved = List(57) { hindi.first().copy(word = "saved-$it") }
+        val arabicOnly = LockDecks(mapOf("ar" to arabic.takeLast(1)))
+        repeat(100) { round ->
+            assertEquals(hindi[round % hindi.size], arabicOnly.at(round * 2L + 1))
+            assertEquals(arabic[round % arabic.size], arabicOnly.at(round * 4L))
+            assertEquals(arabic.last(), arabicOnly.at(round * 4L + 2))
+        }
+        val all = LockDecks(mapOf("hi" to saved, "ar" to arabic.take(3),
+            "zh" to LetterExamples.chinese, "ja" to LetterExamples.japanese))
+        repeat(120) { round ->
+            assertEquals(hindi[round % hindi.size], all.at(round * 8L + 1))
+            assertEquals(saved[round % saved.size], all.at(round * 8L + 5))
+            assertEquals(LetterExamples.at(round * 4L + 2), all.at(round * 4L + 2))
+            assertEquals(LetterExamples.at(round * 4L + 3), all.at(round * 4L + 3))
+        }
+    }
+
     @Test fun allScriptsRotateIndependentlyWithoutSkipping() {
         val decks = LetterExamples.decks
         assertEquals(listOf(28, 46, 28, 28), decks.map { it.size })

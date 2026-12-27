@@ -15,17 +15,83 @@ import uk.ccez.keys.core.Ruby
 import uk.ccez.keys.core.WordStatus
 
 class LockVocabularyTest {
+    private fun Engine.install(lang: String, text: String) {
+        val file = java.io.File.createTempFile("lock-dict", ".gz", App.instance.cacheDir)
+        try {
+            GZIPOutputStream(file.outputStream()).bufferedWriter().use { it.write(text.trimIndent() + "\n") }
+            installDictionary(lang, file.path)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun addingAndRemovingLearningWordsKeepsBothAlphabetsAndSavedVowels() {
+        val app = App.instance
+        val dir = Files.createTempDirectory(app.cacheDir.toPath(), "alphabet").toFile()
+        val engine = Engine(dir.path)
+        try {
+            engine.install("ar", """مدرسة	["", [["noun","",["school"]]], []]""")
+            engine.install("hi", """फूल	["", [["noun","",["flower"]]], []]""")
+            val before = LockVocabulary.prepare(engine)
+            assertEquals(LetterExamples.arabic[1], before.at(2))
+            assertEquals(LetterExamples.hindi[1], before.at(3))
+            WordDownload(JSONObject("""{"words":{"seq":1,"words":[
+                {"lang":"ar","word":"مدرسة","status":"learning","at":100},
+                {"lang":"hi","word":"फूल","status":"learning","at":100}]},"review":{"cards":{}}}"""))
+                .receive(engine, "emulator")
+            val updated = LockVocabulary.prepare(engine)
+            val school = updated.at(2)
+            val flower = updated.at(3)
+            assertEquals("مَدْرَسَة", school.word)
+            assertEquals("م", school.letter)
+            assertEquals("مَ", school.highlight)
+            assertEquals("madrasa", school.reading)
+            assertEquals("school", school.meaning)
+            assertEquals("फ", flower.letter)
+            assertEquals("फू", flower.highlight)
+            assertEquals("phūl", flower.reading)
+            assertEquals("flower", flower.meaning)
+            assertEquals(LetterExamples.arabic[1], updated.at(4))
+            assertEquals(LetterExamples.hindi[1], updated.at(5))
+            assertEquals(WordStatus.LEARNING, engine.wordStatus("ar", "مدرسة"))
+            assertEquals(WordStatus.LEARNING, engine.wordStatus("hi", "फूल"))
+            for (card in listOf(school, flower)) {
+                val image = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
+                image.eraseColor(Color.BLACK)
+                LetterArt.draw(Canvas(image), card)
+                app.filesDir.resolve("learning-${card.lang}.png").outputStream().use {
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            WordDownload(JSONObject("""{"words":{"seq":2,"words":[
+                {"lang":"ar","word":"مدرسة","status":"known","at":200}]},"review":{"cards":{}}}"""))
+                .receive(engine, "emulator")
+            val removed = LockVocabulary.prepare(engine)
+            assertEquals(LetterExamples.arabic[1], removed.at(2))
+            assertEquals(flower, removed.at(3))
+        } finally {
+            engine.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun missingPronunciationPreservesTheSpellingAndCanStillBeDrawn() {
+        val readings = AlphabetReadings(emptyList())
+        for ((lang, word) in listOf("ar" to "شَمْس", "hi" to "स्कूल", "hi" to "ज़मीन")) {
+            val card = readings.example(lang, word, "")
+            assertEquals(word, card.word)
+            assertTrue(card.reading.isEmpty() && word.startsWith(card.highlight))
+            assertTrue(card.highlight.length > 1)
+            LetterArt.draw(Canvas(Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888)), card)
+        }
+    }
+
     @Test fun syncedWordsUseTheActualReadingAndIgnoreHomeFiltersAndDueDates() {
         val app = App.instance
         val dir = Files.createTempDirectory(app.cacheDir.toPath(), "letters").toFile()
         val engine = Engine(dir.path)
         try {
-            fun install(lang: String, text: String) {
-                val file = dir.resolve("$lang.gz")
-                GZIPOutputStream(file.outputStream()).bufferedWriter().use { it.write(text.trimIndent() + "\n") }
-                engine.installDictionary(lang, file.path)
-            }
-            install("ja", """
+            engine.install("ja", """
                 #1	[["花火"],["はなび"],1,[[["noun"],["fireworks"]]]]
                 花火	[1]
                 #2	[["図書館"],["としょかん"],1,[[["noun"],["library"]]]]
@@ -33,7 +99,7 @@ class LockVocabularyTest {
                 #3	[["食べ物"],["たべもの"],1,[[["noun"],["food"]]]]
                 食べ物	[3]
             """)
-            install("zh", """
+            engine.install("zh", """
                 花園 花园 [hua1 yuan2] /garden/
                 花 花 [hua1] /flower/
                 園 园 [yuan2] /garden/
