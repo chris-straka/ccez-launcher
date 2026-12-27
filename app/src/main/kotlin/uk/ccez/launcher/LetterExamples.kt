@@ -2,7 +2,7 @@ package uk.ccez.launcher
 
 /** Offline lettering for the wallpaper. Each example is typeset as a whole word.
  * The marked run includes its vowel or conjunct so shaping survives a colour change.
- * The first pair illustrates the same word in the two scripts. */
+ */
 internal object LetterExamples {
     private fun ar(letter: String, sound: String, word: String, mark: String, reading: String, meaning: String) =
         LockLetter("ar", letter, sound, word, mark, reading, meaning)
@@ -11,7 +11,7 @@ internal object LetterExamples {
         LockLetter("hi", letter, sound, word, mark, reading, meaning)
 
     val arabic = listOf(
-        ar("ك", "kāf · k", "كِتَاب", "كِ", "kitāb", "book"),
+        ar("ك", "kāf · k", "كَوْكَب", "كَ", "kawkab", "planet"),
         ar("ب", "bāʾ · b", "بَيْت", "بَ", "bayt", "house"),
         ar("ش", "shīn · sh", "شَمْس", "شَ", "shams", "sun"),
         ar("ق", "qāf · q", "قَمَر", "قَ", "qamar", "moon"),
@@ -42,7 +42,7 @@ internal object LetterExamples {
     )
 
     val hindi = listOf(
-        hi("क", "ka", "किताब", "कि", "kitāb", "book"),
+        hi("क", "ka", "कमल", "क", "kamal", "lotus"),
         hi("प", "pa", "पानी", "पा", "pānī", "water"),
         hi("द", "da", "दिन", "दि", "din", "day"),
         hi("न", "na", "नदी", "न", "nadī", "river"),
@@ -91,9 +91,80 @@ internal object LetterExamples {
         hi("ञ", "ña", "पञ्च", "ञ्च", "pañch", "five"),
     )
 
-    // Keep alternating even though the scripts have different numbers of letters.
+    // Each compound starts with the featured character. The sound is its reading
+    // in this word (especially for kanji, where the same character has several).
+    private fun zh(word: String, sound: String, reading: String, meaning: String) =
+        LockLetter("zh", word.take(1), sound, word, word.take(1), reading, meaning)
+
+    private fun ja(word: String, sound: String, reading: String, meaning: String) =
+        LockLetter("ja", word.take(1), sound, word, word.take(1), reading, meaning)
+
+    val chinese = listOf(
+        zh("火山", "huǒ", "huǒshān", "volcano"),
+        zh("月光", "yuè", "yuèguāng", "moonlight"),
+        zh("山谷", "shān", "shāngǔ", "valley"),
+        zh("白云", "bái", "báiyún", "white cloud"),
+        zh("风筝", "fēng", "fēngzheng", "kite"),
+        zh("日出", "rì", "rìchū", "sunrise"),
+        zh("雨伞", "yǔ", "yǔsǎn", "umbrella"),
+        zh("天空", "tiān", "tiānkōng", "sky"),
+        zh("树叶", "shù", "shùyè", "leaf"),
+        zh("海浪", "hǎi", "hǎilàng", "wave"),
+        zh("星空", "xīng", "xīngkōng", "starry sky"),
+        zh("花园", "huā", "huāyuán", "garden"),
+        zh("熊猫", "xióng", "xióngmāo", "panda"),
+        zh("雪花", "xuě", "xuěhuā", "snowflake"),
+        zh("河流", "hé", "héliú", "river"),
+        zh("水母", "shuǐ", "shuǐmǔ", "jellyfish"),
+        zh("茶叶", "chá", "cháyè", "tea leaves"),
+        zh("森林", "sēn", "sēnlín", "forest"),
+        zh("彩虹", "cǎi", "cǎihóng", "rainbow"),
+        zh("灯塔", "dēng", "dēngtǎ", "lighthouse"),
+        zh("蝴蝶", "hú", "húdié", "butterfly"),
+        zh("沙漠", "shā", "shāmò", "desert"),
+        zh("音乐", "yīn", "yīnyuè", "music"),
+        zh("春天", "chūn", "chūntiān", "spring"),
+        zh("夜晚", "yè", "yèwǎn", "night"),
+        zh("金鱼", "jīn", "jīnyú", "goldfish"),
+        zh("眼睛", "yǎn", "yǎnjing", "eye"),
+        zh("竹林", "zhú", "zhúlín", "bamboo grove"),
+    )
+
+    val japanese = listOf(
+        ja("花火", "はな", "はなび", "fireworks"),
+        ja("青空", "あお", "あおぞら", "blue sky"),
+        ja("星空", "ほし", "ほしぞら", "starry sky"),
+        ja("木陰", "こ", "こかげ", "tree shade"),
+        ja("夕日", "ゆう", "ゆうひ", "setting sun"),
+        ja("雪国", "ゆき", "ゆきぐに", "snow country"),
+        ja("海岸", "かい", "かいがん", "coast"),
+        ja("風鈴", "ふう", "ふうりん", "wind chime"),
+        ja("小鳥", "こ", "ことり", "little bird"),
+        ja("朝日", "あさ", "あさひ", "morning sun"),
+        ja("雨音", "あま", "あまおと", "sound of rain"),
+        ja("砂浜", "すな", "すなはま", "sandy beach"),
+        ja("水玉", "みず", "みずたま", "polka dots"),
+        ja("夜空", "よ", "よぞら", "night sky"),
+        ja("山道", "やま", "やまみち", "mountain path"),
+        ja("若葉", "わか", "わかば", "young leaves"),
+        ja("月見", "つき", "つきみ", "moon viewing"),
+        ja("雲海", "うん", "うんかい", "sea of clouds"),
+        ja("桜色", "さくら", "さくらいろ", "cherry pink"),
+        ja("夏休み", "なつ", "なつやすみ", "summer break"),
+        ja("銀河", "ぎん", "ぎんが", "galaxy"),
+        ja("手紙", "て", "てがみ", "letter"),
+        ja("野原", "の", "のはら", "field"),
+        ja("旅人", "たび", "たびびと", "traveler"),
+        ja("言葉", "こと", "ことば", "word"),
+        ja("春風", "はる", "はるかぜ", "spring breeze"),
+        ja("音楽", "おん", "おんがく", "music"),
+        ja("日光", "にっ", "にっこう", "sunlight"),
+    )
+
+    val decks = listOf(arabic, hindi, chinese, japanese)
+
     fun at(turn: Long): LockLetter {
-        val deck = if (turn % 2 == 0L) arabic else hindi
-        return deck[(turn / 2 % deck.size).toInt()]
+        val deck = decks[(turn % decks.size).toInt()]
+        return deck[(turn / decks.size % deck.size).toInt()]
     }
 }

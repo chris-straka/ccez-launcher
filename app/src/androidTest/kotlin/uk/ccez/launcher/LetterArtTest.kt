@@ -11,18 +11,19 @@ class LetterArtTest {
         val image = Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(image)
         val pixels = IntArray(image.width * image.height)
-        for (example in LetterExamples.arabic + LetterExamples.hindi) {
+        for (example in LetterExamples.decks.flatten()) {
             canvas.drawColor(Color.BLACK)
             LetterArt.draw(canvas, example)
             image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
             val ink = pixels.indices.filter { pixels[it] != Color.BLACK }
-            val accent = if (example.lang == "ar") 0xffffbe98.toInt() else 0xff9ddcd2.toInt()
+            val accent = example.style.accent
             val top = ink.minOrNull()!! / image.width
             val bottom = ink.maxOrNull()!! / image.width
-            assertTrue("clock or fingerprint area: $example", top > 235 && bottom < 517)
-            assertTrue("letter: $example", ink.any { it / image.width < 393 && pixels[it] == accent })
-            assertTrue("highlight: $example", ink.any { it / image.width in 396..478 && pixels[it] == accent })
-            assertTrue("reading: $example", ink.any { it / image.width > 478 })
+            assertTrue("clock or fingerprint area: $example", top > 255 && bottom < 562)
+            assertTrue("letter: $example", ink.any { it / image.width < 411 && pixels[it] == accent })
+            assertTrue("highlight: $example", ink.any { it / image.width in 431..507 && pixels[it] == accent })
+            assertTrue("reading: $example", ink.any { it / image.width > 519 })
+            assertTrue("vertical spacing: $example", ink.none { it / image.width in 411..430 || it / image.width in 508..519 })
         }
     }
 }

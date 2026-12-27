@@ -32,13 +32,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   clears a search or closes the drawer, one step at a time.
 - Hold home and open **Lock screen letters** in Settings. In Android's
   wallpaper picker, choose **Lock screen** to keep your home wallpaper.
-  If your clock fills the middle, use a small clock at the top. Each new
-  lock alternates between Arabic and Hindi. The letter is highlighted
-  in an example word with a reading and meaning. It works offline,
-  including before you have saved any words. After unlocking, tap the
-  letter beside Ask to see it again and hear the word. This never grades
-  the example. To stop, choose another
-  lock screen wallpaper in Android.
+  Use a small clock at the top. Each new lock cycles through Arabic,
+  Hindi, simplified Chinese and Japanese. The highlighted character
+  appears in a word with a reading (including pinyin or kana) and
+  meaning. The wallpaper works offline and has its own examples.
+  After unlocking, tap the character beside Ask to see it again and
+  hear the word. Your Learning words and review schedule stay separate.
+  To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
   re-written in Kotlin.

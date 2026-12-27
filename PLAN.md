@@ -190,9 +190,21 @@ isn't installed there.
 wallpaper picker. The optional LetterWallpaper draws one letter, word,
 reading and meaning on black. Android owns the clock, lock and fingerprint
 reader. Use the small top clock. One turn per lock cycle, unchanged on a
-second wake while locked. The 28 Arabic and 46 Hindi examples are bundled
-typesetting samples. No vocabulary, grades or network calls. Only a turn
-number and whether the next turn is ready are saved in private preferences.
+second wake while locked. A four-way rotation draws from 28 Arabic,
+46 Hindi, 28 simplified Chinese and 28 Japanese examples. The Chinese
+words have tone-marked pinyin, the Japanese ones kana. No vocabulary,
+grades or network calls. Only the turn number and whether the next turn
+is ready are saved in private preferences.
+
+LetterArt and LetterHelp use the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),
+[Hind](https://github.com/google/fonts/tree/main/ofl/hind),
+[Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)
+and [Yuji Syuku](https://github.com/google/fonts/tree/main/ofl/yujisyuku).
+OFL notices ship in `app/src/main/assets/licenses`. The last two fonts
+contain just the characters in the example words. When adding words,
+subset those originals with FontTools (`pyftsubset --text=… --name-IDs='*' --name-languages='*'`)
+to include the new characters.
+
 Home can read the last example from LockLetters.current. Previews do not
 publish a letter or move the sequence.
 
