@@ -208,6 +208,9 @@ due words first and extra practice through `practiceWords` since local
 midnight. `words.count` controls the due batch size, zero turns review
 off. `words.langs` still limits the languages. Shared vocabulary and
 review history require the same reachable Words server as Keys.
+When only the Mac has access, `launcher pull-words` streams its downloads
+to the core via adb (`syncWordsVia`). Local changes stay pending until
+the next two-way sync.
 
 The pencil beside Ask switches to Sketchpad. The check, Back or leaving
 home returns to words. A drawing never takes touches in review. In

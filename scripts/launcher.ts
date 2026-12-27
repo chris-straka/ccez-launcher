@@ -105,35 +105,50 @@ function backup(file?: string): void {
   }
 }
 
+/** Stream a snapshot straight to the core. No server address change on the phone. */
+async function pullWords(): Promise<void> {
+  const base = JSON.parse(call("get", "words.server"));
+  const local = readFileSync(`${process.env.HOME}/.config/ccez-keys/words-server`, "utf8").trim();
+  if (!local || local !== base) throw new Error("Launcher and Keys on the Mac must use the same Words server");
+  const get = async (path: string) => {
+    const res = await fetch(new URL(path, local), { redirect: "error", signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`Words returned ${res.status}`);
+    return res.json();
+  };
+  const words = await get("/words?since=0");
+  const review = await get("/review");
+  sendData("pull-words", Buffer.from(JSON.stringify({ words, review })));
+}
+
 function restore(file?: string): void {
-  const s = serial();
   const data = file ? readFileSync(file) : readFileSync(0);
-  JSON.parse(data.toString("utf8")); // not JSON at all: fail here, not on the phone
-  // The phone answers in its log (a "restore" line): note the last one
-  // before sending, then wait for a new one and say what it says.
-  const before = lastRestore();
-  const out = spawnSync("adb", ["-s", s, "shell", `content write --uri ${URI}/restore`], { input: data });
-  if (out.status !== 0) throw new Error(`restore failed: ${out.stderr?.toString() ?? ""}`);
-  const until = Date.now() + 10_000;
+  JSON.parse(data.toString("utf8"));
+  sendData("restore", data);
+}
+
+function sendData(method: "restore" | "pull-words", data: Buffer): void {
+  const before = lastEvent(method);
+  const out = spawnSync("adb", ["-s", serial(), "shell", `content write --uri ${URI}/${method}`], { input: data });
+  if (out.status !== 0) throw new Error(`${method} failed: ${out.stderr?.toString() ?? ""}`);
+  const until = Date.now() + (method === "restore" ? 10_000 : 60_000);
   while (Date.now() < until) {
-    const got = lastRestore();
+    const got = lastEvent(method);
     if (got && got.t !== before?.t) {
-      if (got.level === "error") throw new Error(`restore refused on the phone: ${got.error ?? "no reason logged"}`);
+      if (got.level === "error") throw new Error(`${method} refused on the phone: ${got.error ?? "no reason logged"}`);
       console.log(got.result ?? "restored");
       return;
     }
     Bun.sleepSync(300);
   }
-  throw new Error("sent, but the phone logged no restore within 10 s (`launcher log` to look)");
+  throw new Error(`sent, but no ${method} result yet. Check launcher log.`);
 }
 
-/** The newest "restore" line in the launcher's log, if any. */
-function lastRestore(): Json | undefined {
-  const lines = call("log", "200").split("\n").filter((l) => l.includes('"restore"'));
+function lastEvent(method: string): Json | undefined {
+  const lines = call("log", "200").split("\n").filter((l) => l.includes(method));
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
       const o = JSON.parse(lines[i]);
-      if (o.event === "restore") return o;
+      if (o.event === method) return o;
     } catch {
       // a partial line: skip it
     }
@@ -236,6 +251,7 @@ Settings and data:
   send-sketch <drawing.json>      Send supplied strokes to Keeps without changing home
   update                          Check for an update
   sync [lang]                     Sync vocabulary
+  pull-words                      Download vocabulary and reviews via this Mac
   word <lang> <word> [status]     Read or set new, learning or known
 
 Use an app label, unique prefix, package or key. Quote names with spaces.
@@ -246,7 +262,7 @@ Examples:
   bun scripts/launcher.ts apps --json
   bun scripts/launcher.ts pins --json`;
 
-function main(): void {
+async function main(): Promise<void> {
   const [cmd, ...rest] = process.argv.slice(2);
   switch (cmd) {
     case "status": console.log(call("status")); break;
@@ -254,6 +270,7 @@ function main(): void {
     case "dump": console.log(call("dump")); break;
     case "screen": console.log(call("screen")); break;
     case "update": console.log(call("update")); break;
+    case "pull-words": await pullWords(); break;
     case "sync": console.log(call("sync", rest[0])); break;
     case "get": console.log(call("get", rest[0])); break;
     case "set": {
@@ -357,7 +374,7 @@ function layout(cmd: string | undefined, words: string[]): void {
 }
 
 try {
-  main();
+  await main();
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
   process.exit(1);

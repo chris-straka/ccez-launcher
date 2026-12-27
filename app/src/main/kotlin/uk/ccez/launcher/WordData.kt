@@ -156,7 +156,8 @@ object Today {
 
 /** Word statuses and the review schedule to and from ccez-words (the core syncs both). */
 object WordSync {
-    private var last = 0L
+    @Volatile private var last = 0L
+    private val rounds = Mutex()
     private var job: kotlinx.coroutines.Job? = null
 
     private fun from(ctx: Context): String {
@@ -167,25 +168,50 @@ object WordSync {
         return "ccez-launcher:$id"
     }
 
-    fun soon(ctx: Context, delayMs: Long = 4_000) {
+    @Synchronized fun soon(ctx: Context, delayMs: Long = 4_000) {
         val app = App.instance
         job?.cancel()
         job = app.scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(delayMs)
             val e = runCatching { Words.engine(ctx) }.getOrNull() ?: return@launch
             if (runCatching { e.setting("words.server") }.getOrNull()?.trim('"').isNullOrEmpty()) return@launch
-            val r = runCatching { e.syncWords(from(ctx)) }
+            val r = rounds.withLock { runCatching { e.syncWords(from(ctx)) } }
             last = System.currentTimeMillis()
             r.onSuccess { n -> app.launcherLog.log("info", "words-sync", "came" to n.toLong()) }
                 .onFailure { app.launcherLog.log("warn", "words-sync-failed", "error" to it.message) }
-            // Dictionaries for the languages with learning words.
-            val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
-            for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
+            dictionaries(ctx, e)
+        }
+    }
+
+    private suspend fun dictionaries(ctx: Context, e: uk.ccez.keys.core.Engine) {
+        val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
+        for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
+    }
+
+    /** A full pull from the same server via adb when only the Mac can reach it.
+     * The core owns the cursor, conflicts and review timestamps. Never acknowledge
+     * a local edit here. It still needs the next two-way sync. */
+    suspend fun pull(app: App, data: JSONObject) {
+        val words = data.getJSONObject("words")
+        val seq = words.getLong("seq")
+        val reviews = data.getJSONObject("review").toString()
+        val e = Words.engine(app)
+        val transport = object : uk.ccez.keys.core.WordTransport {
+            override fun pullWords(since: Long) = if (seq >= since) words.toString() else null
+            override fun pullReview() = reviews
+            override fun pushWords(body: String) = false
+            override fun pushReview(body: String) = false
+        }
+        try {
+            val result = rounds.withLock { e.syncWordsVia(from(app), transport) }
+            app.launcherLog.log("info", "pull-words", "result" to "received ${result.words} words, ${result.cards} reviews")
+        } finally {
+            app.scope.launch { dictionaries(app, e) }
         }
     }
 
     /** At most every five minutes. */
-    fun maybe(ctx: Context) {
-        if (System.currentTimeMillis() - last > 5 * 60_000) soon(ctx, 0)
+    @Synchronized fun maybe(ctx: Context) {
+        if (job?.isActive != true && System.currentTimeMillis() - last > 5 * 60_000) soon(ctx, 0)
     }
 }

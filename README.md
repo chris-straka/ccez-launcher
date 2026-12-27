@@ -7,6 +7,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   and **Hard**. Swipe sideways to skip without grading. Tap the word for
   its card, hold to copy it or hold Easy to mark it Known. Set **Words
   server** to the same address as Keys for shared vocabulary and reviews.
+  If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
+  downloads vocabulary and review history over adb. Both apps must have
+  the same server configured. Local grades upload on the next direct sync.
 - Tap the pencil beside Ask to open **Sketchpad**. Tap the check or go
   Back to return to words. When you leave home, your drawing stays saved
   and review returns. Hold empty space for Settings, where **Sketchpad

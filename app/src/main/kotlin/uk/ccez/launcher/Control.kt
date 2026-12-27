@@ -43,6 +43,18 @@ class Control : ContentProvider() {
                 }.start()
                 return read
             }
+            "/pull-words" -> {
+                app.scope.launch {
+                    runCatching {
+                        val json = android.os.ParcelFileDescriptor.AutoCloseInputStream(read)
+                            .bufferedReader().use { JSONObject(it.readText()) }
+                        WordSync.pull(app, json)
+                    }.onFailure {
+                        app.launcherLog.log("error", "pull-words", "error" to it.javaClass.simpleName)
+                    }
+                }
+                return write
+            }
             "/restore" -> {
                 Thread {
                     val text = runCatching { android.os.ParcelFileDescriptor.AutoCloseInputStream(read).use { it.readBytes().decodeToString() } }
