@@ -102,7 +102,7 @@ class Control : ContentProvider() {
                     WordSync.soon(app, 0)
                     val lang = arg?.trim().orEmpty()
                     if (lang.isNotEmpty()) {
-                        app.scope.launch { runCatching { Dictionaries.ensure(app, lang) } }
+                        app.scope.launch { runCatching { Dictionaries.ensure(app, lang, retry = true) } }
                     }
                     "syncing"
                 }

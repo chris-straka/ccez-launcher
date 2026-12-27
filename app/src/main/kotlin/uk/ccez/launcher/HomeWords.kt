@@ -65,7 +65,7 @@ import uk.ccez.keys.core.WordStatus
     var skip by remember { mutableStateOf<ScreenWord?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
-    var details by remember { mutableStateOf<WordHit?>(null) }
+    var details by remember { mutableStateOf<ScreenWord?>(null) }
 
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
@@ -79,8 +79,8 @@ import uk.ccez.keys.core.WordStatus
             while (true) {
                 val pick = withContext(Dispatchers.IO) { Words.review(app, skip) }
                 word = pick
-                // A first sync or dictionary install can finish while home is up.
-                if (pick != null && pick.meaning.isNotBlank()) break
+                // Wait for the first sync without cycling past an unfamiliar word.
+                if (pick != null) break
                 delay(3_000)
             }
         }
@@ -112,17 +112,19 @@ import uk.ccez.keys.core.WordStatus
                 .padding(horizontal = Look.margin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val hit = remember(w) { mutableStateOf<WordHit?>(null) }
+            var meaning by remember(w) { mutableStateOf(w.meaning) }
             LaunchedEffect(w) {
-                hit.value = withContext(Dispatchers.IO) {
-                    runCatching { Words.engine(app).wordCard(w.lang, w.word, "") }.getOrNull()
-                        ?.let { WordHit(w.lang, w.word, it) }
+                if (meaning.isBlank()) meaning = withContext(Dispatchers.IO) {
+                    runCatching {
+                        Dictionaries.ensure(app, w.lang)
+                        Words.engine(app).cardMeaning(w.lang, w.word)
+                    }.getOrDefault("")
                 }
             }
             Column(
                 Modifier.weight(1f, fill = false)
                     .combinedClickable(
-                        onClick = { details = hit.value },
+                        onClick = { details = w },
                         onLongClick = {
                             app.getSystemService(ClipboardManager::class.java)
                                 .setPrimaryClip(ClipData.newPlainText("Word", w.word))
@@ -140,7 +142,6 @@ import uk.ccez.keys.core.WordStatus
                     w.shown, fontSize = if (compact) 22.sp else 36.sp, fontWeight = FontWeight.Medium,
                     color = Palette.fg, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                val meaning = w.meaning.ifBlank { hit.value?.card?.meanings?.firstOrNull().orEmpty() }
                 if (meaning.isNotBlank()) {
                     Text(
                         meaning, color = Palette.label, fontSize = if (compact) 15.sp else 19.sp,
@@ -162,10 +163,10 @@ import uk.ccez.keys.core.WordStatus
         }
     }
 
-    details?.let { hit ->
+    details?.let { tapped ->
         Dialog(onDismissRequest = { details = null }) {
             Box(Modifier.verticalScroll(rememberScrollState())) {
-                WordCardRow(hit, onStatusChanged = { save ->
+                ReviewDetails(tapped, onStatusChanged = { save ->
                     details = null
                     word = null
                     saving = save

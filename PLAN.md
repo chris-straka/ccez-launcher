@@ -200,6 +200,13 @@ After unlock, tap the letter beside Ask to revisit the last example,
 see its sound and hear the word with Launcher’s usual speech service.
 There is no button without an example and no effect on grades.
 
+2026-12-27 — Tap a review word for its reading. Chinese cards put
+tone-marked pinyin over the corresponding characters. Japanese cards
+show furigana over kanji and leave kana bare. The Keys core supplies
+both through `stripWords` and `rubySplit`. The word stays put during a
+dictionary download. Tapping retries a failed background download, as
+does `launcher sync <lang>`. Missing entries never count as grades.
+
 2026-12-27 — Home opens to word review. One word and meaning at a
 time, with Keys’ Easy, Medium and Hard buttons (`EASY`, `GOOD`, `AGAIN`).
 A sideways swipe skips without grading. Tap for the dictionary card,
@@ -233,6 +240,7 @@ What's drawn can be read and kept (owner, 2026-12-27: "it should use OCR
 to detect what I typed so I can copy it in a note in ccez-keeps"). Copy
 words puts the text on the clipboard; Send to Keeps makes a note of the
 words and the drawing, on Keeps' Sketches tab. The drawing stays on home.
+If recognition waits a minute for the model, Keeps gets the drawing alone.
 The words are read from the strokes, not a picture (ML Kit digital ink, on
 the phone, about 20 MB on first use), a written line at a time, in the
 phone's language only: French or Japanese handwriting reads as English on

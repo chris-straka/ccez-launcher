@@ -5,7 +5,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
 - Home shows one Learning word and its meaning at a time. Review it
   with the same buttons as Keys, from left to right **Easy**, **Medium**
   and **Hard**. Swipe sideways to skip without grading. Tap the word for
-  its card, hold to copy it or hold Easy to mark it Known. Set **Words
+  its card. Chinese cards show pinyin above the characters. Japanese
+  cards show furigana above the kanji. Hold the word to copy it or
+  hold Easy to mark it Known. Set **Words
   server** to the same address as Keys for shared vocabulary and reviews.
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
   downloads vocabulary and review history over adb. Both apps must have

@@ -39,9 +39,12 @@ object Dictionaries {
         runCatching { Words.engine(ctx).dictionaryReady(lang) }.getOrDefault(false)
 
     /** Fetches and installs `lang`'s dictionary unless it's there. True when installed just now. */
-    suspend fun ensure(ctx: Context, lang: String): Boolean {
+    suspend fun ensure(ctx: Context, lang: String, retry: Boolean = false): Boolean {
         val app = App.instance
         val engine = Words.engine(ctx)
+        // A background request can fail in power saving mode. A tap on
+        // the foreground card can try again without waiting 15 minutes.
+        if (retry) failed.remove(lang)
         if (engine.dictionaryReady(lang) || gaveUp(lang)) return false
         ONE.withLock {
             if (engine.dictionaryReady(lang) || gaveUp(lang)) return false
