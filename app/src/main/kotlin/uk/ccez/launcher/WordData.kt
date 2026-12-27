@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 
 /**
  * Dictionaries, downloaded the first time a language needs one, from the
@@ -133,7 +134,7 @@ object Today {
 
     @Synchronized fun load(ctx: Context) {
         val today = java.time.LocalDate.now().toEpochDay()
-        val parsed = runCatching { org.json.JSONObject(file(ctx).readText()) }.getOrNull()
+        val parsed = runCatching { JSONObject(file(ctx).readText()) }.getOrNull()
         day = today
         reviewed.value = if (parsed != null && parsed.optLong("day") == today) parsed.optInt("reviewed") else 0
     }
@@ -148,7 +149,7 @@ object Today {
         runCatching {
             writeSafely(
                 file(ctx),
-                org.json.JSONObject().put("day", day).put("reviewed", reviewed.value).toString(),
+                JSONObject().put("day", day).put("reviewed", reviewed.value).toString(),
             )
         }.onFailure { runCatching { App.instance.launcherLog.log("error", "today-save-failed", "error" to it.javaClass.simpleName) } }
     }
@@ -192,16 +193,8 @@ object WordSync {
      * The core owns the cursor, conflicts and review timestamps. Never acknowledge
      * a local edit here. It still needs the next two-way sync. */
     suspend fun pull(app: App, data: JSONObject) {
-        val words = data.getJSONObject("words")
-        val seq = words.getLong("seq")
-        val reviews = data.getJSONObject("review").toString()
+        val transport = WordDownload(data)
         val e = Words.engine(app)
-        val transport = object : uk.ccez.keys.core.WordTransport {
-            override fun pullWords(since: Long) = if (seq >= since) words.toString() else null
-            override fun pullReview() = reviews
-            override fun pushWords(body: String) = false
-            override fun pushReview(body: String) = false
-        }
         try {
             val result = rounds.withLock { e.syncWordsVia(from(app), transport) }
             app.launcherLog.log("info", "pull-words", "result" to "received ${result.words} words, ${result.cards} reviews")
@@ -214,4 +207,15 @@ object WordSync {
     @Synchronized fun maybe(ctx: Context) {
         if (job?.isActive != true && System.currentTimeMillis() - last > 5 * 60_000) soon(ctx, 0)
     }
+}
+
+/** A snapshot can supply a newer cursor but cannot confirm an upload. */
+internal class WordDownload(data: JSONObject) : uk.ccez.keys.core.WordTransport {
+    private val words = data.getJSONObject("words")
+    private val seq = words.getLong("seq")
+    private val reviews = data.getJSONObject("review").toString()
+    override fun pullWords(since: Long) = if (seq >= since) words.toString() else null
+    override fun pullReview() = reviews
+    override fun pushWords(body: String) = false
+    override fun pushReview(body: String) = false
 }
