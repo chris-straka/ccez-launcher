@@ -52,12 +52,6 @@ class Ink(val pen: Int, val points: FloatArray) {
     val right = (points.indices step 2).maxOf { points[it] }
     val top = (1 until points.size step 2).minOf { points[it] }
     val bottom = (1 until points.size step 2).maxOf { points[it] }
-
-    /** Whether any of it lies in the box (dp). */
-    fun touches(l: Float, t: Float, r: Float, b: Float): Boolean {
-        if (right < l || left > r || bottom < t || top > b) return false
-        return (points.indices step 2).any { points[it] in l..r && points[it + 1] in t..b }
-    }
 }
 
 /** How wide a line is drawn. */
@@ -212,7 +206,7 @@ private fun Ink.path(density: Float): Pair<Path, Offset> {
     val store = App.instance.drawing
     val density = LocalDensity.current.density
     val paths = remember(density) { java.util.WeakHashMap<Ink, Pair<Path, Offset>>() }
-    Box(modifier.clipToBounds()) {
+    Box(modifier.clipToBounds().testTag("ink-layer")) {
         Canvas(Modifier.matchParentSize()) {
             for (ink in store.now.inks) {
                 val (path, end) = paths.getOrPut(ink) { ink.path(density) }
@@ -225,7 +219,7 @@ private fun Ink.path(density: Float): Pair<Path, Offset> {
 
 /**
  * A finger that moves draws; a still one is left to the taps and holds
- * under it (a word's grade, the hold that opens Settings). [origin] is
+ * under it (a dot or the hold that opens Settings). [origin] is
  * where this element starts on home, in px.
  */
 fun Modifier.drawsInk(on: Boolean, live: LiveInk, origin: () -> Offset, onDrawn: () -> Unit): Modifier =

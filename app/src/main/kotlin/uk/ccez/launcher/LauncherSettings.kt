@@ -28,13 +28,13 @@ object SettingDefs {
 
     val ALL: List<Def> = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
-        Def("home.draw", Kind.Bool, true, "Draw on home", "A finger on the empty part of home draws; swipes for the drawer and the notifications then start on the strips or the pins (off: anywhere)."),
+        Def("home.draw", Kind.Bool, true, "Sketchpad button", "Show the button beside Ask that switches between word review and drawing."),
         Def("search.apps_only", Kind.Bool, true, "Search apps only", "Turn off to include sums, conversions, dictionary cards and Android settings pages."),
         Def("drawer.by_use", Kind.Bool, true, "Drawer by use", "The drawer puts apps used lately and often first, rarely used ones last, never used ones last in A–Z (off: A–Z). From Android's usage record when allowed (`appops set uk.ccez.launcher GET_USAGE_STATS allow`), else launches from here."),
         Def("hidden.biometric", Kind.Bool, false, "Fingerprint for Private", "Ask for a fingerprint before showing the Private page."),
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),
-        Def("words.count", Kind.IntRange(0, 12), 4, "Words on home", "Learning words on home (0: off). Mirrors the core's learning.screen."),
+        Def("words.count", Kind.IntRange(0, 12), 4, "Review batch size", "How many due words to request at once. Home shows one at a time. Zero turns review off."),
         Def("words.langs", Kind.IntRange(0, 24), 0, "Word languages", "How many learning languages home words come from (0: all)."),
         Def("words.app_name_langs", Kind.Bool, false, "Translated app names", "App names in the learning languages (Stage 5)."),
         Def("words.clock_lang", Kind.Bool, false, "Clock in words", "The clock written out in a learning language (Stage 5)."),

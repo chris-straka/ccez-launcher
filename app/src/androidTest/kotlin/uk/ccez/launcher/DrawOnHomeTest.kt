@@ -30,6 +30,7 @@ class DrawOnHomeTest {
         app.settings.set("words.count", "0")
         app.drawing.update { Drawing() }
         rule.waitForIdle()
+        rule.onNodeWithTag("sketchpad").performClick()
     }
 
     @After fun back() {
@@ -43,6 +44,33 @@ class DrawOnHomeTest {
     }
 
     private fun none(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
+
+    @Test fun switchingHidesThePageWithoutClearingIt() {
+        drawUp()
+        rule.onNodeWithTag("ink-layer").assertIsDisplayed()
+        assertTrue(none("home-words"))
+        rule.onNodeWithTag("sketchpad").performClick()
+        rule.onNodeWithTag("home-words").assertIsDisplayed()
+        assertTrue(none("ink-layer") && none("ink-tools"))
+        rule.onNodeWithTag("sketchpad").performClick()
+        rule.onNodeWithTag("ink-copy").assertIsDisplayed()
+        assertEquals(1, lines.size)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithTag("home-words").assertIsDisplayed()
+        assertEquals(1, lines.size)
+    }
+
+    @Test fun afterLeavingHomeReviewReturnsAndTheDrawingStays() {
+        drawUp()
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.onNodeWithTag("home-words").assertIsDisplayed()
+        assertTrue(none("ink-layer"))
+        assertEquals(1, lines.size)
+        rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
+        rule.waitUntil(5_000) { !none("drawer") }
+        assertEquals(1, lines.size)
+    }
 
     @Test fun aFingerDrawsStraightUpAndTheDrawerStaysShut() {
         drawUp()
@@ -128,6 +156,7 @@ class DrawOnHomeTest {
 
     @Test fun turnedOffASwipeOpensTheDrawer() {
         app.settings.set("home.draw", "false")
+        assertTrue(none("sketchpad"))
         rule.waitForIdle()
         rule.onNodeWithTag("home-empty").performTouchInput { swipeUp() }
         rule.waitUntil(5_000) { !none("drawer") }

@@ -196,18 +196,28 @@ number and whether the next turn is ready are saved in private preferences.
 Home can read the last example from LockLetters.current. Previews do not
 publish a letter or move the sequence.
 
-Home draws (owner, 2026-12-27: "it would be cool if I could always draw
-on the front of it"; the clock off "so I have more space to draw"). A
-finger that moves on the empty part of home draws, with no mode to enter.
-So a swipe for the drawer or the notifications starts on the strips, Ask
-or the pins there; `home.draw` off gives the whole of home back to them.
-A hold still opens Settings. A tap marks a dot only within 3 s of a line.
-Colour, Undo and Clear show once something is drawn; Undo brings a cleared
-page back. Lines are kept in dp from home's top left in
-`files/launcher/drawing.json` and drawn behind the strips, so a strip that
-comes or goes moves nothing. Learning words keep off the lines, and one
-drawn over leaves. The drawing is in `launcher backup` (Ink.kt,
-DrawOnHomeTest, InkTest). The status bar's date and AM/PM are Samsung's:
+After unlock, tap the letter beside Ask to revisit the last example,
+see its sound and hear the word with Launcher’s usual speech service.
+There is no button without an example and no effect on grades.
+
+2026-12-27 — Home opens to word review. One word and meaning at a
+time, with Keys’ Easy, Medium and Hard buttons (`EASY`, `GOOD`, `AGAIN`).
+A sideways swipe skips without grading. Tap for the dictionary card,
+hold the word to copy or hold Easy for Known. The Keys core supplies
+due words first and extra practice through `practiceWords` since local
+midnight. `words.count` controls the due batch size, zero turns review
+off. `words.langs` still limits the languages. Shared vocabulary and
+review history require the same reachable Words server as Keys.
+
+The pencil beside Ask switches to Sketchpad. The check, Back or leaving
+home returns to words. A drawing never takes touches in review. In
+Sketchpad start drawer and notification swipes on a strip, Ask or a pin.
+`home.draw` controls the button. A hold still opens Settings. A tap
+marks a dot only within 3 s of a line. Colour, Undo and Clear appear
+after a stroke. Undo brings a cleared page back. Strokes are kept in dp
+from home’s top left in `files/launcher/drawing.json` and included in
+`launcher backup`. The app opens the store before the first composition
+so a cold start keeps the saved page. The status bar's date and AM/PM are Samsung's:
 One UI 9 shows them only through Good Lock's QuickStar (SystemUI asks for
 its plugin before it reads either setting), never from adb alone.
 
@@ -221,11 +231,16 @@ phone's language only: French or Japanese handwriting reads as English on
 an English phone. The strokes go over as strokes, thinned and fitted to
 Keeps' 3:2 page (its action `dev.cstraka.keeps.action.SKETCH`); without a
 Keeps that has it, the button isn't there (InkRead.kt, InkTest,
-DrawOnHomeTest). The v0.1.97 release build keeps WorkManager's Room
+DrawOnHomeTest). The release build keeps WorkManager's Room
 database, the ML Kit registrars and digital ink classes through shrinking.
 Checked on the emulator with the signed, optimized APK. A cold start
 succeeded and Copy words pasted the handwritten "HI" as "HI" with no
 `ink-read-failed` in the log.
+
+To send a separate sketch without opening or editing the saved page,
+`bun scripts/launcher.ts send-sketch drawing.json` takes the `drawing`
+object from a Launcher backup. The shell-only command uses the same
+handwriting reader and Keeps intent as the button.
 
 Drawer search defaults to apps only. Exact names rank first, including
 apps below the divider. Turning off **Search apps only** restores sums,

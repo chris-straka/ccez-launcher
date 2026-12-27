@@ -4,7 +4,6 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,12 +37,6 @@ class InkTest {
         val store = DrawingStore(dir, LauncherLog(dir)).apply { flush() }
         assertTrue(store.now.inks.isEmpty())
         assertEquals("{", File(dir, "drawing.bad.json").readText())
-    }
-
-    @Test fun wordsAskWhetherABoxIsDrawnOn() {
-        assertTrue(a.touches(0f, 0f, 15f, 15f))
-        assertFalse(a.touches(40f, 0f, 90f, 90f))
-        assertFalse("inside its bounds, but no line there", a.touches(18f, 8f, 22f, 12f))
     }
 
     /** A stroke [w] by [h] with its top left at x, y. */

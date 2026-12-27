@@ -122,7 +122,6 @@ import uk.ccez.keys.core.WordStatus
         } else {
             IconAction(LauncherIcons.Add, "Save", Modifier.testTag("clip-save"), tint = Palette.accent) {
                 Words.setStatus(ctx, word.lang, head, WordStatus.LEARNING, app.scope)
-                WordSync.soon(ctx)
                 saved = true
             }
         }
@@ -218,7 +217,7 @@ object LastApp {
 }
 
 /** The Ask field: answered on home by ccez-llm's AskService (Ask.kt), else through its `ccez-llm://send?text=` link. */
-@Composable fun LlmAskStrip() {
+@Composable fun LlmAskStrip(modifier: Modifier = Modifier) {
     val app = App.instance
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
@@ -238,7 +237,7 @@ object LastApp {
         value = text,
         onValueChange = { text = it },
         placeholder = "Ask",
-        modifier = Modifier.padding(horizontal = Look.margin, vertical = 4.dp).testTag("llm-ask"),
+        modifier = modifier.padding(vertical = 4.dp).testTag("llm-ask"),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = {
             val q = text.trim()

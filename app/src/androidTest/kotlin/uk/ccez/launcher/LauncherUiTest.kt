@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +39,22 @@ class LauncherUiTest {
             App.instance.settings.set("words.app_name_langs", "false")
             App.instance.settings.set("words.clock_lang", "false")
         }
+    }
+
+    @Test fun lockExampleIsOptionalAndDoesNotGrade() {
+        val before = Today.reviewed.value
+        rule.onNodeWithTag("letter-help").assertDoesNotExist()
+        try {
+            LockLetters.show(LockLetter("hi", "ण", "ṇa", "गणित", "णि", "gaṇit", "math"))
+            rule.onNodeWithTag("letter-help").performClick()
+            rule.onNodeWithText("गणित").assertIsDisplayed()
+            rule.onNodeWithText("ṇa").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Hear word").assertIsDisplayed()
+            assertEquals(before, Today.reviewed.value)
+        } finally {
+            LockLetters.show(null)
+        }
+        rule.onNodeWithTag("letter-help").assertDoesNotExist()
     }
 
     @Test fun homeShowsClockAndPins() {
@@ -208,7 +226,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun aLearningWordShowsOnHomeAndTapGradesItAway() {
+    @Test fun reviewReturnsAfterDrawingAndOnlyAButtonGradesIt() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val e = Words.engine(ctx)
         // A real word (the core saves nothing it can't find in the
@@ -216,17 +234,22 @@ class LauncherUiTest {
         // FSRS card and isn't due again for a while.
         val word = freshWord()
         e.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
-        // Room for every due word, this one included.
+        // The keyboard and home use the same core schedule.
         App.instance.settings.set("words.count", "12")
         App.instance.settingsChanged()
         try {
-            rule.waitUntil(timeoutMillis = 20_000) {
-                rule.onAllNodesWithText(word).fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onNodeWithText(word).performClick()
-            rule.waitUntil(timeoutMillis = 10_000) {
-                rule.onAllNodesWithText(word).fetchSemanticsNodes().isEmpty()
-            }
+            val tag = "word:fr:$word"
+            fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(timeoutMillis = 20_000) { visible() }
+            rule.onNodeWithTag("review-easy").assertIsDisplayed()
+            rule.onNodeWithTag("review-hard").assertIsDisplayed()
+            rule.onNodeWithTag("sketchpad").performClick()
+            rule.onNodeWithTag("review-medium").assertDoesNotExist()
+            org.junit.Assert.assertTrue(e.reviewDue("fr", word))
+            rule.onNodeWithTag("sketchpad").performClick()
+            rule.waitUntil(timeoutMillis = 10_000) { visible() }
+            rule.onNodeWithTag("review-medium").performClick()
+            rule.waitUntil(timeoutMillis = 10_000) { !visible() && !e.reviewDue("fr", word) }
             // Graded Good: the core no longer offers it right away.
             val due = Words.screenWords(ctx, emptyList()).map { it.word }
             org.junit.Assert.assertFalse("graded word not due again", word in due)

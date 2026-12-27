@@ -89,7 +89,6 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
     fun open(grade: Grade?) {
         if (grade != null) {
             Words.grade(app, gate.word, grade, app.scope)
-            WordSync.soon(app)
         }
         gateWord = null
         app.apps.launch(gate.entry)

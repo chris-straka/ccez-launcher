@@ -63,12 +63,34 @@ echo "== install as home"
 "$ADB" -s "$SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 "$ADB" -s "$SERIAL" shell cmd role add-role-holder android.app.role.HOME uk.ccez.launcher >/dev/null 2>&1 || true
 "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_HOME
-sleep 3
+# The home role can settle several seconds after boot. Wait for the
+# actual button before taking either screenshot or drawing on the page.
+button=""
+for attempt in $(seq 1 12); do
+  sleep 2
+  "$ADB" -s "$SERIAL" shell uiautomator dump /sdcard/launcher-home.xml >/dev/null 2>&1 || continue
+  button=$("$ADB" -s "$SERIAL" exec-out cat /sdcard/launcher-home.xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+try:
+    node = ET.parse(sys.stdin).find(".//node[@content-desc=\"Sketchpad\"]")
+except ET.ParseError:
+    sys.exit(1)
+if node is None:
+    sys.exit(1)
+x, y, r, b = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+print((x+r)//2, (y+b)//2)') && break
+done
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/home.png" || true
+if [ -n "$button" ]; then
+  "$ADB" -s "$SERIAL" shell input tap $button
+  sleep 1
 # A curve and a line drawn on home, as a finger would.
 "$ADB" -s "$SERIAL" shell 'input motionevent DOWN 250 1000; for p in "300 900" "400 850" "500 900" "550 1000" "600 1100" "700 1150" "800 1100" "850 1000"; do input motionevent MOVE $p; done; input motionevent UP 850 1000; input swipe 300 1250 800 1200 200'
 sleep 1
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/drawing.png" || true
+else
+  echo "Sketchpad not ready for drawing.png" >&2
+fi
 
 "$ADB" -s "$SERIAL" shell am start -W -n uk.ccez.launcher/.MainActivity --es uk.ccez.launcher.SCREEN my-apps >/dev/null
 sleep 2

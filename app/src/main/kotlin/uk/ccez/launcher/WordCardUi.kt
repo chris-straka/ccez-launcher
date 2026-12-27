@@ -92,7 +92,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
 
 /** The word card in search, as the keyboard's card: Learning and Known toggle. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun WordCardRow(hit: WordHit) {
+@Composable fun WordCardRow(hit: WordHit, onStatusChanged: (kotlinx.coroutines.Job) -> Unit = {}) {
     val app = App.instance
     val ctx = LocalContext.current
     val card = hit.card
@@ -102,8 +102,7 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
 
     fun setStatus(next: WordStatus) {
         status = next
-        Words.setStatus(ctx, hit.lang, head, next, app.scope)
-        WordSync.soon(ctx)
+        onStatusChanged(Words.setStatus(ctx, hit.lang, head, next, app.scope))
     }
 
     Column(

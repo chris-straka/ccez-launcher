@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -265,14 +266,17 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     var homeTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var underClock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var overAsk by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val canDraw = remember(settingsTick) { app.settings.bool("home.draw") }
+    val showSketchpad = remember(settingsTick) { app.settings.bool("home.draw") }
+    // The page survives leaving home. Opening it is a choice for this visit.
+    var canDraw by remember(showSketchpad, homePresses, resumed) { mutableStateOf(false) }
+    BackHandler(enabled = canDraw) { canDraw = false }
     val drawsNow by rememberUpdatedState(canDraw)
     val locksOnDoubleTap = remember(settingsTick) { app.settings.bool("gestures.double_tap_lock") }
     val liveInk = remember { LiveInk() }
     // Home itself, and its empty part in it (px): where a finger draws.
     val home = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val empty = remember { arrayOf(Rect.Zero) }
-    val lastDrawn = remember { longArrayOf(0L) }
+    val lastDrawn = remember(canDraw) { longArrayOf(0L) }
     Box(
         Modifier.fillMaxSize().background(Palette.bg)
             .onGloballyPositioned { homeTop = it.boundsInRoot().top; home[0] = it },
@@ -318,27 +322,29 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
                     )
                 },
         ) {
-            // Learning words live here from Stage 2 (HomeWords.kt).
-            val perDp = LocalDensity.current.density
-            HomeWordLayer(
-                Modifier.fillMaxSize(), onLaunch = onLaunch,
-                drawnOn = { l, t, r, b ->
-                    val e = empty[0]
-                    drawsNow && app.drawing.now.inks.any {
-                        it.touches(
-                            (e.left + l * e.width) / perDp, (e.top + t * e.height) / perDp,
-                            (e.left + r * e.width) / perDp, (e.top + b * e.height) / perDp,
-                        )
-                    }
-                },
-            )
-            if (canDraw) InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
+            if (canDraw) {
+                InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
+            } else {
+                HomeWordLayer(Modifier.fillMaxSize())
+            }
         }
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
         DashStrip(onOpen = onOpenDash)
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
             ContinueStrip(onLaunch = onLaunch)
-            LlmAskStrip()
+            Row(Modifier.fillMaxWidth().padding(horizontal = Look.margin), verticalAlignment = Alignment.CenterVertically) {
+                LlmAskStrip(Modifier.weight(1f))
+                if (!canDraw) LetterHelp()
+                if (showSketchpad) {
+                    IconAction(
+                        icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
+                        name = if (canDraw) "Back to words" else "Sketchpad",
+                        modifier = Modifier.padding(start = 8.dp).size(Look.field)
+                            .background(Palette.cell, RoundedCornerShape(Look.radius)).testTag("sketchpad"),
+                        tint = if (canDraw) Palette.accent else Palette.label,
+                    ) { canDraw = !canDraw }
+                }
+            }
         }
         Spacer(Modifier.height(4.dp))
         PinnedGrid(
