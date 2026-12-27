@@ -38,9 +38,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   appears in a word with a reading (including pinyin or kana) and
   meaning. In Chinese, pinyin sits above each character. The two
   share a tone color (red, orange, green, blue or neutral gray).
+  Japanese kana appear above the matching kanji in pink and blue.
   The wallpaper works offline and has its own examples.
   After unlocking, tap the character beside Ask to see it again and
-  hear the word. Chinese examples also show what each character means.
+  hear the word. Chinese and Japanese cards explain each character.
   Your Learning words and review schedule stay separate.
   To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),

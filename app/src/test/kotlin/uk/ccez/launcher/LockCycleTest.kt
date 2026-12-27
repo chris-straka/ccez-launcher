@@ -46,14 +46,27 @@ class LockCycleTest {
             '\u030c' to Tone.Third, '\u0300' to Tone.Fourth,
         )
         for (example in LetterExamples.chinese) {
-            assertEquals(2, example.hanzi.size)
-            assertEquals(example.word, example.hanzi.joinToString("") { it.glyph })
-            assertEquals(example.reading, example.hanzi.joinToString("") { it.pinyin })
-            for (part in example.hanzi) {
-                assertTrue(part.gloss.isNotBlank() && part.pinyin.isNotBlank())
-                val decomposed = Normalizer.normalize(part.pinyin, Normalizer.Form.NFD)
-                assertEquals(part.pinyin, decomposed.firstNotNullOfOrNull { marks[it] } ?: Tone.Neutral, part.tone)
+            assertEquals(2, example.parts.size)
+            assertEquals(example.word, example.parts.joinToString("") { it.glyph })
+            assertEquals(example.reading, example.parts.joinToString("") { it.reading })
+            for (part in example.parts) {
+                assertTrue(part.gloss.isNotBlank() && part.reading.isNotBlank())
+                val decomposed = Normalizer.normalize(part.reading, Normalizer.Form.NFD)
+                assertEquals(part.reading, (decomposed.firstNotNullOfOrNull { marks[it] } ?: Tone.Neutral).ink, part.ink)
             }
         }
+    }
+
+    @Test fun everyJapaneseExampleHasKanaForEachKanji() {
+        for (e in LetterExamples.japanese) {
+            assertEquals(2, e.parts.size)
+            assertEquals(e.word, e.parts.joinToString("") { it.glyph } + e.trailingKana)
+            assertEquals(e.reading, e.parts.joinToString("") { it.reading } + e.trailingKana)
+            assertTrue(e.parts.all { it.gloss.isNotBlank() && it.reading.isNotBlank() })
+            assertEquals(2, e.parts.map { it.ink }.distinct().size)
+        }
+        val breakWord = LetterExamples.japanese.single { it.word == "夏休み" }
+        assertEquals(listOf("なつ", "やす"), breakWord.parts.map { it.reading })
+        assertEquals("み", breakWord.trailingKana)
     }
 }

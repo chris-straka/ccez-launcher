@@ -53,7 +53,7 @@ import androidx.compose.ui.window.Dialog
             .testTag("letter-help"),
         contentAlignment = Alignment.Center,
     ) {
-        val ink = e.hanzi.firstOrNull()?.let { Color(it.tone.ink) } ?: Palette.label
+        val ink = e.parts.firstOrNull()?.let { Color(it.ink) } ?: Palette.label
         Text(e.letter, fontFamily = family, color = ink, fontSize = 24.sp)
     }
     if (open) Dialog(onDismissRequest = { open = false }) {
@@ -62,8 +62,10 @@ import androidx.compose.ui.window.Dialog
                 .padding(horizontal = 30.dp, vertical = 22.dp).testTag("letter-example"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (e.hanzi.isNotEmpty()) {
-                HanziHelp(e, family) { Speaker.say(ctx, e.word, e.lang) }
+            if (e.parts.isNotEmpty()) {
+                CompoundHelp(e, family) {
+                    Speaker.say(ctx, if (e.lang == "ja") e.reading else e.word, e.lang)
+                }
                 return@Column
             }
             Text(e.letter, fontFamily = family, color = Palette.accent, fontSize = 60.sp)
@@ -77,8 +79,7 @@ import androidx.compose.ui.window.Dialog
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(word, fontFamily = family, color = Palette.fg, fontSize = 34.sp)
                 IconAction(LauncherIcons.Listen, "Hear word", tint = Palette.accent) {
-                    // Read the chosen kana even if the kanji have another pronunciation.
-                    Speaker.say(ctx, if (e.lang == "ja") e.reading else e.word, e.lang)
+                    Speaker.say(ctx, e.word, e.lang)
                 }
             }
             Text(e.reading, color = Palette.label, fontSize = 18.sp)
@@ -87,26 +88,27 @@ import androidx.compose.ui.window.Dialog
     }
 }
 
-@Composable private fun HanziHelp(e: LockLetter, family: FontFamily, listen: () -> Unit) {
+@Composable private fun CompoundHelp(e: LockLetter, family: FontFamily, listen: () -> Unit) {
     val word = buildAnnotatedString {
-        for (part in e.hanzi) {
+        for (part in e.parts) {
             val start = length
             append(part.glyph)
-            addStyle(SpanStyle(color = Color(part.tone.ink)), start, length)
+            addStyle(SpanStyle(color = Color(part.ink)), start, length)
         }
+        append(e.trailingKana)
     }
     Column(Modifier.widthIn(max = 256.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(word, fontFamily = family, fontSize = 52.sp)
+        Text(word, fontFamily = family, color = Palette.fg, fontSize = 52.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(e.meaning, fontSize = 19.sp, color = Palette.fg, modifier = Modifier.weight(1f, fill = false))
             IconAction(LauncherIcons.Listen, "Hear word", tint = Palette.label, onClick = listen)
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Palette.cell)
-        for (part in e.hanzi) {
-            val ink = Color(part.tone.ink)
+        for (part in e.parts) {
+            val ink = Color(part.ink)
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(part.glyph, fontFamily = family, fontSize = 28.sp, color = ink, modifier = Modifier.width(42.dp))
-                Text(part.pinyin, fontSize = 17.sp, color = ink, modifier = Modifier.weight(1f))
+                Text(part.reading, fontSize = 17.sp, color = ink, modifier = Modifier.weight(1f))
                 Text(part.gloss, fontSize = 16.sp, color = Palette.label,
                     textAlign = TextAlign.End, modifier = Modifier.weight(1.65f))
             }

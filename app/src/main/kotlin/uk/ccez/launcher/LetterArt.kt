@@ -19,7 +19,7 @@ internal enum class LetterStyle(@FontRes val font: Int, val accent: Int?, val si
     Arabic(R.font.lateef, 0xffffbe98.toInt(), .54f, .18f),
     Hindi(R.font.hind, 0xff9ddcd2.toInt(), .39f, .147f),
     Chinese(R.font.mashanzheng, null, .388f, .152f),
-    Japanese(R.font.yujisyuku, 0xffffaec1.toInt(), .35f, .145f);
+    Japanese(R.font.yujisyuku, null, .388f, .152f);
 
     val face by lazy { App.instance.resources.getFont(font) }
 }
@@ -45,8 +45,8 @@ internal object LetterArt {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         val bounds = Rect()
         val center = h * .5f
-        if (example.hanzi.isNotEmpty()) {
-            drawChinese(canvas, example, center, unit, paint)
+        if (example.parts.isNotEmpty()) {
+            drawCompound(canvas, example, center, unit, paint)
             return
         }
         val accent = requireNotNull(style.accent)
@@ -83,34 +83,38 @@ internal object LetterArt {
         line("${example.reading}  ·  ${example.meaning}", center + unit * .285f, .064f, .078f, 0xffccccd1.toInt(), "en")
     }
 
-    /** The two syllables share a baseline and sit over the characters they pronounce.
-     * Keep the pinyin and hanzi columns aligned even for a long syllable like xiōng. */
-    private fun drawChinese(canvas: Canvas, example: LockLetter, center: Float, unit: Float, paint: TextPaint) {
+    /** Pinyin and furigana sit over the characters they pronounce. Leave room for
+     * longer readings like xiōng and for any unannotated kana after the kanji. */
+    private fun drawCompound(canvas: Canvas, example: LockLetter, center: Float, unit: Float, paint: TextPaint) {
         val x = canvas.width / 2f
         val bounds = Rect()
         val style = example.style
         paint.textAlign = Paint.Align.CENTER
 
-        fun glyph(part: Hanzi, cx: Float, cy: Float, size: Float) {
+        fun glyph(text: String, ink: Int, cx: Float, cy: Float, size: Float) {
             paint.typeface = style.face
-            paint.color = part.tone.ink
+            paint.color = ink
             paint.textSize = size * unit
-            paint.getTextBounds(part.glyph, 0, part.glyph.length, bounds)
-            canvas.drawText(part.glyph, cx, cy - bounds.exactCenterY(), paint)
+            paint.getTextBounds(text, 0, text.length, bounds)
+            canvas.drawText(text, cx, cy - bounds.exactCenterY(), paint)
         }
 
-        glyph(example.hanzi.first(), x, center - unit * .268f, style.size)
+        glyph(example.letter, example.parts.first().ink, x, center - unit * .268f, style.size)
         paint.typeface = null
         paint.textSize = unit * .055f
-        val widest = example.hanzi.maxOf { paint.measureText(it.pinyin) }
+        val widest = example.parts.maxOf { paint.measureText(it.reading) }
         val pitch = maxOf(unit * .208f, widest + unit * .032f)
-        example.hanzi.forEachIndexed { i, part ->
-            val cx = x + (i - .5f) * pitch
+        val origin = if (example.trailingKana.isEmpty()) x else x - pitch / 2
+        example.parts.forEachIndexed { i, part ->
+            val cx = origin + (i - .5f) * pitch
             paint.typeface = null
             paint.textSize = unit * .055f
-            paint.color = part.tone.ink
-            canvas.drawText(part.pinyin, cx, center + unit * .041f, paint)
-            glyph(part, cx, center + unit * .15f, style.wordSize)
+            paint.color = part.ink
+            canvas.drawText(part.reading, cx, center + unit * .041f, paint)
+            glyph(part.glyph, part.ink, cx, center + unit * .15f, style.wordSize)
+        }
+        if (example.trailingKana.isNotEmpty()) {
+            glyph(example.trailingKana, 0xfff4f4f5.toInt(), x + pitch, center + unit * .15f, style.wordSize)
         }
         paint.typeface = null
         paint.textSize = unit * .059f

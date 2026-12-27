@@ -16,6 +16,20 @@ import org.junit.Test
 class HanziHelpTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun fireworksShowsTheReadingUsedInThisWord() {
+        val previous = LockLetters.current.value
+        try {
+            LockLetters.show(LetterExamples.japanese.single { it.word == "花火" })
+            rule.setContent { LetterHelp() }
+            rule.onNodeWithTag("letter-help").performClick()
+            for (text in listOf("花火", "fireworks", "はな", "flower", "び", "fire")) {
+                rule.onNodeWithText(text).assertIsDisplayed()
+            }
+        } finally {
+            LockLetters.show(previous)
+        }
+    }
+
     @Test fun gardenShowsBothCharactersAndTheWholeWordWithoutGrading() {
         val before = Today.reviewed.value
         val previous = LockLetters.current.value

@@ -9,7 +9,10 @@ enum class Tone(val ink: Int) {
     Fourth(0xff6cb4ff.toInt()), Neutral(0xffc3c7cf.toInt()),
 }
 
-data class Hanzi(val glyph: String, val pinyin: String, val tone: Tone, val gloss: String)
+data class LetterPart(val glyph: String, val reading: String, val ink: Int, val gloss: String)
+
+internal fun hanzi(glyph: String, pinyin: String, tone: Tone, gloss: String) =
+    LetterPart(glyph, pinyin, tone.ink, gloss)
 
 /** A printed example, independent of the user's vocabulary and review history.
  * [highlight] includes the vowel signs on the letter as it appears in [word].
@@ -22,7 +25,8 @@ data class LockLetter(
     val highlight: String,
     val reading: String,
     val meaning: String,
-    val hanzi: List<Hanzi> = emptyList(),
+    val parts: List<LetterPart> = emptyList(),
+    val trailingKana: String = "",
 )
 
 /** Home can offer help with the example actually shown on the lock screen. */

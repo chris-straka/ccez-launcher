@@ -194,7 +194,8 @@ second wake while locked. A four-way rotation draws from 28 Arabic,
 46 Hindi, 28 simplified Chinese and 28 Japanese examples. The Chinese
 words have pinyin over each character. Both use the ccez-lang colors
 for tones one through four (red, orange, green, blue) or gray for neutral.
-The Japanese words use kana. No vocabulary,
+For Japanese, kana and kanji share a color by position (pink then blue).
+Okurigana stay on the word line, as in 夏休み. No vocabulary,
 grades or network calls. Only the turn number and whether the next turn
 is ready are saved in private preferences.
 
@@ -212,7 +213,7 @@ publish a letter or move the sequence.
 
 After unlock, tap the letter beside Ask to revisit the last example,
 see its sound and hear the word with Launcher’s usual speech service.
-For Chinese the card pairs each character with its reading in the word
+For Chinese and Japanese the card pairs each character with its reading in the word
 and a short gloss. The wallpaper leaves room above the system sensor
 and keeps the glosses on the card. There is no button without an
 example and no effect on grades.
