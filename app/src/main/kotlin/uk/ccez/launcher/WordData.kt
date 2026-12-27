@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import uk.ccez.keys.core.Engine
+import uk.ccez.keys.core.KeysException
 
 /**
  * Dictionaries, downloaded the first time a language needs one, from the
@@ -184,7 +186,7 @@ object WordSync {
         }
     }
 
-    private suspend fun dictionaries(ctx: Context, e: uk.ccez.keys.core.Engine) {
+    private suspend fun dictionaries(ctx: Context, e: Engine) {
         val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
         for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
     }
@@ -196,8 +198,8 @@ object WordSync {
         val transport = WordDownload(data)
         val e = Words.engine(app)
         try {
-            val result = rounds.withLock { e.syncWordsVia(from(app), transport) }
-            app.launcherLog.log("info", "pull-words", "result" to "received ${result.words} words, ${result.cards} reviews")
+            val result = rounds.withLock { transport.receive(e, from(app)) }
+            app.launcherLog.log("info", "pull-words", "result" to result)
         } finally {
             app.scope.launch { dictionaries(app, e) }
         }
@@ -218,4 +220,14 @@ internal class WordDownload(data: JSONObject) : uk.ccez.keys.core.WordTransport 
     override fun pullReview() = reviews
     override fun pushWords(body: String) = false
     override fun pushReview(body: String) = false
+
+    fun receive(engine: Engine, from: String): String = try {
+        val result = engine.syncWordsVia(from, this)
+        "received ${result.words} words, ${result.cards} reviews"
+    } catch (e: KeysException.Bad) {
+        // The core reports these only after both downloads have been merged.
+        // Keep all other errors (including an old cursor or bad schedule).
+        if (e.v1 != "word upload pending" && e.v1 != "review upload pending") throw e
+        "received vocabulary and reviews, local changes still pending upload"
+    }
 }
