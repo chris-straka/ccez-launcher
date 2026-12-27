@@ -22,6 +22,20 @@ class LockCycleTest {
         assertEquals("花", afterUnlock.locked().letter)
     }
 
+    @Test fun allLearningWordsRotateBeyondTheSampleCountAndRedrawsKeepTheSameWord() {
+        val cards = List(90) { LetterExamples.japanese.first().copy(word = "word-$it") }
+        val decks = LockDecks(mapOf("ja" to cards, "zh" to LetterExamples.chinese.take(1)))
+        assertEquals(cards, cards.indices.map { decks.at(4L * it + 3) })
+        val cycle = LockCycle(2)
+        assertEquals(cards.first(), cycle.locked(decks))
+        val changed = LockDecks(mapOf("ja" to cards.drop(1), "zh" to LetterExamples.chinese.take(1)))
+        assertEquals(cards.first(), cycle.locked(changed))
+        repeat(4) { cycle.unlocked(); cycle.locked(changed) }
+        assertEquals(cards[2], cycle.locked(changed))
+        val empty = LockDecks(emptyMap())
+        repeat(12) { assertTrue(empty.at(it.toLong()).lang in listOf("ar", "hi")) }
+    }
+
     @Test fun allScriptsRotateIndependentlyWithoutSkipping() {
         val decks = LetterExamples.decks
         assertEquals(listOf(28, 46, 28, 28), decks.map { it.size })

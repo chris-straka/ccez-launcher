@@ -9,6 +9,7 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import androidx.annotation.FontRes
 import java.util.Locale
@@ -99,26 +100,38 @@ internal object LetterArt {
             canvas.drawText(text, cx, cy - bounds.exactCenterY(), paint)
         }
 
-        glyph(example.letter, example.parts.first().ink, x, center - unit * .268f, style.size)
-        paint.typeface = null
-        paint.textSize = unit * .055f
-        val widest = example.parts.maxOf { paint.measureText(it.reading) }
-        val pitch = maxOf(unit * .208f, widest + unit * .032f)
-        val origin = if (example.trailingKana.isEmpty()) x else x - pitch / 2
-        example.parts.forEachIndexed { i, part ->
-            val cx = origin + (i - .5f) * pitch
+        glyph(example.letter, requireNotNull(example.focusInk), x, center - unit * .268f, style.size)
+        val parts = if (example.trailingKana.isEmpty()) example.parts else
+            example.parts + LetterPart(example.trailingKana, "", 0xfff4f4f5.toInt(), "")
+        val widths = parts.map { part ->
+            paint.typeface = style.face
+            paint.textSize = unit * style.wordSize
+            val base = paint.measureText(part.glyph) + unit * .025f
             paint.typeface = null
             paint.textSize = unit * .055f
-            paint.color = part.ink
-            canvas.drawText(part.reading, cx, center + unit * .041f, paint)
-            glyph(part.glyph, part.ink, cx, center + unit * .15f, style.wordSize)
+            maxOf(base, paint.measureText(part.reading) + unit * .032f, unit * .208f)
         }
-        if (example.trailingKana.isNotEmpty()) {
-            glyph(example.trailingKana, 0xfff4f4f5.toInt(), x + pitch, center + unit * .15f, style.wordSize)
+        val total = widths.sum()
+        val scale = min(1f, canvas.width * .84f / total)
+        var left = x - total * scale / 2
+        parts.forEachIndexed { i, part ->
+            val width = widths[i] * scale
+            val cx = left + width / 2
+            paint.typeface = null
+            paint.textSize = unit * .055f * scale
+            paint.color = part.ink
+            canvas.drawText(part.reading, cx, center + unit * (.15f - .109f * scale), paint)
+            glyph(part.glyph, part.ink, cx, center + unit * .15f, style.wordSize * scale)
+            left += width
         }
         paint.typeface = null
         paint.textSize = unit * .059f
         paint.color = 0xffd1d1d4.toInt()
-        canvas.drawText(example.meaning, x, center + unit * .309f, paint)
+        val allowed = canvas.width * .82f
+        if (paint.measureText(example.meaning) > allowed) {
+            paint.textSize *= (allowed / paint.measureText(example.meaning)).coerceAtLeast(.72f)
+        }
+        val caption = TextUtils.ellipsize(example.meaning, paint, allowed, TextUtils.TruncateAt.END)
+        canvas.drawText(caption.toString(), x, center + unit * .309f, paint)
     }
 }

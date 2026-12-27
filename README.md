@@ -39,10 +39,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   meaning. In Chinese, pinyin sits above each character. The two
   share a tone color (red, orange, green, blue or neutral gray).
   Japanese kana appear above the matching kanji in pink and blue.
-  The wallpaper works offline and has its own examples.
+  Chinese and Japanese use your ccez-words Learning lists, even if
+  home reviews only cover other languages. New words appear after
+  sync. Mark one Known to remove it. The wallpaper works offline
+  from the last sync. Arabic and Hindi keep their alphabet examples.
   After unlocking, tap the character beside Ask to see it again and
   hear the word. Chinese and Japanese cards explain each character.
-  Your Learning words and review schedule stay separate.
+  Seeing or hearing a word here never grades it or moves its review.
   To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is

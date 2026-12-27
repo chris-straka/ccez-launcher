@@ -72,6 +72,7 @@ object Dictionaries {
                     }
                     file.delete()
                 }
+                if (lang == "ja" || lang == "zh") LockVocabulary.changed()
                 app.launcherLog.log("info", "dictionary", "lang" to lang, "ms" to (System.nanoTime() - started) / 1_000_000)
                 return true
             } catch (e: Exception) {
@@ -190,6 +191,7 @@ object WordSync {
     }
 
     private suspend fun dictionaries(ctx: Context, e: Engine) {
+        LockVocabulary.changed()
         val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
         for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
     }

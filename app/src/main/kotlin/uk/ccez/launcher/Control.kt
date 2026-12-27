@@ -154,6 +154,7 @@ class Control : ContentProvider() {
                 else -> error("status is new, learning or known")
             }
             e.setWordStatus(lang, w, st)
+            LockVocabulary.changed()
         }
         return e.wordStatus(lang, w).name.lowercase()
     }
@@ -167,6 +168,7 @@ class Control : ContentProvider() {
             .put("apps", app.apps.apps.value.size)
             .put("apps_loaded", app.apps.loaded.value)
             .put("lock_service", LockService.enabled(app))
+            .put("lock_words", LockVocabulary.current?.counts())
         return o.toString(2)
     }
 

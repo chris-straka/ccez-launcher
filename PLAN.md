@@ -190,23 +190,31 @@ isn't installed there.
 wallpaper picker. The optional LetterWallpaper draws one letter, word,
 reading and meaning on black. Android owns the clock, lock and fingerprint
 reader. Use the small top clock. One turn per lock cycle, unchanged on a
-second wake while locked. A four-way rotation draws from 28 Arabic,
-46 Hindi, 28 simplified Chinese and 28 Japanese examples. The Chinese
-words have pinyin over each character. Both use the ccez-lang colors
-for tones one through four (red, orange, green, blue) or gray for neutral.
-For Japanese, kana and kanji share a color by position (pink then blue).
-Okurigana stay on the word line, as in 夏休み. No vocabulary,
-grades or network calls. Only the turn number and whether the next turn
-is ready are saved in private preferences.
+second wake while locked. Arabic (28) and Hindi (46) practice the alphabet.
+Chinese and Japanese rotate through the local ccez-words Learning
+lists, independent of the home review filters and schedule. A connected
+list with no Learning words for a language skips it. An unconfigured
+launcher without these lists uses offline examples. Only the turn number
+and whether the next turn is ready are saved in wallpaper preferences.
+Changes to words and dictionary installs refresh the in-memory cards on
+a background thread. A word already on screen stays through unlock.
+`launcher status` reports counts in `lock_words`, without vocabulary.
+
+Chinese pairs each character with pinyin in the ccez-lang tone colors
+(red, orange, green, blue or neutral gray). Japanese pairs kanji and
+furigana in alternating pink and blue. Bare kana stay on the word line.
+The core selects the reading. For adjacent kanji use the exact spelling
+and reading from JmdictFurigana where available. Keep grouped readings
+together when the dictionary cannot split them. To rebuild the alignment
+and KANJIDIC2 gloss asset, see `scripts/letter-readings.py` and
+`app/src/main/assets/licenses/letter-readings.txt`.
 
 LetterArt and LetterHelp use the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),
 [Hind](https://github.com/google/fonts/tree/main/ofl/hind),
 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)
 and [Yuji Syuku](https://github.com/google/fonts/tree/main/ofl/yujisyuku).
-OFL notices ship in `app/src/main/assets/licenses`. The last two fonts
-contain just the characters in the example words. When adding words,
-subset those originals with FontTools (`pyftsubset --text=… --name-IDs='*' --name-languages='*'`)
-to include the new characters.
+OFL notices ship in `app/src/main/assets/licenses`. The two brush fonts
+include their full character sets for words added after installation.
 
 Home can read the last example from LockLetters.current. Previews do not
 publish a letter or move the sequence.

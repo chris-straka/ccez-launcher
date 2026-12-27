@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
-/** The last lock example has its own help, independent of vocabulary and grades. */
+/** The last lock example has its own help, independent of grades. */
 @Composable fun LetterHelp() {
     val example by LockLetters.current.collectAsState()
     val e = example ?: return
@@ -53,7 +53,7 @@ import androidx.compose.ui.window.Dialog
             .testTag("letter-help"),
         contentAlignment = Alignment.Center,
     ) {
-        val ink = e.parts.firstOrNull()?.let { Color(it.ink) } ?: Palette.label
+        val ink = e.focusInk?.let { Color(it) } ?: Palette.label
         Text(e.letter, fontFamily = family, color = ink, fontSize = 24.sp)
     }
     if (open) Dialog(onDismissRequest = { open = false }) {
@@ -64,7 +64,7 @@ import androidx.compose.ui.window.Dialog
         ) {
             if (e.parts.isNotEmpty()) {
                 CompoundHelp(e, family) {
-                    Speaker.say(ctx, if (e.lang == "ja") e.reading else e.word, e.lang)
+                    Speaker.say(ctx, if (e.lang == "ja") e.reading.ifBlank { e.word } else e.word, e.lang)
                 }
                 return@Column
             }
@@ -98,16 +98,18 @@ import androidx.compose.ui.window.Dialog
         append(e.trailingKana)
     }
     Column(Modifier.widthIn(max = 256.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(word, fontFamily = family, color = Palette.fg, fontSize = 52.sp)
+        Text(word, fontFamily = family, color = Palette.fg, fontSize = (224 / e.word.length).coerceIn(22, 52).sp,
+            textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(e.meaning, fontSize = 19.sp, color = Palette.fg, modifier = Modifier.weight(1f, fill = false))
             IconAction(LauncherIcons.Listen, "Hear word", tint = Palette.label, onClick = listen)
         }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Palette.cell)
-        for (part in e.parts) {
+        val details = e.parts.filter { it.reading.isNotEmpty() || it.gloss.isNotEmpty() }
+        if (details.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Palette.cell)
+        for (part in details) {
             val ink = Color(part.ink)
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(part.glyph, fontFamily = family, fontSize = 28.sp, color = ink, modifier = Modifier.width(42.dp))
+                Text(part.glyph, fontFamily = family, fontSize = 28.sp, color = ink, modifier = Modifier.width((part.glyph.length * 32 + 10).coerceAtMost(106).dp))
                 Text(part.reading, fontSize = 17.sp, color = ink, modifier = Modifier.weight(1f))
                 Text(part.gloss, fontSize = 16.sp, color = Palette.label,
                     textAlign = TextAlign.End, modifier = Modifier.weight(1.65f))

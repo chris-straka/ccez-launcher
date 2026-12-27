@@ -14,7 +14,7 @@ data class LetterPart(val glyph: String, val reading: String, val ink: Int, val 
 internal fun hanzi(glyph: String, pinyin: String, tone: Tone, gloss: String) =
     LetterPart(glyph, pinyin, tone.ink, gloss)
 
-/** A printed example, independent of the user's vocabulary and review history.
+/** A printed alphabet example or a word from the local Learning list.
  * [highlight] includes the vowel signs on the letter as it appears in [word].
  * It is a substring, not necessarily a prefix (e.g. ण in गणित). */
 data class LockLetter(
@@ -28,6 +28,9 @@ data class LockLetter(
     val parts: List<LetterPart> = emptyList(),
     val trailingKana: String = "",
 )
+
+internal val LockLetter.focusInk: Int?
+    get() = (parts.firstOrNull { it.reading.isNotEmpty() } ?: parts.firstOrNull())?.ink
 
 /** Home can offer help with the example actually shown on the lock screen. */
 object LockLetters {

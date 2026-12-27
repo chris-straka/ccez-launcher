@@ -173,8 +173,5 @@ internal object LetterExamples {
 
     val decks = listOf(arabic, hindi, chinese, japanese)
 
-    fun at(turn: Long): LockLetter {
-        val deck = decks[(turn % decks.size).toInt()]
-        return deck[(turn / decks.size % deck.size).toInt()]
-    }
+    fun at(turn: Long): LockLetter = LockDecks().at(turn)
 }

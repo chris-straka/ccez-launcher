@@ -34,14 +34,18 @@ internal class LockCycle(turn: Long = -1, ready: Boolean = true) {
     var ready = ready
         private set
 
+    private var selected: LockLetter? = null
+
     fun unlocked() { ready = true }
 
-    fun locked(): LockLetter {
+    fun locked(decks: LockDecks = LockDecks()): LockLetter {
         if (ready || turn < 0) {
             turn = if (turn < 0 || turn == Long.MAX_VALUE) 0 else turn + 1
             ready = false
+            selected = null
         }
-        return LetterExamples.at(turn)
+        // A sync can add or remove words while the same lock is still up.
+        return selected ?: decks.at(turn).also { selected = it }
     }
 }
 
@@ -55,18 +59,35 @@ class LetterWallpaper : WallpaperService() {
     }
     private val active = mutableSetOf<LetterEngine>()
 
+    private var watch: kotlinx.coroutines.Job? = null
+    private var decks: LockDecks? = null
+
+    private fun startWatching() {
+        if (watch != null) return
+        watch = LockVocabulary.watch { updated ->
+            val first = decks == null
+            decks = updated
+            if (first) {
+                if (cycle.turn >= 0) LockLetters.show(updated.at(cycle.turn))
+                active.forEach { it.onDecksReady() }
+            }
+        }
+    }
+
     override fun onCreateEngine(): Engine = LetterEngine()
 
     private fun unlocked() {
         if (!cycle.ready) {
             cycle.unlocked()
+            WordSync.maybe(App.instance)
             prefs.edit().putBoolean("ready", true).apply()
         }
     }
 
-    private fun locked(): LockLetter {
+    private fun locked(): LockLetter? {
+        val available = decks ?: return null
         val last = cycle.turn
-        val example = cycle.locked()
+        val example = cycle.locked(available)
         if (cycle.turn != last) prefs.edit().putLong("turn", cycle.turn).putBoolean("ready", false).apply()
         LockLetters.show(example)
         return example
@@ -109,7 +130,7 @@ class LetterWallpaper : WallpaperService() {
                 val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
                 ContextCompat.registerReceiver(this@LetterWallpaper, changes, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 listening = true
-                if (cycle.turn >= 0) LockLetters.show(LetterExamples.at(cycle.turn))
+                startWatching()
             } else detach()
         }
 
@@ -119,7 +140,17 @@ class LetterWallpaper : WallpaperService() {
             handler.removeCallbacks(checkUnlock)
             unregisterReceiver(changes)
             active.remove(this)
-            if (active.isEmpty()) LockLetters.show(null)
+            if (active.isEmpty()) {
+                watch?.cancel()
+                watch = null
+                decks = null
+                LockVocabulary.detached()
+                LockLetters.show(null)
+            }
+        }
+
+        fun onDecksReady() {
+            if (isVisible) render()
         }
 
         override fun onWallpaperFlagsChanged(which: Int) {
@@ -155,7 +186,7 @@ class LetterWallpaper : WallpaperService() {
                         unlocked()
                         return
                     }
-                    else -> locked()
+                    else -> locked() ?: return
                 }
                 LetterArt.draw(canvas, example)
             } finally {

@@ -82,7 +82,10 @@ object Words {
     fun setStatus(ctx: Context, lang: String, word: String, status: uk.ccez.keys.core.WordStatus, scope: CoroutineScope): Job =
         scope.launch(Dispatchers.IO) {
             runCatching { engine(ctx).setWordStatus(lang, word, status) }
-                .onSuccess { WordSync.soon(ctx) }
+                .onSuccess {
+                    LockVocabulary.changed()
+                    WordSync.soon(ctx)
+                }
                 .onFailure { failed("word-status-failed", it) }
         }
 
