@@ -18,6 +18,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   you leave Launcher.
 - Swipe down at the top of the drawer to close it. Back exits Private,
   clears a search or closes the drawer, one step at a time.
+- Hold home and open **Lock screen letters** in Settings. In Android's
+  wallpaper picker, choose **Lock screen** to keep your home wallpaper.
+  If your clock fills the middle, use a small clock at the top. Each new
+  lock alternates between Arabic and Hindi. The letter is highlighted
+  in an example word with a reading and meaning. It works offline,
+  including before you have saved any words. To stop, choose another
+  lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
   re-written in Kotlin.

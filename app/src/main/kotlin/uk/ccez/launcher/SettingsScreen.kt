@@ -67,6 +67,11 @@ import androidx.compose.ui.unit.sp
             item {
                 SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
+            item {
+                SettingAction(ctx.getString(R.string.letter_wallpaper), "Arabic and Hindi", "setting-letters") {
+                    chooseLetterWallpaper(ctx)
+                }
+            }
             items(SettingDefs.ALL, key = { it.key }) { def ->
                 SettingRow(def, tick)
             }

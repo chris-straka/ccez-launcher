@@ -186,6 +186,16 @@ isn't installed there.
 
 ## Status
 
+2026-12-27 — **Lock screen letters** in Settings opens the system live
+wallpaper picker. The optional LetterWallpaper draws one letter, word,
+reading and meaning on black. Android owns the clock, lock and fingerprint
+reader. Use the small top clock. One turn per lock cycle, unchanged on a
+second wake while locked. The 28 Arabic and 46 Hindi examples are bundled
+typesetting samples. No vocabulary, grades or network calls. Only a turn
+number and whether the next turn is ready are saved in private preferences.
+Home can read the last example from LockLetters.current. Previews do not
+publish a letter or move the sequence.
+
 Home draws (owner, 2026-12-27: "it would be cool if I could always draw
 on the front of it"; the clock off "so I have more space to draw"). A
 finger that moves on the empty part of home draws, with no mode to enter.

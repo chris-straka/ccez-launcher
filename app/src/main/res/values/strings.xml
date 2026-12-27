@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Launcher</string>
+    <string name="letter_wallpaper">Lock screen letters</string>
+    <string name="letter_wallpaper_description">Arabic and Hindi letters with an example word on each lock.</string>
 </resources>
