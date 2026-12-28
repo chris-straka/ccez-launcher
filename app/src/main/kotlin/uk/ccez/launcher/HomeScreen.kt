@@ -93,45 +93,46 @@ fun pinDrop(store: LayoutStore, from: Int, to: Int) {
  * One that starts where [draws] says so is a line being drawn (Ink.kt).
  */
 fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) -> Boolean = { false }): Modifier = pointerInput(Unit) {
-    val distance = 70f
+    val upThreshold = maxOf(18.dp.toPx(), viewConfiguration.touchSlop)
+    val downThreshold = maxOf(70f, viewConfiguration.touchSlop)
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (draws(down.position)) return@awaitEachGesture
         val holdMs = viewConfiguration.longPressTimeoutMillis
         // A small shift inside a button is still a tap. Taking the drag
         // at touch slop would cancel that tap before a swipe can act.
-        val threshold = maxOf(distance, viewConfiguration.touchSlop)
         var taken = false
-        var dy = 0f
+        var shade = false
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             val moved = change.position - down.position
-            if (change.changedToUpIgnoreConsumed()) {
-                if (taken) {
-                    change.consume()
-                    dy = moved.y
-                }
-                break
-            }
             if (taken) {
                 change.consume()
+                if (change.changedToUpIgnoreConsumed()) {
+                    if (shade && moved.y > downThreshold) onDown()
+                    break
+                }
                 continue
             }
             if (change.isConsumed) break
             if (change.uptimeMillis - down.uptimeMillis >= holdMs) break
-            if (abs(moved.y) > threshold && abs(moved.y) > 2 * abs(moved.x)) {
+            // Open during the gesture. Consume the rest, including release,
+            // so the button underneath can't also fire on a short flick.
+            if (-moved.y >= upThreshold && -moved.y > 1.25f * abs(moved.x)) {
                 taken = true
                 change.consume()
-            } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
-                // An inline dictionary or picture has started scrolling.
+                onUp()
+                if (change.changedToUpIgnoreConsumed()) break
+            } else if (change.changedToUpIgnoreConsumed()) {
                 break
-            }
-        }
-        if (taken) {
-            when {
-                dy < -distance -> onUp()
-                dy > distance -> onDown()
+            } else if (moved.y > downThreshold && moved.y > 2 * abs(moved.x)) {
+                taken = true
+                shade = true
+                change.consume()
+            } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
+                // An inline example has started scrolling.
+                break
             }
         }
     }

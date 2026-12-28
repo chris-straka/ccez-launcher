@@ -127,9 +127,8 @@ class DrawerSwipeCloseTest {
         rule.waitForIdle()
     }
 
-    /** A real swipe up on home's empty middle, as the owner opens the drawer. */
-    private fun swipeUpOnHome() {
-        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp(durationMillis = 200) }
+    private fun swipeUpOnHome(durationMillis: Long = 200) {
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp(durationMillis = durationMillis) }
     }
 
     private fun openSettled() {
@@ -153,18 +152,18 @@ class DrawerSwipeCloseTest {
     @Test fun swipeDownRightAfterOpeningClosesTheDrawer() {
         val shadeBefore = shadeAsks()
         rule.mainClock.autoAdvance = false
-        swipeUpOnHome()
-        // About 50 ms after the finger lifts, while the drawer still rises in.
-        rule.mainClock.advanceTimeBy(50)
+        // Opening now starts before lift. A quick flick leaves part of
+        // the 130 ms entrance to reverse while both screens are present.
+        swipeUpOnHome(durationMillis = 64)
+        rule.mainClock.advanceTimeBy(32)
         assertTrue("the swipe up opened the drawer", drawerOpen())
         assertTrue("the drawer's open animation is still running (home is still fading out under it)", homeShown())
         val position = listPosition()
-        // Down 50 ms after the swipe up ended, up 150 ms later: well inside 300 ms.
         swipeDownOnTheList(durationMillis = 150)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertFalse(
-            "a swipe down that ended 200 ms after the swipe up, during the open animation, closes the drawer " +
+            "a swipe down that started during the open animation closes the drawer " +
                 "(the list was at $position when it began)",
             drawerOpen(),
         )

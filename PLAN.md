@@ -180,6 +180,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — A clear 18 dp upward swipe on home starts opening the
+drawer during the gesture. The entrance takes 130 ms. A small motion
+still permits a tap, a held pin still moves, and Sketchpad keeps its
+drawing area. Swiping up on a grade opens the drawer without grading.
+
 2026-12-28 — Adjacent grammar icons have an 8 dp gap. The buttons
 stay 48 dp tall. Only the selected icon and its explanation show
 until a second tap or the five-second timeout restores the group.

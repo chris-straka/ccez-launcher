@@ -6,13 +6,16 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -213,6 +216,24 @@ class HomeGesturesTest {
         }
         rule.waitUntil(timeoutMillis = 5_000) { !folderOpen() }
         rule.onNodeWithTag("home").assertIsDisplayed()
+    }
+
+    @Test fun shortSwipesOnTheMicAndPencilOpenBeforeRelease() {
+        val travel = with(rule.density) { Offset(8.dp.toPx(), -22.dp.toPx()) }
+        for (button in listOf(rule.onNodeWithContentDescription("Dictate a question"), rule.onNodeWithTag("sketchpad"))) {
+            button.assertIsDisplayed().performTouchInput {
+                down(center)
+                moveTo(center + travel, delayMillis = 44)
+            }
+            try {
+                rule.onNodeWithTag("drawer").assertIsDisplayed()
+            } finally {
+                rule.onRoot().performTouchInput { up() }
+            }
+            assertFalse(imeShown())
+            pressBack()
+            rule.onNodeWithContentDescription("Sketchpad").assertIsDisplayed()
+        }
     }
 
     @Test fun swipeUpOnTheAskFieldOpensTheDrawer() {

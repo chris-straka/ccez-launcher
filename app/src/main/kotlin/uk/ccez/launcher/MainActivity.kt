@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,8 +47,9 @@ fun screenMotion(from: Screen, to: Screen): ContentTransform {
     val ease = FastOutSlowInEasing
     return when {
         to == Screen.DRAWER ->
-            (fadeIn(tween(200, easing = ease)) + slideInVertically(tween(260, easing = ease)) { it / 14 }) togetherWith
-                fadeOut(tween(120))
+            (fadeIn(tween(90, easing = LinearOutSlowInEasing)) +
+                slideInVertically(tween(130, easing = LinearOutSlowInEasing)) { it / 24 }) togetherWith
+                fadeOut(tween(75))
         from == Screen.DRAWER ->
             fadeIn(tween(200, delayMillis = 40)) togetherWith
                 (fadeOut(tween(150, easing = ease)) + slideOutVertically(tween(200, easing = ease)) { it / 20 })

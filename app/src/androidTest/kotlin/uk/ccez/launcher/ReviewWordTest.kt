@@ -129,6 +129,27 @@ class ReviewWordTest {
         options.assertDoesNotExist()
     }
 
+    @Test fun eachGradeOpensTheDrawerDuringTheSwipeWithoutClicking() {
+        show(ja, "たべもの")
+        val travel = with(rule.density) { Offset(12.dp.toPx(), -21.dp.toPx()) }
+        for ((index, name) in listOf("again", "good", "easy").withIndex()) {
+            val button = rule.onNodeWithTag("review-$name")
+            button.performTouchInput {
+                down(center)
+                moveTo(center + travel, delayMillis = 48)
+            }
+            try {
+                rule.runOnIdle { assertEquals("opens before release", index + 1, drawer) }
+            } finally {
+                button.performTouchInput { up() }
+            }
+            assertEquals(index + 1, drawer)
+        }
+        assertTrue(grades.isEmpty() && statuses.isEmpty() && ticks.isEmpty())
+        assertEquals(0, clicks)
+        assertEquals(0, skips)
+    }
+
     @Test fun slightMovementGradesButRealSwipesNeverGrade() {
         show(ja, "たべもの")
         hasMotor = false
