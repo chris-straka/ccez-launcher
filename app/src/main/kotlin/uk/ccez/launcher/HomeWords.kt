@@ -111,6 +111,7 @@ internal class ReviewTaps {
     }
 }
 
+private const val BACK_STEPS = 3
 private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Deferred<Words.SavedGrade?>?)
 
 @Composable internal fun HomeWordLayer(taps: ReviewTaps, modifier: Modifier = Modifier, closeKey: Int = 0) {
@@ -121,28 +122,32 @@ private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Def
     var skip by remember { mutableStateOf<ScreenWord?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
-    var previous by remember(settings, closeKey) { mutableStateOf<PreviousWord?>(null) }
+    var history by remember(settings, closeKey) { mutableStateOf(emptyList<PreviousWord>()) }
     var restoring by remember { mutableStateOf<Deferred<PreviousWord?>?>(null) }
 
-    // Only the last grade or skip on this visit. Register before ReviewWord
-    // so Back closes an open answer first, even with no other cards due.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { previous = null }
-    BackHandler(enabled = previous != null) {
-        val last = previous ?: return@BackHandler
-        previous = null
+    // Register before ReviewWord so Back closes an open answer first.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { history = emptyList() }
+    BackHandler(enabled = history.isNotEmpty()) {
+        val last = history.lastOrNull() ?: return@BackHandler
+        history = history.dropLast(1)
         word = null
         skip = null
+        // Keep consecutive Back gestures in order even if a write is still pending.
+        val pending = restoring
         restoring = app.scope.async {
+            pending?.await()
             val saved = last.grade?.await()
             if (saved == null || Words.undoGrade(app, saved)) last else null
         }
         next++
     }
 
+    val restore = restoring
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
+        var returned = restore?.await()
+        if (restore !== restoring) return@LaunchedEffect
         saving = null
-        var returned = restoring?.await()
         restoring = null
         if (app.settings.number("words.count") == 0) {
             word = null
@@ -177,7 +182,9 @@ private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Def
             word = null
             skip = w
             val answer = grade?.let { Words.grade(app, w, it, app.scope) }
-            previous = if (status == null) PreviousWord(w, Words.homeTurn, answer) else null
+            history = if (status == null) {
+                history.takeLast(BACK_STEPS - 1) + PreviousWord(w, Words.homeTurn, answer)
+            } else emptyList()
             saving = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
             next++
         }
