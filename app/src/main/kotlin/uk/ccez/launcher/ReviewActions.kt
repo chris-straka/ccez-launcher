@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -242,25 +244,26 @@ internal class Illustration {
     )
 }
 
-@Composable internal fun PictureExample(state: Illustration, tools: ReviewTools) {
+@Composable internal fun rememberPicture(id: Long, tools: ReviewTools): Bitmap? = key(id, tools) {
+    produceState<Bitmap?>(null) {
+        value = withContext(Dispatchers.IO) { runCatching { tools.picture(id) }.getOrNull() }
+    }.value
+}
+
+@Composable internal fun PictureExample(state: Illustration, picture: Bitmap?) {
     val hint = state.hint
     val message = state.notice ?: if (state.busy || hint.making) "Making a picture…" else null
     if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
-    if (hint.line.isBlank() && hint.picture == null) return
+    if (hint.line.isBlank() && picture == null) return
     Column(
         Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(Palette.cell).padding(12.dp).testTag("picture-example"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        hint.picture?.let { id ->
-            val image by produceState<android.graphics.Bitmap?>(null, id, tools) {
-                value = withContext(Dispatchers.IO) { runCatching { tools.picture(id) }.getOrNull() }
-            }
-            image?.let {
-                Image(it.asImageBitmap(), "Word picture", contentScale = ContentScale.Fit,
-                    modifier = Modifier.heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
-            }
+        if (picture != null) {
+            Image(picture.asImageBitmap(), "Word picture", contentScale = ContentScale.Fit,
+                modifier = Modifier.heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
         }
         if (hint.line.isNotBlank()) {
             val example = buildAnnotatedString {

@@ -180,6 +180,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — A loaded review picture hides the clock, widgets, strips
+and pinned apps until the example closes. The grades stay available.
+Home keeps any unsent Ask text. A text-only example or a failed image
+download leaves the controls in place.
+
 2026-12-28 — A clear 18 dp upward swipe on home starts opening the
 drawer during the gesture. The entrance takes 130 ms. A small motion
 still permits a tap, a held pin still moves, and Sketchpad keeps its
@@ -239,8 +244,8 @@ Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
 caches its examples and pictures locally. Only Make a picture and New
 picture post to `/stuck/ask`. An explicit request includes the headword
-and current meaning. The server handles drawing and the shared daily
-limit. The previous picture stays up during generation. Closing
+and current meaning. The server handles drawing. The previous picture
+stays up during generation. Closing
 the tools stops polling. Neither editing nor requesting a picture grades a word.
 
 2026-12-27 — Home uses the Keys core's ordered learning list, the same

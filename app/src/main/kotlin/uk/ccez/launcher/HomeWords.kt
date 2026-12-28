@@ -80,6 +80,7 @@ import uk.ccez.keys.core.WordStatus
  * their first tap, and scrolling an example isn't a dismissal. */
 internal class ReviewTaps {
     var dismiss: (() -> Unit)? = null
+    var pictureVisible by mutableStateOf(false)
     private var hit = false
 
     val inside = Modifier.pointerInput(this) {
@@ -190,6 +191,14 @@ private fun gradeClick(): Boolean = runCatching {
     }
     val meaning = correction ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
     var open by remember(w, closeKey) { mutableStateOf(false) }
+    val illustration = if (open) rememberIllustration(w, tools) else null
+    val picture = illustration?.hint?.picture?.let { rememberPicture(it, tools) }
+    // Only a decoded picture takes over Home. Leaving the word for any
+    // reason (including a grade or skip) releases the space again.
+    if (picture != null) DisposableEffect(taps) {
+        taps.pictureVisible = true
+        onDispose { taps.pictureVisible = false }
+    }
     val haptics = LocalHapticFeedback.current
     fun hear() {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
@@ -225,7 +234,6 @@ private fun gradeClick(): Boolean = runCatching {
                 .padding(horizontal = Look.margin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val illustration = if (open) rememberIllustration(w, tools) else null
             // Keep the same space above the word before and after a tap.
             Box(Modifier.height(48.dp)) {
                 if (illustration != null) ReviewToolbar(w, entry, taps) {
@@ -282,7 +290,7 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (illustration != null) PictureExample(illustration, tools)
+                if (illustration != null) PictureExample(illustration, picture)
             }
             ReviewGrades(::grade, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp))
         }

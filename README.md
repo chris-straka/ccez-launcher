@@ -32,10 +32,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   If Words is unavailable, Launcher can use an already authorized
   DeepSeek key from Keys. Ordinary reviews need no AI request.
 - **Make a picture** asks the Words server for the same illustrated
-  example that Tube shows. The picture and its short example appear
-  below the word when the tools are open. **New picture** requests a replacement.
-  Pictures share Tube's prepaid allowance of 20 a day. Neither action
-  grades the word.
+  example that Tube shows. While the picture is visible, the word,
+  example and grades have the whole home screen. Tap away or press Back
+  to return without grading. Your Ask draft stays put. **New picture**
+  requests a replacement. Neither picture action grades the word.
 - With **Clock** off, two bubbles sit above **Ask**. The left shows the
   weekday and date. Tap the right bubble with the app icon and name
   to reopen the last app.

@@ -143,10 +143,10 @@ object LastApp {
 }
 
 /** The Ask field: answered on home by ccez-llm's AskService (Ask.kt), else through its `ccez-llm://send?text=` link. */
-@Composable fun LlmAskStrip(modifier: Modifier, homePresses: Int, tools: @Composable () -> Unit) {
+@Composable internal fun LlmAskStrip(modifier: Modifier, homePresses: Int, draft: AskDraft, tools: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val turns by Ask.turns.collectAsState()
-    AskInput(modifier, homePresses, turns.any { !it.done }, turns.isEmpty(), tools) { question ->
+    AskInput(modifier, homePresses, turns.any { !it.done }, turns.isEmpty(), tools, draft) { question ->
         if (Ask.send(ctx, question)) true else runCatching {
             ctx.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse("ccez-llm://send?text=${Uri.encode(question)}"))

@@ -5,12 +5,16 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -160,6 +164,75 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText("Making a picture…").assertIsDisplayed()
         assertEquals(1, posts.get())
+    }
+
+    private fun homeWithExample(validPicture: Boolean = true): androidx.compose.runtime.State<Boolean> {
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
+            when {
+                url.endsWith("/picture/8") -> {
+                    val bytes = if (validPicture) picture() else byteArrayOf(1, 2, 3)
+                    downloads.incrementAndGet()
+                    bytes
+                }
+                url.endsWith("/stuck?target=en") -> """{"words":[{"lang":"fr","word":"lune","picture":8,
+                    "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
+                else -> error("Unexpected request")
+            }
+        })
+        val graded = mutableStateOf(false)
+        rule.setContent {
+            HomeScreen(
+                onOpenDrawer = {}, onOpenSettings = {}, onSetHome = {}, onShade = {},
+                onDoubleTap = {}, onLaunch = {}, onMenu = {},
+            ) { taps ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (!graded.value) ReviewWord(
+                        w, ReviewEntry(w.meaning, null), taps, onRetry = {}, onSkip = { error("Skipped") },
+                        onGrade = { graded.value = true }, onStatus = { error("Changed status") },
+                        say = { _, _ -> }, tools = tools, clickMotor = { true },
+                    )
+                }
+            }
+        }
+        return graded
+    }
+
+    @Test fun invalidPictureLeavesTheHomeControlsAvailable() {
+        homeWithExample(validPicture = false)
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        rule.waitUntil(8_000) { downloads.get() > 0 }
+        shown("La lune brille.")
+        rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
+        rule.onNodeWithTag("ask-strip").assertIsDisplayed()
+    }
+
+    @Test fun onlyAVisiblePictureTakesOverHomeAndClosingItPreservesTheDraft() {
+        val graded = homeWithExample()
+        val ask = rule.onNodeWithTag("llm-ask")
+        ask.performTextReplacement("A draft")
+        val home = rule.onNodeWithTag("home")
+        val area = rule.onNodeWithTag("home-empty")
+        val height = area.fetchSemanticsNode().size.height
+        fun reveal() {
+            rule.onNodeWithTag("word:fr:lune").performClick()
+            rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+            for (tag in listOf("clock", "home-date", "continue-strip", "ask-strip", "sketchpad", "pins")) {
+                rule.onNodeWithTag(tag).assertDoesNotExist()
+            }
+            assertTrue(area.fetchSemanticsNode().size.height > height)
+            for (tag in listOf("review-again", "review-good", "review-easy")) rule.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        reveal()
+        capture("home", "review-full.png")
+        home.performTouchInput { click(Offset(4f, 4f)) }
+        ask.assertIsDisplayed().assertTextEquals("A draft")
+        rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
+        assertFalse(graded.value)
+        reveal()
+        rule.onNodeWithTag("review-good").performClick()
+        ask.assertIsDisplayed().assertTextEquals("A draft")
+        assertTrue(graded.value)
     }
 
     @Test fun offlineEditingNeedsNoWordsServer() {

@@ -48,6 +48,12 @@ import kotlinx.coroutines.delay
 private val MicBlue = Color(0xFF98CFFF)
 private val StopPink = Color(0xFFFFAEC1)
 
+/** Keep unsent text on Home while the picture replaces the Ask field. */
+internal class AskDraft {
+    val text = mutableStateOf("")
+    val dictated = mutableStateOf(false)
+}
+
 /** Only the text area can focus the IME. Ask submits its own final speech results. */
 @Composable internal fun AskInput(
     modifier: Modifier = Modifier,
@@ -55,6 +61,7 @@ private val StopPink = Color(0xFFFFAEC1)
     sending: Boolean = false,
     emptyThread: Boolean = true,
     tools: @Composable () -> Unit = {},
+    draft: AskDraft = remember { AskDraft() },
     newMic: (Context, (VoiceState?) -> Unit, (String) -> Unit) -> AskMic = ::AskVoice,
     send: (String) -> Boolean,
 ) {
@@ -62,8 +69,8 @@ private val StopPink = Color(0xFFFFAEC1)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    var text by remember { mutableStateOf("") }
-    var dictated by remember { mutableStateOf(false) }
+    var text by draft.text
+    var dictated by draft.dictated
     var voice by remember { mutableStateOf<VoiceState?>(null) }
     var requested by remember { mutableStateOf(false) }
     var granted by remember { mutableStateOf(false) }

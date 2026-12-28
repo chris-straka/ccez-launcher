@@ -244,7 +244,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     }
 }
 
-@Composable fun HomeScreen(
+@Composable internal fun HomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
     onSetHome: () -> Unit,
@@ -255,6 +255,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     onOpenDash: () -> Unit = {},
     /** MainActivity's count of the home button: an open folder or widget menu closes on it. */
     homePresses: Int = 0,
+    review: @Composable (ReviewTaps) -> Unit = { HomeWordLayer(it, Modifier.fillMaxSize(), closeKey = homePresses) },
 ) {
     val app = App.instance
     val layout by app.layout.data.collectAsState()
@@ -287,6 +288,8 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     val empty = remember { arrayOf(Rect.Zero) }
     val lastDrawn = remember(canDraw) { longArrayOf(0L) }
     val reviewTaps = remember { ReviewTaps() }
+    val pictureVisible = reviewTaps.pictureVisible
+    val askDraft = remember { AskDraft() }
     Box(
         Modifier.fillMaxSize().background(Palette.bg)
             .then(reviewTaps.watch)
@@ -297,7 +300,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         Modifier.fillMaxSize().testTag("home")
             .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) }),
     ) {
-        Column(Modifier.fillMaxWidth().onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
+        if (!pictureVisible) Column(Modifier.fillMaxWidth().onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
             if (showClock) ClockText(resumed)
             if (!isHome) {
                 TextButton(
@@ -333,14 +336,15 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             if (canDraw) {
                 InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
             } else {
-                HomeWordLayer(reviewTaps, Modifier.fillMaxSize(), closeKey = homePresses)
+                review(reviewTaps)
             }
         }
+        if (pictureVisible) return@Column
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
         DashStrip(onOpen = onOpenDash)
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
             ContinueStrip(showDate = !showClock, resumed = resumed, onLaunch = onLaunch)
-            LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses) {
+            LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses, askDraft) {
                 if (showSketchpad) {
                     IconAction(
                         icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
@@ -366,7 +370,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     val density = LocalDensity.current
     val top = (underClock - homeTop).coerceAtLeast(0f) + with(density) { 8.dp.toPx() }
     val room = overAsk - homeTop - top
-    if (room > 0f) {
+    if (!pictureVisible && room > 0f) {
         Box(
             Modifier.fillMaxWidth().offset { IntOffset(0, top.roundToInt()) }
                 .height(with(density) { room.toDp() }),
