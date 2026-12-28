@@ -264,6 +264,61 @@ class LauncherUiTest {
         }
     }
 
+    @Test fun backUndoesTheFinalGradeOnceAndLetsMeCorrectIt() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val word = freshWord()
+        val tag = "word:fr:$word"
+        fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        val before = Today.reviewed.value
+        try {
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settingsChanged()
+            rule.waitUntil(15_000) { visible() }
+            rule.onNodeWithTag("review-easy").performClick()
+            rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
+            back()
+            rule.waitUntil(10_000) { visible() && Today.reviewed.value == before }
+            org.junit.Assert.assertTrue(engine.reviewDue("fr", word))
+            rule.onNodeWithTag("review-meaning").assertDoesNotExist()
+            back()
+            rule.onNodeWithTag(tag).assertIsDisplayed()
+            rule.onNodeWithTag("review-again").performClick()
+            rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
+            org.junit.Assert.assertFalse(engine.reviewDue("fr", word))
+        } finally {
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
+            app.settingsChanged()
+        }
+    }
+
+    @Test fun backAfterASkipShowsThePreviousWordWithoutGrading() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val one = freshWord()
+        val words = listOf(one, freshWord(except = one))
+        fun visible(w: String) = rule.onAllNodesWithTag("word:fr:$w").fetchSemanticsNodes().isNotEmpty()
+        val before = Today.reviewed.value
+        try {
+            words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.LEARNING) }
+            app.settingsChanged()
+            rule.waitUntil(15_000) { words.any(::visible) }
+            val first = words.first(::visible)
+            val next = words.first { it != first }
+            rule.onNodeWithTag("word:fr:$first").performTouchInput { swipeLeft() }
+            rule.waitUntil(10_000) { visible(next) }
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            rule.waitUntil(10_000) { visible(first) }
+            assertEquals(before, Today.reviewed.value)
+        } finally {
+            words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.NEW) }
+            app.settingsChanged()
+        }
+    }
+
     @Test fun reviewReturnsAfterDrawingAndOnlyAButtonGradesIt() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val e = Words.engine(ctx)
@@ -366,12 +421,12 @@ class LauncherUiTest {
 
     /** A common French word picked at random: the core keeps only words its
      * dictionary knows, and one graded in an earlier run may not be due. */
-    private fun freshWord(): String = listOf(
+    private fun freshWord(except: String? = null): String = listOf(
         "maison", "fenêtre", "cuisine", "voiture", "chemin", "montagne", "rivière", "forêt", "nuage", "orage",
         "jardin", "village", "marché", "boulanger", "fromage", "poisson", "cerise", "citron", "farine", "beurre",
         "bouteille", "chaise", "armoire", "couteau", "fourchette", "assiette", "serviette", "oreiller", "couverture", "lampe",
         "écharpe", "manteau", "chaussure", "chapeau", "ceinture", "parapluie", "valise", "billet", "gare", "avion",
         "bateau", "vélo", "camion", "moteur", "roue", "pont", "tunnel", "colline", "plage", "sable",
         "falaise", "étoile", "lune", "soleil", "printemps", "automne", "hiver", "glace", "neige", "vent",
-    ).filter { Words.engine(App.instance).reviewDue("fr", it) }.random()
+    ).filter { it != except && Words.engine(App.instance).reviewDue("fr", it) }.random()
 }

@@ -3,11 +3,14 @@ package uk.ccez.launcher
 import android.content.Context
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.Grade
+import uk.ccez.keys.core.HomeGrade
 import uk.ccez.keys.core.LearningWord
 import uk.ccez.keys.core.ScreenWord
 
@@ -84,18 +87,37 @@ object Words {
                 .onFailure { failed("word-status-failed", it) }
         }
 
-    /** The write survives leaving home. Wait for it before asking for the next word. */
-    fun grade(ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope): Job =
-        scope.launch(Dispatchers.IO) {
-            runCatching { check(engine(ctx).gradeScreenWord(word.lang, word.word, grade)) }
-                .onFailure {
+    internal class SavedGrade(val answer: HomeGrade, val day: Long)
+
+    /** The write survives leaving home. Back can arrive before it finishes. */
+    internal fun grade(ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope): Deferred<SavedGrade?> =
+        scope.async(Dispatchers.IO) {
+            val answer = runCatching { checkNotNull(engine(ctx).gradeHomeWord(word.lang, word.word, grade)) }
+                .getOrElse {
                     failed("grade-failed", it)
-                    android.os.Handler(ctx.mainLooper).post {
-                        android.widget.Toast.makeText(ctx, "Couldn’t save review", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                    return@launch
+                    notify(ctx, "Couldn’t save review")
+                    return@async null
                 }
-            Today.bump(ctx)
+            val day = Today.bump(ctx)
             WordSync.soon(ctx)
+            SavedGrade(answer, day)
         }
+
+    internal fun undoGrade(ctx: Context, saved: SavedGrade): Boolean {
+        val restored = runCatching { engine(ctx).undoHomeGrade(saved.answer) }
+            .onFailure { failed("grade-undo-failed", it) }.getOrDefault(false)
+        if (restored) {
+            Today.undo(ctx, saved.day)
+            WordSync.soon(ctx)
+        } else {
+            notify(ctx, "Couldn’t undo review")
+        }
+        return restored
+    }
+
+    private fun notify(ctx: Context, message: String) {
+        android.os.Handler(ctx.mainLooper).post {
+            android.widget.Toast.makeText(ctx, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 }

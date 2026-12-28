@@ -54,7 +54,7 @@ swipe down with the drawer's list at its top closes it (owner,
 2026-11-26); back goes one step at a time (owner, 2026-12-11): out of
 Private to the drawer's list, a typed search cleared, then the
 drawer closed (Settings, a folder or menu and the Ask panel close on it
-too), and does nothing on home; the home button shows home plain (an open
+too), then back one review on plain home. The home button shows home plain (an open
 folder or menu closes); an app's menu has only rows that do something (no
 "Pinned" for an app already on home, no Uninstall for a system app); app shortcuts on a hold
 and pinned on home. Hidden apps sit below a divider. Swipe right in the
@@ -179,6 +179,12 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-28 — Back on plain home returns to the last word graded or
+skipped on this visit. A grade restores its prior schedule and daily
+count, including when no next word was due. Skips change neither.
+The Keys core checks that the answer is still current and syncs the
+restored schedule. An open answer, picture or menu closes first.
 
 2026-12-28 — The review heading uses a saved Launcher edit first, then
 the short meaning Words supplies for the picture on screen. The Keys

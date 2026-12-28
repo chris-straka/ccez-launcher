@@ -145,13 +145,24 @@ object Today {
         reviewed.value = if (parsed != null && parsed.optLong("day") == today) parsed.optInt("reviewed") else 0
     }
 
-    @Synchronized fun bump(ctx: Context) {
+    @Synchronized fun bump(ctx: Context): Long {
         val today = java.time.LocalDate.now().toEpochDay()
         if (today != day) {
             day = today
             reviewed.value = 0
         }
         reviewed.value += 1
+        save(ctx)
+        return day
+    }
+
+    @Synchronized fun undo(ctx: Context, gradedOn: Long) {
+        if (gradedOn != day || reviewed.value == 0) return
+        reviewed.value -= 1
+        save(ctx)
+    }
+
+    private fun save(ctx: Context) {
         runCatching {
             writeSafely(
                 file(ctx),

@@ -67,8 +67,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.abs
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Grade
@@ -109,7 +111,8 @@ internal class ReviewTaps {
     }
 }
 
-/** Only an explicit answer changes the schedule. */
+private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Deferred<Words.SavedGrade?>?)
+
 @Composable internal fun HomeWordLayer(taps: ReviewTaps, modifier: Modifier = Modifier, closeKey: Int = 0) {
     val app = App.instance
     val settings by app.settings.version.collectAsState()
@@ -118,16 +121,41 @@ internal class ReviewTaps {
     var skip by remember { mutableStateOf<ScreenWord?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
+    var previous by remember(settings, closeKey) { mutableStateOf<PreviousWord?>(null) }
+    var restoring by remember { mutableStateOf<Deferred<PreviousWord?>?>(null) }
+
+    // Only the last grade or skip on this visit. Register before ReviewWord
+    // so Back closes an open answer first, even with no other cards due.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { previous = null }
+    BackHandler(enabled = previous != null) {
+        val last = previous ?: return@BackHandler
+        previous = null
+        word = null
+        skip = null
+        restoring = app.scope.async {
+            val saved = last.grade?.await()
+            if (saved == null || Words.undoGrade(app, saved)) last else null
+        }
+        next++
+    }
 
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
         saving = null
+        var returned = restoring?.await()
+        restoring = null
         if (app.settings.number("words.count") == 0) {
             word = null
             return@LaunchedEffect
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             WordSync.maybe(app)
+            returned?.let {
+                returned = null
+                Words.homeTurn = it.turn
+                word = it.word
+                return@repeatOnLifecycle
+            }
             while (true) {
                 val turn = Words.homeTurn
                 val pick = withContext(Dispatchers.IO) { Words.review(turn, skip) }
@@ -144,19 +172,21 @@ internal class ReviewTaps {
 
     Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
         val w = word ?: return@Box
-        fun advance(save: (() -> Job)? = null) {
+        fun advance(grade: Grade? = null, status: WordStatus? = null) {
             if (word != w) return
             word = null
             skip = w
-            saving = save?.invoke()
+            val answer = grade?.let { Words.grade(app, w, it, app.scope) }
+            previous = if (status == null) PreviousWord(w, Words.homeTurn, answer) else null
+            saving = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
             next++
         }
         var attempt by remember(w) { mutableIntStateOf(0) }
         val entry = rememberReviewEntry(w, attempt)
         ReviewWord(
             w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
-            onGrade = { grade -> advance { Words.grade(app, w, grade, app.scope) } },
-            onStatus = { status -> advance { Words.setStatus(app, w.lang, w.word, status, app.scope) } },
+            onGrade = { advance(grade = it) },
+            onStatus = { advance(status = it) },
             say = { text, lang -> Speaker.say(app, text, lang) },
         )
     }
