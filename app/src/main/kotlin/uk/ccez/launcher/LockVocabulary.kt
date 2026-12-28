@@ -92,7 +92,7 @@ internal object LockVocabulary {
 
     internal fun prepare(engine: Engine, words: List<LearningWord> = learning(engine)): LockDecks {
         val japanese = words.filter { it.lang == "ja" }.mapTo(mutableSetOf()) { it.word }
-        val annotations = JapaneseAnnotations(japanese)
+        val annotations = JapaneseAnnotations.forWords(japanese)
         val alphabet = AlphabetReadings(words)
         val cards = words.map { (lang, word) ->
             if (lang == "ar" || lang == "hi") {
@@ -101,8 +101,7 @@ internal object LockVocabulary {
             val entry = engine.wordCard(lang, word, "")
             val reading = entry?.takeIf { it.lemma.isEmpty() || it.lemma == word }
                 ?.reading.orEmpty().substringBefore(", ").trim()
-            val runs = annotations.ruby[word to reading]?.takeIf { lang == "ja" }
-                ?: reviewRuby(engine, lang, word, reading).ifEmpty { listOf(Ruby(word, "")) }
+            val runs = reviewRuby(engine, lang, word, reading, annotations).ifEmpty { listOf(Ruby(word, "")) }
             val meaning = engine.cardMeaning(lang, word).ifBlank { entry?.meanings?.firstOrNull().orEmpty() }
             compoundLetter(lang, runs, reading, meaning) { glyph ->
                 if (lang == "zh") engine.cardMeaning(lang, glyph)
@@ -116,7 +115,21 @@ internal object LockVocabulary {
 
 /** Keep only annotations for this list. Match spelling AND dictionary reading
  * so that alternate pronunciations never borrow one another's furigana. */
-private class JapaneseAnnotations(wanted: Set<String>) {
+internal class JapaneseAnnotations private constructor(private val wanted: Set<String>) {
+    // Share one filtered copy with home even when the wallpaper is off. Load
+    // on the calling IO worker, never rescan the asset for each review.
+    companion object {
+        private var latest: JapaneseAnnotations? = null
+
+        @Synchronized fun forWords(words: Set<String>): JapaneseAnnotations =
+            latest?.takeIf { it.wanted == words } ?: JapaneseAnnotations(words).also { latest = it }
+
+        @Synchronized fun forReview(engine: Engine, word: String): JapaneseAnnotations =
+            latest?.takeIf { word in it.wanted } ?: forWords(
+                engine.learningWords().filter { it.lang == "ja" }.mapTo(mutableSetOf(word)) { it.word },
+            )
+    }
+
     val ruby = mutableMapOf<Pair<String, String>, List<Ruby>>()
     val gloss = mutableMapOf<String, String>()
 
@@ -150,8 +163,7 @@ internal fun compoundLetter(
         val ink = when {
             lang == "zh" -> pinyinInk(rt)
             rt.isEmpty() && runs.size > 1 -> 0xfff4f4f5.toInt()
-            index++ % 2 == 0 -> 0xffffaec1.toInt()
-            else -> 0xff98cfff.toInt()
+            else -> furiganaInk(index++)
         }
         LetterPart(text, rt, ink, if (rt.isBlank()) "" else gloss(text))
     }

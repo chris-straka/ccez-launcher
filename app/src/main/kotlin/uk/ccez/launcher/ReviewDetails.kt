@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -46,9 +47,19 @@ import uk.ccez.keys.core.rubySplit
 
 /** Always annotate the spelling tapped on home. The dictionary head can
  * include a second spelling, or be the lemma of the selected form. */
-internal fun reviewRuby(engine: Engine, lang: String, word: String, reading: String): List<Ruby> {
+internal fun reviewRuby(
+    engine: Engine, lang: String, word: String, reading: String, annotations: JapaneseAnnotations? = null,
+): List<Ruby> {
     if (lang != "ja" && lang != "zh") return emptyList()
-    if (lang == "ja" && reading.isNotBlank()) return rubySplit(word, reading)
+    if (lang == "ja" && reading.isNotBlank()) {
+        val kana = reading.substringBefore(", ").trim()
+        val runs = rubySplit(word, kana)
+        if (runs.none { it.rt.isNotEmpty() && it.text.length > 1 }) return runs
+        // Keys keeps adjacent kanji together. Split only with a matching
+        // spelling and pronunciation, never guess where a syllable belongs.
+        val pairs = annotations ?: JapaneseAnnotations.forReview(engine, word)
+        return pairs.ruby[word to kana] ?: runs
+    }
     // Keys tokenizes compounds and places tone-marked syllables above Han characters.
     val parts = engine.stripWords(lang, word).flatMap { it.ruby }
     if (parts.any { it.rt.isNotBlank() } && parts.joinToString("") { it.text } == word) return parts
@@ -108,14 +119,16 @@ internal val ScreenWord.showReadingOnHome: Boolean
         val size = (available / units.coerceAtLeast(1f)).coerceIn(26f, maxSize.toFloat())
         val locale = remember(lang) { LocaleList(lang) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            var index = 0
             for (part in parts) {
+                val ink = if (lang == "ja" && part.rt.isNotEmpty()) Color(furiganaInk(index++)) else null
                 Column(Modifier.align(Alignment.Bottom), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (part.rt.isNotEmpty()) {
-                        Text(part.rt, color = Palette.accent, fontSize = (size * 0.39f).coerceAtLeast(14f).sp,
+                        Text(part.rt, color = ink ?: Palette.accent, fontSize = (size * 0.39f).coerceAtLeast(14f).sp,
                             lineHeight = 1.18.em, textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 1.dp).testTag("pronunciation"))
                     }
-                    Text(part.text, color = Palette.fg, fontSize = size.sp, lineHeight = 1.18.em,
+                    Text(part.text, color = ink ?: Palette.fg, fontSize = size.sp, lineHeight = 1.18.em,
                         style = androidx.compose.ui.text.TextStyle(localeList = locale),
                         textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
                 }

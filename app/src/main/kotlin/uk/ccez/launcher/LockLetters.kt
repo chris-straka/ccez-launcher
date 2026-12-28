@@ -11,6 +11,10 @@ enum class Tone(val ink: Int) {
 
 data class LetterPart(val glyph: String, val reading: String, val ink: Int, val gloss: String)
 
+/** Alternate by annotated group, skipping plain kana. The colors don't indicate pitch. */
+internal fun furiganaInk(index: Int): Int =
+    if (index % 2 == 0) 0xffffaec1.toInt() else 0xff98cfff.toInt()
+
 internal fun hanzi(glyph: String, pinyin: String, tone: Tone, gloss: String) =
     LetterPart(glyph, pinyin, tone.ink, gloss)
 

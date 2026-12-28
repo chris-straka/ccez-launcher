@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -48,6 +49,14 @@ class ReviewWordTest {
         }
     }
 
+    private fun assertInk(text: String, ink: Int) {
+        val bitmap = rule.onNodeWithText(text, useUnmergedTree = true)
+            .assertIsDisplayed().captureToImage().asAndroidBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        assertTrue("Expected ${ink.toUInt().toString(16)} in $text", ink in pixels)
+    }
+
     private fun show(w: ScreenWord, reading: String, loading: Boolean = false) {
         val ruby = if (loading) emptyList() else reviewRuby(Words.engine(App.instance), w.lang, w.word, reading)
         val entry = ReviewEntry(w.meaning, ruby = ruby, loading = loading)
@@ -69,8 +78,11 @@ class ReviewWordTest {
     @Test fun japaneseShowsFuriganaAndSpeaksTheDisplayedReadingOnlyOnTap() {
         show(ja, "たべもの")
         rule.onNodeWithText("Japanese").assertDoesNotExist()
-        rule.onNodeWithText("た", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("もの", useUnmergedTree = true).assertIsDisplayed()
+        assertInk("た", furiganaInk(0))
+        assertInk("食", furiganaInk(0))
+        assertInk("べ", Palette.fg.toArgb())
+        assertInk("もの", furiganaInk(1))
+        assertInk("物", furiganaInk(1))
         capture("review-prompt", "review-word.png")
         assertTrue(spoken.isEmpty() && ticks.isEmpty())
         rule.onNodeWithTag("word:ja:食べ物").performClick()
@@ -88,6 +100,24 @@ class ReviewWordTest {
         rule.onNodeWithTag("word:ja:食べ物").performTouchInput { swipeLeft() }
         assertEquals(1, skips)
         assertEquals(3, spoken.size)
+        assertTrue(grades.isEmpty())
+    }
+
+    @Test fun adjacentKanjiKeepTheirOwnFuriganaColorsWhenTheCardOpens() {
+        show(ScreenWord("ja", "学校", "学校", "school", emptyList()), "がっこう")
+        assertTrue(furiganaInk(0) != furiganaInk(1))
+        fun checkPairs() {
+            assertInk("がっ", furiganaInk(0))
+            assertInk("学", furiganaInk(0))
+            assertInk("こう", furiganaInk(1))
+            assertInk("校", furiganaInk(1))
+        }
+        checkPairs()
+        capture("review-prompt", "review-kanji.png")
+        rule.onNodeWithTag("word:ja:学校").performClick()
+        rule.onNodeWithTag("review-card").assertIsDisplayed()
+        checkPairs()
+        assertEquals(listOf("がっこう" to "ja"), spoken)
         assertTrue(grades.isEmpty())
     }
 

@@ -105,8 +105,8 @@ internal object LetterExamples {
     // Japanese colors pair furigana with the kanji below. They don't indicate pitch.
     private fun ja(first: String, a: String, glossA: String, second: String, b: String, glossB: String,
                    meaning: String, tail: String = "") = compound(
-        "ja", LetterPart(first, a, 0xffffaec1.toInt(), glossA),
-        LetterPart(second, b, 0xff98cfff.toInt(), glossB), meaning, tail,
+        "ja", LetterPart(first, a, furiganaInk(0), glossA),
+        LetterPart(second, b, furiganaInk(1), glossB), meaning, tail,
     )
 
     val chinese = listOf(

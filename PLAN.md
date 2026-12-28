@@ -233,8 +233,10 @@ example and no effect on grades.
 2026-12-27 — Home shows Chinese and Japanese words in large type with
 readings in place of the language label. Home and the card put tone-marked
 pinyin above each Chinese character and furigana above Japanese kanji.
-Kana stay bare. A tap
-gives haptic feedback, plays the word and opens a review card. Tap the
+Japanese uses the same pink and blue pairs as the lock screen. Only
+an exact spelling and reading match can split a group of adjacent
+kanji. Plain kana stay white and do not advance the colors.
+A tap gives haptic feedback, plays the word and opens a review card. Tap the
 heading or speaker to hear it again. The Keys core supplies the
 readings through `stripWords` and `rubySplit`. Grades work during a
 dictionary download. Tapping retries a failed background download, as

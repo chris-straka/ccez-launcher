@@ -118,7 +118,7 @@ while kill -0 "$run" 2>/dev/null; do
 done
 wait "$run" || true
 # These tests render fixed examples into the debug app's private files.
-for image in review-word review-pinyin review-card letter-art kanji-art learning-kanji learning-ar learning-hi hanzi-help; do
+for image in review-word review-kanji review-pinyin review-card letter-art kanji-art learning-kanji learning-ar learning-hi hanzi-help; do
   if "$ADB" -s "$SERIAL" shell run-as uk.ccez.launcher test -s "files/$image.png"; then
     "$ADB" -s "$SERIAL" exec-out run-as uk.ccez.launcher cat "files/$image.png" >"$OUT/$image.png"
   fi

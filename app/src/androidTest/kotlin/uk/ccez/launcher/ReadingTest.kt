@@ -29,4 +29,11 @@ class ReadingTest {
         rule.onNodeWithText("べ").assertIsDisplayed()
         rule.onNodeWithText("もの").assertIsDisplayed()
     }
+
+    @Test fun onlyTheExactPronunciationCanSplitACompound() {
+        val engine = Words.engine(App.instance)
+        fun pairs(kana: String) = reviewRuby(engine, "ja", "今日", kana).map { it.text to it.rt }
+        assertEquals(listOf("今" to "こん", "日" to "にち"), pairs("こんにち"))
+        assertEquals(listOf("今日" to "きょう"), pairs("きょう"))
+    }
 }
