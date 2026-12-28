@@ -60,21 +60,16 @@ object Words {
         }.onFailure { failed("screen-words-failed", it) }.getOrDefault(emptyList())
     }
 
-    /** Ask the core for due words first. A swipe can pass the only due
-     * word once, as in Keys. Extra practice also comes from the core. */
-    fun review(app: App, skip: ScreenWord?): ScreenWord? {
+    /** Only a card actually displayed on home consumes a turn. Gates and background
+     * sync share the schedule, but don't advance the home language rotation. */
+    var homeTurn = 0uL
+
+    fun review(turn: ULong, skip: ScreenWord?): ScreenWord? {
         val e = engineOrNull() ?: return null
-        val due = screenWords(app, emptyList())
-        due.firstOrNull { it.lang != skip?.lang || it.word != skip.word }?.let { return it }
         return runCatching {
             val now = ZonedDateTime.now()
             val midnight = now.toLocalDate().atStartOfDay(now.zone)
-            val limit = app.settings.number("words.langs")
-            val languages = if (limit > 0) e.settingStrings("languages.learning").take(limit) else null
-            val pick = e.practiceWords(midnight.toEpochSecond().toULong(), now.toEpochSecond().toULong())
-                .filter { (l, w) -> (languages == null || l in languages) && (l != skip?.lang || w != skip.word) }
-                .randomOrNull() ?: return@runCatching due.firstOrNull()
-            ScreenWord(pick.lang, pick.word, pick.word, e.cardMeaning(pick.lang, pick.word), emptyList())
+            e.homeReview(turn, skip?.let { LearningWord(it.lang, it.word) }, midnight.toEpochSecond().toULong())
         }.onFailure { failed("review-failed", it) }.getOrNull()
     }
 

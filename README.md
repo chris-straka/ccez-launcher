@@ -2,7 +2,11 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home shows one Learning word and its meaning at a time. On home and
+- Home shows one Learning word and its meaning at a time. Two turns
+  in three go to the first language with words ready. The third cycles
+  through the others in study order. Launcher uses the Keys core's
+  learning order, which matches Tube's default list. Edits in Tube
+  stay in Tube. Reviews come before extra practice. On home and
   on the card, Chinese words show tone-marked pinyin above the characters
   and Japanese words show furigana above the kanji. Each kanji or group
   shares its reading's color, alternating pink and blue. Plain kana stay

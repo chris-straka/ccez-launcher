@@ -186,6 +186,13 @@ isn't installed there.
 
 ## Status
 
+2026-12-27 — Home uses the Keys core's ordered learning list, the same
+default order as Tube. The first language with eligible words gets two
+turns out of three. Remaining languages take turns in list order on the
+third. Empty languages drop out. Changes in Tube are private to Tube.
+Only a home review advances the rotation. Grading, the keyboard, app
+gates, dictation and the wallpaper have separate behavior.
+
 2026-12-27 — The microphone inside Ask keeps the keyboard down. Only
 tapping the text opens the keyboard. A pause or Stop leaves a draft for
 editing, discarding or sending. Back, Home and leaving Launcher cancel
@@ -257,9 +264,10 @@ time, with Again, Good and Easy on both home and the card. Their
 icons are pink, mint and sky blue, with white labels on dark buttons.
 A sideways swipe skips without grading. Tap for the review card,
 hold the word to copy or hold Easy for Known. The Keys core supplies
-due words first and extra practice through `practiceWords` since local
-midnight. `words.count` controls the due batch size, zero turns review
-off. `words.langs` still limits the languages. Shared vocabulary and
+one word through `homeReview`, due words first and then extra practice
+excluding today's grades. `words.count` controls the due batch size for
+app gates and `launcher screen`. Zero turns home review and gates off.
+`words.langs` still limits the languages. Shared vocabulary and
 review history require the same reachable Words server as Keys.
 When only the Mac has access, `launcher pull-words` streams its downloads
 to the core via adb (`syncWordsVia`). Local changes stay pending until

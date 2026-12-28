@@ -82,10 +82,14 @@ import uk.ccez.keys.core.WordStatus
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             WordSync.maybe(app)
             while (true) {
-                val pick = withContext(Dispatchers.IO) { Words.review(app, skip) }
+                val turn = Words.homeTurn
+                val pick = withContext(Dispatchers.IO) { Words.review(turn, skip) }
                 word = pick
                 // Wait for the first sync without cycling past an unfamiliar word.
-                if (pick != null) break
+                if (pick != null) {
+                    Words.homeTurn++
+                    break
+                }
                 delay(3_000)
             }
         }
