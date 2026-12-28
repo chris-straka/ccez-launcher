@@ -181,10 +181,13 @@ isn't installed there.
 ## Status
 
 2026-12-28 — Back on plain home steps through the last three words
-graded or skipped on this visit, most recent first. Undoing a grade restores
-the prior schedule and daily count, even after the final word. Skips change neither.
-The Keys core checks that the answer is still current and syncs the
-restored schedule. An open answer, picture or menu closes first.
+graded or skipped on this visit, most recent first. Browsing leaves grades
+intact. The original grade is highlighted. A sideways swipe or tapping that
+grade returns to the live word unchanged. A different grade replaces only
+that answer and returns to the live word. Keys preserves the original review
+time and checks for a newer answer before saving. Only the first grade on a
+skipped word adds to the daily count. An open answer, picture or menu closes first.
+When a settings refresh changes the word on screen, grade buttons follow it.
 
 2026-12-28 — The review heading uses a saved Launcher edit first, then
 the short meaning Words supplies for the picture on screen. The Keys

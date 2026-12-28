@@ -87,33 +87,25 @@ object Words {
                 .onFailure { failed("word-status-failed", it) }
         }
 
-    internal class SavedGrade(val answer: HomeGrade, val day: Long)
+    internal class SavedGrade(val answer: HomeGrade, val grade: Grade)
 
     /** The write survives leaving home. Back can arrive before it finishes. */
-    internal fun grade(ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope): Deferred<SavedGrade?> =
+    internal fun grade(
+        ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope, original: SavedGrade? = null,
+    ): Deferred<SavedGrade?> =
         scope.async(Dispatchers.IO) {
-            val answer = runCatching { checkNotNull(engine(ctx).gradeHomeWord(word.lang, word.word, grade)) }
-                .getOrElse {
-                    failed("grade-failed", it)
-                    notify(ctx, "Couldn’t save review")
-                    return@async null
-                }
-            val day = Today.bump(ctx)
+            val answer = runCatching {
+                if (original == null) engine(ctx).gradeHomeWord(word.lang, word.word, grade)
+                else engine(ctx).correctHomeGrade(original.answer, grade)
+            }.onFailure { failed("grade-failed", it) }.getOrNull()
+            if (answer == null) {
+                notify(ctx, if (original == null) "Couldn’t save review" else "Couldn’t change review")
+                return@async original
+            }
+            if (original == null) Today.bump(ctx)
             WordSync.soon(ctx)
-            SavedGrade(answer, day)
+            SavedGrade(answer, grade)
         }
-
-    internal fun undoGrade(ctx: Context, saved: SavedGrade): Boolean {
-        val restored = runCatching { engine(ctx).undoHomeGrade(saved.answer) }
-            .onFailure { failed("grade-undo-failed", it) }.getOrDefault(false)
-        if (restored) {
-            Today.undo(ctx, saved.day)
-            WordSync.soon(ctx)
-        } else {
-            notify(ctx, "Couldn’t undo review")
-        }
-        return restored
-    }
 
     private fun notify(ctx: Context, message: String) {
         android.os.Handler(ctx.mainLooper).post {

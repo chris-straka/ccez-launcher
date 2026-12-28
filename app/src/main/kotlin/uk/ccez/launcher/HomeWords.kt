@@ -8,6 +8,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -34,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,7 +73,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Grade
@@ -112,7 +114,9 @@ internal class ReviewTaps {
 }
 
 private const val BACK_STEPS = 3
-private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Deferred<Words.SavedGrade?>?)
+private class PreviousWord(val word: ScreenWord, val answer: Deferred<Words.SavedGrade?>?)
+
+private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == other.lang && word == other.word
 
 @Composable internal fun HomeWordLayer(taps: ReviewTaps, modifier: Modifier = Modifier, closeKey: Int = 0) {
     val app = App.instance
@@ -123,44 +127,27 @@ private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Def
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
     var history by remember(settings, closeKey) { mutableStateOf(emptyList<PreviousWord>()) }
-    var restoring by remember { mutableStateOf<Deferred<PreviousWord?>?>(null) }
+    var steps by remember(settings, closeKey) { mutableIntStateOf(0) }
 
-    // Register before ReviewWord so Back closes an open answer first.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { history = emptyList() }
+    // Keep the live word and its turn in place while browsing. Register
+    // before ReviewWord so Back still closes an open answer first.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        steps = 0
+        history = emptyList()
+    }
     BackHandler(enabled = history.isNotEmpty()) {
-        val last = history.lastOrNull() ?: return@BackHandler
-        history = history.dropLast(1)
-        word = null
-        skip = null
-        // Keep consecutive Back gestures in order even if a write is still pending.
-        val pending = restoring
-        restoring = app.scope.async {
-            pending?.await()
-            val saved = last.grade?.await()
-            if (saved == null || Words.undoGrade(app, saved)) last else null
-        }
-        next++
+        if (steps < history.size) steps++
     }
 
-    val restore = restoring
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
-        var returned = restore?.await()
-        if (restore !== restoring) return@LaunchedEffect
         saving = null
-        restoring = null
         if (app.settings.number("words.count") == 0) {
             word = null
             return@LaunchedEffect
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             WordSync.maybe(app)
-            returned?.let {
-                returned = null
-                Words.homeTurn = it.turn
-                word = it.word
-                return@repeatOnLifecycle
-            }
             while (true) {
                 val turn = Words.homeTurn
                 val pick = withContext(Dispatchers.IO) { Words.review(turn, skip) }
@@ -176,26 +163,52 @@ private class PreviousWord(val word: ScreenWord, val turn: ULong, val grade: Def
     }
 
     Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
-        val w = word ?: return@Box
+        val index = history.size - steps
+        val previous = history.getOrNull(index)
+        val w = previous?.word ?: word ?: return@Box
+        var original by remember(previous) { mutableStateOf<Words.SavedGrade?>(null) }
+        var ready by remember(previous) { mutableStateOf(previous?.answer == null) }
+        if (!ready) {
+            LaunchedEffect(previous) {
+                original = previous?.answer?.await()
+                ready = true
+            }
+            return@Box
+        }
         fun advance(grade: Grade? = null, status: WordStatus? = null) {
-            if (word != w) return
+            if (history.getOrNull(history.size - steps) !== previous) return
+            if (previous == null && word != w) return
+            if (previous != null) {
+                steps = 0
+                // Swiping out or confirming the highlighted answer writes nothing.
+                if (status == null && (grade == null || grade == original?.grade)) return
+            }
+            val answer = grade?.let { Words.grade(app, w, it, app.scope, original) }
+            val write = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
+            history = when {
+                status != null -> emptyList()
+                previous != null -> history.toMutableList().apply { set(index, PreviousWord(w, answer)) }
+                else -> history.takeLast(BACK_STEPS - 1).filterNot { it.word.matches(w) } + PreviousWord(w, answer)
+            }
+            // A skipped word may already have come around again.
+            if (previous != null && word != null && !w.matches(word)) return
             word = null
             skip = w
-            val answer = grade?.let { Words.grade(app, w, it, app.scope) }
-            history = if (status == null) {
-                history.takeLast(BACK_STEPS - 1) + PreviousWord(w, Words.homeTurn, answer)
-            } else emptyList()
-            saving = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
+            saving = write
             next++
         }
-        var attempt by remember(w) { mutableIntStateOf(0) }
-        val entry = rememberReviewEntry(w, attempt)
-        ReviewWord(
-            w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
-            onGrade = { advance(grade = it) },
-            onStatus = { advance(status = it) },
-            say = { text, lang -> Speaker.say(app, text, lang) },
-        )
+        // A refresh can swap the live word without an empty frame. Rebind
+        // every gesture and grade button to the word and visit on screen.
+        key(settings, closeKey, w, previous) {
+            var attempt by remember(w) { mutableIntStateOf(0) }
+            val entry = rememberReviewEntry(w, attempt)
+            ReviewWord(
+                w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
+                onGrade = { advance(grade = it) }, previousGrade = original?.grade,
+                onStatus = { advance(status = it) },
+                say = { text, lang -> Speaker.say(app, text, lang) },
+            )
+        }
     }
 }
 
@@ -220,6 +233,7 @@ private fun gradeClick(): Boolean = runCatching {
     w: ScreenWord, entry: ReviewEntry, taps: ReviewTaps, onRetry: () -> Unit, onSkip: () -> Unit,
     onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
     tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
+    previousGrade: Grade? = null,
     clickMotor: () -> Boolean = ::gradeClick,
 ) {
     var correction by remember(w, tools) { mutableStateOf<String?>(null) }
@@ -332,7 +346,7 @@ private fun gradeClick(): Boolean = runCatching {
                 }
                 if (illustration != null) PictureExample(illustration, picture)
             }
-            ReviewGrades(::grade, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp))
+            ReviewGrades({ grade(it) }, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
         }
     }
 }
@@ -369,13 +383,20 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
     )
 }
 
-@Composable internal fun ReviewGrades(onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier) {
+@Composable internal fun ReviewGrades(
+    onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier, previousGrade: Grade? = null,
+) {
     Row(modifier.widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun Answer(label: String, icon: ImageVector, tint: Color, grade: Grade) {
             val markKnown = if (grade == Grade.EASY) onKnown else null
+            val shape = RoundedCornerShape(16.dp)
+            val highlight = if (previousGrade == grade) Modifier
+                .background(tint.copy(alpha = 0.15f))
+                .border(1.dp, tint.copy(alpha = 0.65f), shape)
+                .semantics { selected = true }
+            else Modifier.background(Palette.fg.copy(alpha = 0.09f))
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                    .background(Palette.fg.copy(alpha = 0.09f))
+                Modifier.weight(1f).clip(shape).then(highlight)
                     .combinedClickable(
                         role = Role.Button,
                         onClick = { onGrade(grade) },

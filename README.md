@@ -17,9 +17,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   **Again**, **Good** and **Easy** work before and after the reveal.
   Each grade gives one short vibration. Swipe sideways to skip
   without grading. Press or swipe **Back** to revisit up to three words
-  in reverse order during this visit to Home. Each step undoes one grade
-  or brings back a skipped word. This works even after the last word.
-  Back hides an open answer first. Hold the word to copy it or hold Easy to mark it
+  in reverse order during this visit to Home, even after the last word.
+  The previous grade is highlighted. Choose a different grade to correct
+  just that word, or swipe sideways to leave it unchanged. Either way,
+  you return to where you left off. A skipped word has no highlight
+  and can still be graded. Back hides an open answer first.
+  Hold the word to copy it or hold Easy to mark it
   Known. Set **Words server** to the same address as Keys for shared
   vocabulary and reviews.
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`

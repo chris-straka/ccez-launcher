@@ -2,10 +2,11 @@ package uk.ccez.launcher
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -264,7 +265,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun backUndoesTheFinalGradeOnceAndLetsMeCorrectIt() {
+    @Test fun backShowsTheFinalGradeAndLetsMeCorrectItOnce() {
         val app = App.instance
         val engine = Words.engine(app)
         check(app.settings.get("words.server") == "")
@@ -280,51 +281,92 @@ class LauncherUiTest {
             rule.onNodeWithTag("review-easy").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
             back()
-            rule.waitUntil(10_000) { visible() && Today.reviewed.value == before }
-            org.junit.Assert.assertTrue(engine.reviewDue("fr", word))
+            rule.waitUntil(10_000) { visible() }
+            rule.onNodeWithTag("review-easy").assertIsSelected()
+            org.junit.Assert.assertFalse(engine.reviewDue("fr", word))
             rule.onNodeWithTag("review-meaning").assertDoesNotExist()
             back()
             rule.onNodeWithTag(tag).assertIsDisplayed()
             rule.onNodeWithTag("review-again").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
             org.junit.Assert.assertFalse(engine.reviewDue("fr", word))
+            back()
+            rule.waitUntil(10_000) { visible() }
+            rule.onNodeWithTag("review-again").assertIsSelected()
+            rule.onNodeWithTag(tag).performTouchInput { swipeRight() }
+            rule.waitUntil(10_000) { !visible() }
+            assertEquals(before + 1, Today.reviewed.value)
         } finally {
             engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
             app.settingsChanged()
         }
     }
 
-    @Test fun backUndoesOnlyTheLastThreeReviewsInOrder() {
+    @Test fun browsingThreeWordsChangesOnlyTheChosenGradeAndReturnsToTheLiveWord() {
         val app = App.instance
         val engine = Words.engine(app)
         check(app.settings.get("words.server") == "")
-        val words = freshWords(4)
+        // Keep this set separate from the random words graded by other tests.
+        val words = listOf("chat", "chien", "livre", "lait", "fermer")
+        val count = app.settings.number("words.count")
         val order = mutableListOf<String>()
         fun visible(w: String) = rule.onAllNodesWithTag("word:fr:$w").fetchSemanticsNodes().isNotEmpty()
         fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        fun schedule() = org.json.JSONObject(app.filesDir.resolve("launcher-core/screen-words.json").readText())
+        fun card(w: String) = schedule().getJSONObject("fr\t$w")
         val before = Today.reviewed.value
         try {
             words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.LEARNING) }
+            val due = engine.learningWords().filter { it.lang == "fr" && engine.reviewDue(it.lang, it.word) }
+            assertEquals(words.toSet(), due.map { it.word }.toSet())
+            app.settings.set("words.count", "12")
             app.settingsChanged()
+            // Start a Home visit with the five words already in the queue.
+            rule.activityRule.scenario.recreate()
+            rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
+            rule.waitUntil(15_000) { words.any(::visible) }
+            val initial = words.first(::visible)
+            // A refresh swaps the live word in place. The first grade below
+            // must apply to the new word, even without an intervening skip.
+            app.settings.set("words.count", "11")
+            app.settingsChanged()
+            rule.waitUntil(10_000) { !visible(initial) && words.any(::visible) }
             repeat(4) {
                 rule.waitUntil(15_000) { words.any(::visible) }
                 val word = words.first(::visible)
                 order.add(word)
-                rule.onNodeWithTag("review-easy").performClick()
+                rule.onNodeWithTag("review-easy").assertIsDisplayed().performClick()
+                rule.waitUntil(10_000) { !engine.reviewDue("fr", word) }
                 rule.waitUntil(10_000) { !visible(word) && Today.reviewed.value == before + order.size }
             }
             assertEquals(4, order.distinct().size)
+            val live = words.single { it !in order }
+            rule.waitUntil(10_000) { visible(live) }
+            val grades = order.associateWith { card(it).toString() }
             for (i in 3 downTo 1) {
                 back()
-                rule.waitUntil(10_000) { visible(order[i]) && Today.reviewed.value == before + i }
-                org.junit.Assert.assertTrue(engine.reviewDue("fr", order[i]))
+                rule.waitUntil(10_000) { visible(order[i]) }
+                rule.onNodeWithTag("review-easy").assertIsSelected()
+                assertEquals(before + 4, Today.reviewed.value)
             }
             back()
             rule.onNodeWithTag("word:fr:${order[1]}").assertIsDisplayed()
-            assertEquals(before + 1, Today.reviewed.value)
-            org.junit.Assert.assertFalse(engine.reviewDue("fr", order.first()))
+            assertEquals(grades, order.associateWith { card(it).toString() })
+            rule.onNodeWithTag("review-good").performClick()
+            rule.waitUntil(10_000) { visible(live) && card(order[1]).toString() != grades[order[1]] }
+            val corrected = card(order[1])
+            assertEquals(1, corrected.getInt("reps"))
+            assertEquals(600L, corrected.getLong("due") - corrected.getLong("last"))
+            for (w in order - order[1]) assertEquals(grades[w], card(w).toString())
+            rule.runOnUiThread { repeat(3) { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+            rule.waitUntil(10_000) { visible(order[1]) }
+            rule.onNodeWithTag("review-good").assertIsSelected().performClick()
+            rule.waitUntil(10_000) { visible(live) }
+            assertEquals(corrected.toString(), card(order[1]).toString())
+            assertEquals(before + 4, Today.reviewed.value)
         } finally {
             words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.NEW) }
+            app.settings.set("words.count", count.toString())
             app.settingsChanged()
         }
     }
@@ -347,6 +389,14 @@ class LauncherUiTest {
             rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
             rule.waitUntil(10_000) { visible(first) }
             assertEquals(before, Today.reviewed.value)
+            rule.onNodeWithTag("word:fr:$first").performTouchInput { swipeLeft() }
+            rule.waitUntil(10_000) { visible(next) }
+            assertEquals(before, Today.reviewed.value)
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            rule.waitUntil(10_000) { visible(first) }
+            rule.onNodeWithTag("review-easy").performClick()
+            rule.waitUntil(10_000) { visible(next) && Today.reviewed.value == before + 1 }
+            org.junit.Assert.assertFalse(engine.reviewDue("fr", first))
         } finally {
             words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.NEW) }
             app.settingsChanged()
