@@ -46,10 +46,12 @@ class LockVocabularyTest {
             assertEquals("م", school.letter)
             assertEquals("مَ", school.highlight)
             assertEquals("madrasa", school.reading)
+            assertEquals("ma", school.reading.substring(school.readingHighlight))
             assertEquals("school", school.meaning)
             assertEquals("फ", flower.letter)
             assertEquals("फू", flower.highlight)
             assertEquals("phūl", flower.reading)
+            assertEquals("phū", flower.reading.substring(flower.readingHighlight))
             assertEquals("flower", flower.meaning)
             assertEquals(LetterExamples.arabic[1], updated.at(4))
             assertEquals(LetterExamples.hindi[1], updated.at(5))
@@ -59,6 +61,12 @@ class LockVocabularyTest {
                 val image = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
                 image.eraseColor(Color.BLACK)
                 LetterArt.draw(Canvas(image), card)
+                // Only the pronunciation prefix has the same ink as the letter.
+                val caption = IntArray(720 * 80)
+                image.getPixels(caption, 0, 720, 0, 950, 720, 80)
+                val colored = caption.indices.filter { caption[it] == card.style.accent }
+                assertTrue(colored.isNotEmpty() && colored.all { it % 720 < 360 })
+                assertTrue(0xffccccd1.toInt() in caption)
                 app.filesDir.resolve("learning-${card.lang}.png").outputStream().use {
                     assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
                 }
@@ -80,7 +88,7 @@ class LockVocabularyTest {
         for ((lang, word) in listOf("ar" to "شَمْس", "hi" to "स्कूल", "hi" to "ज़मीन")) {
             val card = readings.example(lang, word, "")
             assertEquals(word, card.word)
-            assertTrue(card.reading.isEmpty() && word.startsWith(card.highlight))
+            assertTrue(card.reading.isEmpty() && card.readingHighlight.isEmpty() && word.startsWith(card.highlight))
             assertTrue(card.highlight.length > 1)
             LetterArt.draw(Canvas(Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888)), card)
         }

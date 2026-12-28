@@ -74,6 +74,19 @@ class LockCycleTest {
         }
     }
 
+    @Test fun everyAlphabetExampleHighlightsTheSoundWhereItAppears() {
+        val examples = LetterExamples.arabic + LetterExamples.hindi
+        for (e in examples) {
+            assertTrue(e.readingHighlight.first in e.reading.indices && e.readingHighlight.last in e.reading.indices)
+            assertTrue(!e.readingHighlight.isEmpty() && '[' !in e.reading && ']' !in e.reading)
+        }
+        for ((word, expected) in listOf("بَاب" to "ā", "شَمْس" to "sha", "गणित" to "ṇi", "भाषा" to "ṣā",
+                "सीढ़ी" to "ṛhī", "धूप" to "dhū")) {
+            val example = examples.single { it.word == word }
+            assertEquals(expected, example.reading.substring(example.readingHighlight))
+        }
+    }
+
     @Test fun eachHanziHasItsOwnGlossAndTheColorOfItsWrittenTone() {
         val marks = mapOf(
             '\u0304' to Tone.First, '\u0301' to Tone.Second,

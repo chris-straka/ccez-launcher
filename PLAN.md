@@ -195,8 +195,10 @@ lists independently of home review filters and dates. Arabic (28) and
 Hindi (46) each cycle through the whole alphabet deck. With saved words
 in that language, every other turn draws from its Learning list. Without
 them all its turns practice letters. The highlight includes vowel marks
-and conjuncts. See `scripts/alphabet-readings.py` for the exact-spelling
-pronunciation guides. A connected list with no Chinese or Japanese
+and conjuncts. On the wallpaper and in help, the matching sound
+shares the letter's color. Brackets mark that span in the alphabet
+examples and the offline guides built by `scripts/alphabet-readings.py`.
+They never appear in the displayed text. Unaligned readings stay neutral. A connected list with no Chinese or Japanese
 Learning words skips the corresponding language. An unconfigured
 launcher without these lists uses offline examples. Only the turn number
 and whether the next turn is ready are saved in wallpaper preferences.

@@ -11,7 +11,8 @@ https://en.wiktionary.org/wiki/WORD?action=history with the relevant
 headword in place of WORD.
 
 The alphabet-ar and alphabet-hi data select romanizations and matching
-Arabic vowel marks and reformat them as tab-separated display annotations.
+Arabic vowel marks, mark pronunciation spans for coloring, and
+reformat them as tab-separated display annotations.
 These adaptations are distributed under Creative Commons
 Attribution-ShareAlike 4.0 International.
 https://creativecommons.org/licenses/by-sa/4.0/

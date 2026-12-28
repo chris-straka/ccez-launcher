@@ -40,6 +40,6 @@ internal class AlphabetReadings(words: List<LearningWord>) {
         val alphabet = alphabets.getValue(lang)
         val base = alphabet.filter { highlight.startsWith(it.letter) }.maxByOrNull { it.letter.length }
         val letter = base?.letter ?: highlight
-        return LockLetter(lang, letter, base?.sound.orEmpty(), shown, highlight, reading, meaning)
+        return alphabetLetter(lang, letter, base?.sound.orEmpty(), shown, highlight, reading, meaning)
     }
 }

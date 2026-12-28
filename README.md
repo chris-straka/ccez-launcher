@@ -45,6 +45,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   home reviews only cover other languages. Arabic and Hindi start
   with their alphabet examples. Once you save words in either
   language, its turns alternate between letters and your words.
+  The matching sound in the pronunciation shares the letter's color
+  on the lock screen and in the help card.
   New words appear after sync. Mark one Known to remove it from
   the personal rotation. The wallpaper works offline from the last sync.
   After unlocking, tap the character beside Ask to see it again and

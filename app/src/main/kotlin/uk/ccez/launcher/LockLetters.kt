@@ -31,7 +31,24 @@ data class LockLetter(
     val meaning: String,
     val parts: List<LetterPart> = emptyList(),
     val trailingKana: String = "",
+    val readingHighlight: IntRange = IntRange.EMPTY,
 )
+
+/** Both the alphabet examples and dictionary guides bracket the exact
+ * reading span. Never pass those markers on to text layout or speech. */
+internal fun alphabetLetter(
+    lang: String, letter: String, sound: String, word: String, highlight: String,
+    annotated: String, meaning: String,
+): LockLetter {
+    val start = annotated.indexOf('[')
+    val close = annotated.indexOf(']')
+    if (start < 0 || close <= start + 1) {
+        return LockLetter(lang, letter, sound, word, highlight, annotated, meaning)
+    }
+    val reading = annotated.removeRange(close, close + 1).removeRange(start, start + 1)
+    return LockLetter(lang, letter, sound, word, highlight, reading, meaning,
+        readingHighlight = start until (close - 1))
+}
 
 internal val LockLetter.focusInk: Int?
     get() = (parts.firstOrNull { it.reading.isNotEmpty() } ?: parts.firstOrNull())?.ink

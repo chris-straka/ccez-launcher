@@ -86,7 +86,13 @@ internal object LetterArt {
         if (caption.isNotBlank()) {
             paint.typeface = null
             paint.textSize = unit * .046f
-            val visible = TextUtils.ellipsize(caption, paint, w * .82f, TextUtils.TruncateAt.END)
+            val colored = SpannableString(caption).apply {
+                val range = example.readingHighlight
+                if (!range.isEmpty()) {
+                    setSpan(ForegroundColorSpan(accent), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            val visible = TextUtils.ellipsize(colored, paint, w * .82f, TextUtils.TruncateAt.END)
             line(visible, center + unit * .285f, .064f, .078f, 0xffccccd1.toInt(), "en")
         }
     }
