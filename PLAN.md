@@ -186,8 +186,9 @@ isn't installed there.
 
 ## Status
 
-2026-12-28 — With Clock off, the row above Ask splits evenly between
+2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.
+The 8 dp gap matches the space between Ask and its buttons.
 The app's icon, name and arrow share a single button. The date is
 read-only and refreshes at midnight and on return to home. Clock on
 keeps the date at the top and gives the last app the full row.

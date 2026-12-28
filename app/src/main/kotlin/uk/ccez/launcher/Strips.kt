@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -142,12 +141,13 @@ private val shortDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH
 @Composable internal fun DateAndLastApp(date: LocalDate?, entry: AppEntry?, onLaunch: (AppEntry) -> Unit) {
     if (entry == null && date == null) return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp)
-            .clip(RoundedCornerShape(Look.radius)).background(Palette.cell).testTag("date-and-app"),
+        Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp).testTag("date-and-app"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val bubble = Modifier.weight(1f).clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
         if (date != null) {
-            BoxWithConstraints(Modifier.weight(1f).testTag("home-date")) {
+            BoxWithConstraints(bubble.testTag("home-date"), contentAlignment = Alignment.Center) {
                 val showIcon = maxWidth >= 54.dp + with(LocalDensity.current) { 98.sp.toDp() }
                 Row(
                     Modifier.heightIn(min = Look.field).padding(horizontal = 12.dp),
@@ -161,9 +161,8 @@ private val shortDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH
             }
         }
         if (entry != null) {
-            if (date != null) Spacer(Modifier.size(1.dp, 24.dp).background(Palette.line))
             Row(
-                Modifier.weight(1f).testTag("continue-strip")
+                bubble.testTag("continue-strip")
                     .clickable(role = Role.Button, onClickLabel = "Reopen app") { onLaunch(entry) }
                     .heightIn(min = Look.field).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

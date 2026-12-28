@@ -32,8 +32,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   below the word when the tools are open. **New picture** requests a replacement.
   Pictures share Tube's prepaid allowance of 20 a day. Neither action
   grades the word.
-- With **Clock** off, the row above **Ask** shows the weekday and date
-  on the left. Tap the app or arrow on the right to reopen the last app.
+- With **Clock** off, two bubbles sit above **Ask**. The left shows the
+  weekday and date. Tap the right bubble to reopen the last app.
   When the large clock already shows the date, the app gets the full row.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
   Pause or tap Stop to get a draft. Tap the text to edit it, the arrow
