@@ -46,6 +46,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to reopen the last app.
   When the large clock already shows the date, the app gets the full row.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
+  The preview follows the latest words as you speak. Android can revise
+  them as you go. With Whisper, the preview updates in short bursts.
   Pause or tap ↑ to finish and send the question. Tap × to cancel.
   To review before sending, tap the field and type or use the keyboard
   mic with auto-send off. The first tap on the Ask mic requests microphone

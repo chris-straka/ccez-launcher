@@ -272,8 +272,11 @@ editable. Tapping the field opens the keyboard, whose dictation settings
 are independent. Cancel, Back, Home and leaving Launcher stop capture.
 Ask requests microphone permission on the first tap. Android's
 on-device recognizer uses the device language. Missing speech packs
-fall back to the local ccez-whisper service, as in Keys. Audio stays
-on the device. Only the question text goes to ccez-llm.
+fall back to the local ccez-whisper service. The preview follows the
+last three lines and ignores empty interim results. Whisper samples up to
+four seconds of recent speech when idle, then transcribes the full recording
+on finish. Audio and previews stay on the device. Only the final question
+goes to ccez-llm.
 
 2026-12-27 — **Lock screen letters** in Settings opens the system live
 wallpaper picker. The optional LetterWallpaper draws one letter, word,

@@ -92,6 +92,30 @@ class AskInputTest {
         assertEquals(listOf(question), sent)
     }
 
+    @Test fun previewFollowsTheLastLineAndOnlyTheFinalResultSends() {
+        show()
+        click("Dictate and send a question")
+        val revised = VoiceState(heard = "How do I say").preview("  How would I say  ")
+        rule.runOnIdle { update(revised) }
+        rule.onNodeWithText("How do I say").assertDoesNotExist()
+        rule.onNodeWithText("How would I say").assertIsDisplayed()
+        val words = "How would I say in French that I went to the park after school " +
+            "and met my friends there before we walked down to the river to watch the fireworks"
+        val long = revised.preview(words)
+        rule.runOnIdle { update(long) }
+        rule.runOnIdle { update(long.preview(" ")) }
+        val text = rule.onNodeWithText(words).assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(text.size.height > text.boundsInRoot.height)
+        assertEquals(text.positionInRoot.y + text.size.height, text.boundsInRoot.bottom, 1f)
+        capture("ask-live.png")
+        rule.runOnIdle { update(long.copy(listening = false).preview("late words")) }
+        rule.onNodeWithText(words).assertIsDisplayed()
+        rule.onNodeWithText("Transcribing…").assertIsDisplayed()
+        assertTrue(sent.isEmpty())
+        rule.runOnIdle { heard("$words?"); update(null) }
+        assertEquals(listOf("$words?"), sent)
+    }
+
     @Test fun cancelHomeAndFailureIgnoreLateResults() {
         show()
         click("Dictate and send a question")

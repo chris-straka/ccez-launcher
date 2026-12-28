@@ -19,7 +19,6 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +32,10 @@ internal data class VoiceState(
     val heard: String = "",
     val level: Float = 0f,
     val problem: String? = null,
-)
+) {
+    fun preview(words: String) =
+        if (!listening || problem != null || words.isBlank()) this else copy(heard = words.trim())
+}
 
 internal interface AskMic {
     fun allowed(): Boolean
@@ -54,8 +56,7 @@ internal class AskVoice(
     private var stopping = false
     private var state: VoiceState? = null
     private class Capture(val mic: AudioRecord, val lang: String) {
-        val bytes = ByteArrayOutputStream()
-        val pause = SpeechPause()
+        val audio = WhisperAudio()
     }
     @Volatile private var recording: Capture? = null
 
@@ -84,9 +85,10 @@ internal class AskVoice(
 
             override fun onPartialResults(b: Bundle?) {
                 if (recognizer !== r) return
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (t.isNotBlank()) speechStarted = true
-                state?.let { set(it.copy(heard = t)) }
+                val words = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull { it.isNotBlank() } ?: return
+                speechStarted = true
+                state?.let { set(it.preview(words)) }
             }
             override fun onResults(b: Bundle?) {
                 if (recognizer !== r) return
@@ -184,15 +186,23 @@ internal class AskVoice(
             mic.recordingState == AudioRecord.RECORDSTATE_RECORDING
         }.getOrDefault(false)
         if (!started) return problem("error")
+        pending = app.scope.launch {
+            val text = runCatching { whisper(capture) }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (text == null) problem("whisper")
+                else if (text.isBlank()) problem("none")
+                else {
+                    onText(text)
+                    finish()
+                }
+            }
+        }
         app.scope.launch {
             val buf = ByteArray(3200)
             while (recording === capture) {
                 val n = runCatching { mic.read(buf, 0, buf.size) }.getOrDefault(-1)
                 if (recording !== capture) return@launch
-                val done = n <= 0 || synchronized(capture) {
-                    capture.bytes.write(buf, 0, n)
-                    capture.pause.ended(buf, n) || capture.bytes.size() >= rate * 2 * 60
-                }
+                val done = n <= 0 || capture.audio.append(buf, n)
                 if (!done) {
                     val peak = loudest(buf, n)
                     withContext(Dispatchers.Main) {
@@ -220,23 +230,9 @@ internal class AskVoice(
 
     private fun submit(capture: Capture) {
         stopMic()
-        val sound = synchronized(capture) {
-            if (!capture.pause.heard) null else capture.bytes.toByteArray()
-        }
-        if (sound == null) return problem("none")
+        if (!capture.audio.finish()) return problem("none")
         val current = state ?: return
         set(current.copy(listening = false))
-        pending = app.scope.launch {
-            val text = runCatching { whisper(sound, capture.lang) }.getOrNull()
-            withContext(Dispatchers.Main) {
-                if (text == null) problem("whisper")
-                else if (text.isBlank()) problem("none")
-                else {
-                    onText(text)
-                    finish()
-                }
-            }
-        }
     }
 
     /** The loudest 16-bit sample. */
@@ -251,10 +247,22 @@ internal class AskVoice(
         return max
     }
 
-    private suspend fun whisper(pcm: ByteArray, lang: String): String? {
+    private suspend fun whisper(capture: Capture): String? {
         val (service, conn) = kotlinx.coroutines.withTimeoutOrNull(10_000) { bind() } ?: return null
-        if (service == null) { conn?.let { runCatching { ctx.unbindService(it) } }; return null }
-        val pipe = ParcelFileDescriptor.createPipe()
+        return try {
+            if (service == null) return null
+            capture.audio.transcribe({ pcm -> hear(service, pcm, capture.lang) }) { words ->
+                withContext(Dispatchers.Main) {
+                    if (recording === capture) state?.let { set(it.preview(words)) }
+                }
+            }
+        } finally {
+            conn?.let { runCatching { ctx.unbindService(it) } }
+        }
+    }
+
+    private fun hear(service: IWhisper, pcm: ByteArray, lang: String): String? {
+        val pipe = runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() ?: return null
         return try {
             app.scope.launch(Dispatchers.IO) {
                 // Whisper may close its end early (an error): never a crash here.
@@ -267,7 +275,6 @@ internal class AskVoice(
             null
         } finally {
             runCatching { pipe[0].close() }
-            conn?.let { runCatching { ctx.unbindService(it) } }
         }
     }
 

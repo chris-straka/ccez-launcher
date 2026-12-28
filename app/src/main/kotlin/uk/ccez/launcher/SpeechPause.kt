@@ -21,6 +21,7 @@ internal class SpeechPause {
     private var quiet = 0
     var heard = false
         private set
+    val speaking get() = heard && quiet < 10
 
     fun ended(pcm: ByteArray, length: Int): Boolean {
         for (i in 0 until length - 1 step 2) {

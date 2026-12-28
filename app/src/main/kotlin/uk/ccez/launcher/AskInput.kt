@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -30,16 +31,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -157,7 +160,8 @@ internal class AskDraft {
     Row(modifier.testTag("ask-strip"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (live != null && (live.listening || live.heard.isNotBlank() || live.problem != null)) {
-                Column(Modifier.fillMaxWidth().background(Palette.cell, shape).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth().background(Palette.cell, shape).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (active && live.listening) VoiceMeter(live.level)
                     val message = when (live.problem) {
                         "mic" -> "Allow microphone access in Launcher settings"
@@ -166,8 +170,8 @@ internal class AskDraft {
                         null -> live.heard
                         else -> "Couldn’t hear you. Try again."
                     }
-                    if (message.isNotBlank()) Text(message, color = Palette.fg, fontSize = Look.bodySize,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (live.problem != null) Text(message, color = Palette.fg, fontSize = Look.bodySize)
+                    else if (message.isNotBlank()) LiveTranscript(message)
                 }
             }
             Row(Modifier.fillMaxWidth().heightIn(min = Look.field).background(Palette.cell, shape),
@@ -222,6 +226,15 @@ internal class AskDraft {
 
 private fun buttonDisc(color: Color) =
     Modifier.size(48.dp).padding(5.dp).background(color, CircleShape)
+
+/** Follow the newest lines without a scroll gesture competing with the drawer. */
+@Composable private fun LiveTranscript(words: String) {
+    val lineHeight = 24.sp
+    val threeLines = with(LocalDensity.current) { (lineHeight * 3).toDp() }
+    Text(words, color = Palette.fg, fontSize = 18.sp, lineHeight = lineHeight,
+        modifier = Modifier.fillMaxWidth().heightIn(max = threeLines).clipToBounds()
+            .wrapContentHeight(align = Alignment.Bottom, unbounded = true))
+}
 
 @Composable private fun VoiceMeter(level: Float) {
     val samples = remember { FloatArray(32) }
