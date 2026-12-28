@@ -189,10 +189,13 @@ private fun gradeClick(): Boolean = runCatching {
     LaunchedEffect(w, tools) {
         correction = withContext(Dispatchers.IO) { runCatching { tools.correction(w) }.getOrNull() }
     }
-    val meaning = correction ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
     var open by remember(w, closeKey) { mutableStateOf(false) }
     val illustration = if (open) rememberIllustration(w, tools) else null
-    val picture = illustration?.hint?.picture?.let { rememberPicture(it, tools) }
+    val hint = illustration?.hint
+    val picture = hint?.picture?.let { rememberPicture(it, tools) }
+    // The example's sense belongs to this image, not every use of the word.
+    val meaning = correction ?: hint?.pictureMeaning?.takeIf { picture != null }
+        ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
     if (picture != null) DisposableEffect(taps) {

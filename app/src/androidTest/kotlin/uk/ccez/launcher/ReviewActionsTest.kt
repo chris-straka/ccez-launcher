@@ -81,7 +81,7 @@ class ReviewActionsTest {
                 url.endsWith("/picture/8") -> { downloads.incrementAndGet(); picture() }
                 url.endsWith("/stuck?target=en") -> {
                     if (posts.get() == 0) """{"words":[]}""".toByteArray()
-                    else """{"words":[{"word":"lune","lang":"fr","picture":8,
+                    else """{"words":[{"word":"lune","lang":"fr","picture":8,"meaning":"crescent moon",
                         "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
                 }
                 else -> error("Unexpected request")
@@ -139,6 +139,8 @@ class ReviewActionsTest {
         action("Make a picture")
         rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+        shown("the moon")
+        rule.onNodeWithText("crescent moon").assertDoesNotExist()
         shown("La lune brille.")
         shown("The moon shines.")
         capture("example-home", "review-picture.png")
@@ -148,10 +150,10 @@ class ReviewActionsTest {
         rule.waitUntil(8_000) { posts.get() == 2 }
         action("Edit translation")
         rule.onNodeWithText("Use automatic translation").performClick()
-        shown("moon")
+        shown("crescent moon")
         rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
-        rule.onNodeWithText("moon", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("crescent moon", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("The moon shines.", useUnmergedTree = true).assertDoesNotExist()
         assertEquals(2, posts.get())
         assertEquals(1, downloads.get())
@@ -174,7 +176,7 @@ class ReviewActionsTest {
                     downloads.incrementAndGet()
                     bytes
                 }
-                url.endsWith("/stuck?target=en") -> """{"words":[{"lang":"fr","word":"lune","picture":8,
+                url.endsWith("/stuck?target=en") -> """{"words":[{"lang":"fr","word":"lune","picture":8,"meaning":"the moon",
                     "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
                 else -> error("Unexpected request")
             }
@@ -202,6 +204,8 @@ class ReviewActionsTest {
         rule.onNodeWithTag("word:fr:lune").performClick()
         rule.waitUntil(8_000) { downloads.get() > 0 }
         shown("La lune brille.")
+        shown("moon")
+        rule.onNodeWithText("the moon").assertDoesNotExist()
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         rule.onNodeWithTag("ask-strip").assertIsDisplayed()
     }
@@ -217,6 +221,8 @@ class ReviewActionsTest {
             rule.onNodeWithTag("word:fr:lune").performClick()
             rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+            shown("the moon")
+            rule.onNodeWithText("moon").assertDoesNotExist()
             for (tag in listOf("clock", "home-date", "continue-strip", "ask-strip", "sketchpad", "pins")) {
                 rule.onNodeWithTag(tag).assertDoesNotExist()
             }

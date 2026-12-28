@@ -180,6 +180,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — The review heading uses a saved Launcher edit first, then
+the short meaning Words supplies for the picture on screen. The Keys
+dictionary is the fallback. The sentence translation stays with the
+example. Changing the displayed meaning leaves grades untouched.
+
 2026-12-28 — A loaded review picture hides the clock, widgets, strips
 and pinned apps until the example closes. The grades stay available.
 Home keeps any unsent Ask text. A text-only example or a failed image

@@ -24,6 +24,7 @@ internal data class ReviewHint(
     val translation: String = "",
     val hook: String = "",
     val picture: Long? = null,
+    val pictureMeaning: String? = null,
     val making: Boolean = false,
 )
 
@@ -36,11 +37,14 @@ internal fun reviewHint(json: JSONObject, lang: String, word: String): ReviewHin
         val row = words.getJSONObject(i)
         if (row.getString("lang") != lang || canonical(row.getString("word")) != head) continue
         val note = row.optJSONObject("note")
+        val picture = row.optLong("picture").takeIf { it > 0 }
         return ReviewHint(
             line = note?.optString("line").orEmpty(), form = note?.optString("form").orEmpty(),
             translation = note?.optString("translation").orEmpty(),
             hook = if (note == null || note.isNull("hook")) "" else note.optString("hook"),
-            picture = row.optLong("picture").takeIf { it > 0 }, making = row.optBoolean("making"),
+            picture = picture,
+            pictureMeaning = (row.opt("meaning") as? String)?.trim()?.takeIf { picture != null && it.isNotEmpty() },
+            making = row.optBoolean("making"),
         )
     }
     return ReviewHint()

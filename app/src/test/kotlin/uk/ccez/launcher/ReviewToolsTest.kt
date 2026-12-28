@@ -11,8 +11,8 @@ class ReviewToolsTest {
     private val root = Files.createTempDirectory("word-card").toFile()
     private val word = ScreenWord("fr", "école", "l’école", "school", emptyList())
     private val data = """{"words":[
-        {"word":"école","lang":"de","picture":4},
-        {"word":"E\u0301cole","lang":"fr","picture":8,"making":true,
+        {"word":"école","lang":"de","picture":4,"meaning":"other"},
+        {"word":"E\u0301cole","lang":"fr","picture":8,"meaning":"  her school ","making":true,
          "note":{"line":"Son école est grande.","form":"école","translation":"Her school is big.","hook":null}}]}"""
     @After fun clean() { root.deleteRecursively() }
 
@@ -37,12 +37,27 @@ class ReviewToolsTest {
         val hint = tools.refresh(word)
         assertTrue(hint.making)
         assertEquals(8L, hint.picture)
+        assertEquals("her school", hint.pictureMeaning)
         assertEquals("école", hint.form)
         assertEquals("Her school is big.", hint.translation)
         assertEquals("", hint.hook)
         assertEquals(hint, ReviewTools(root, root, "https://words.invalid").cached(word))
         assertNull(ReviewTools(root, root, "https://other.invalid").cached(word))
         assertEquals(ReviewHint(), tools.cached(word.copy(lang = "es")))
+    }
+
+    @Test fun missingOrInvalidPictureMeaningLeavesTheDictionaryAsFallback() {
+        val json = JSONObject(data)
+        val row = json.getJSONArray("words").getJSONObject(1)
+        for (value in listOf(JSONObject.NULL, "", "  ", 123)) {
+            row.put("meaning", value)
+            assertNull(reviewHint(json, "fr", "école").pictureMeaning)
+        }
+        row.remove("meaning")
+        assertNull(reviewHint(json, "fr", "école").pictureMeaning)
+        row.put("meaning", "her school")
+        row.remove("picture")
+        assertNull(reviewHint(json, "fr", "école").pictureMeaning)
     }
 
     @Test fun onlyMakePostsTheSavedHeadwordAndChosenTranslationAndRecognizesTheDailyLimit() {
