@@ -64,16 +64,32 @@ class ReviewToolsTest {
         assertEquals(1, posts)
     }
 
-    @Test fun suggestionFallsBackToTheDisplayedTermWithoutSendingTheUsersEdit() {
+    @Test fun suggestionUsesThePlanFirstAndSendsOnlyTheDisplayedTerm() {
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
-            assertTrue(url.endsWith("/translate"))
-            assertEquals(word.shown, body?.getString("text"))
-            assertEquals("fr", body?.getString("from"))
-            assertEquals("en", body?.getString("to"))
-            JSONObject().put("text", "the school").toString().toByteArray()
-        }, ai = { null })
+            assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
+            val request = checkNotNull(body)
+            assertEquals("deepseek-flash", request.getString("model"))
+            assertFalse(request.has("tools"))
+            assertEquals(word.shown, request.getJSONArray("messages").getJSONObject(1).getString("content"))
+            assertFalse(request.toString().contains("campus"))
+            """{"choices":[{"message":{"content":"the school"}}]}""".toByteArray()
+        }, ai = { error("Unexpected direct fallback") })
         tools.edit(word, "campus")
         assertEquals("the school", tools.suggest(word))
         assertEquals("campus", tools.correction(word))
+    }
+
+    @Test fun missingServerFailureAndEmptyAnswersTryKeysOnceEach() {
+        var calls = 0
+        for (response in listOf("", "offline", "null", "   ")) {
+            val server = if (response.isEmpty()) "" else "https://words.invalid"
+            val tools = ReviewTools(root, root, server, fetch = { _, _ ->
+                if (response == "offline") throw java.io.IOException()
+                val content = if (response == "null") "null" else "\"$response\""
+                """{"choices":[{"message":{"content":$content}}]}""".toByteArray()
+            }, ai = { calls++; "school" })
+            assertEquals("school", tools.suggest(word))
+        }
+        assertEquals(4, calls)
     }
 }

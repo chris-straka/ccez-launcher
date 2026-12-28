@@ -193,7 +193,6 @@ import kotlinx.coroutines.launch
     val calc = if (extras) remember(query) { Calc.eval(query) } else null
     val unit = if (extras) remember(query) { Units.convert(query) } else null
     val settingsHits = if (extras) remember(query) { settingsMatches(query) } else emptyList()
-    val wordCard = if (extras) rememberWordCard(query) else null
 
     // Search finds an app by its usual name or the name shown today.
     val appHits = remember(searchable, query, shownNames) {
@@ -271,10 +270,6 @@ import kotlinx.coroutines.launch
                         onLaunch(e)
                         onClose()
                     }
-                }
-                // Stage 3 word card slots in here (WordCardUi.kt).
-                wordCard?.let { wc ->
-                    item { WordCardRow(wc) }
                 }
                 items(settingsHits, key = { it.action }) { p ->
                     ResultRow(p.name, "Settings", "result-settings") {

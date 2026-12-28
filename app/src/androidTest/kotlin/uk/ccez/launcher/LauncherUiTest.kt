@@ -298,23 +298,16 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun searchShowsAWordCardWithLearningAndKnown() = withSearchExtras {
-        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val ready = kotlinx.coroutines.runBlocking { Dictionaries.ensure(ctx, "fr") || Dictionaries.ready(ctx, "fr") }
-        org.junit.Assume.assumeTrue("French dictionary needs the network", ready)
-        try {
-            rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
-            rule.onNodeWithTag("search").performTextInput("libre")
-            rule.waitUntil(timeoutMillis = 15_000) {
-                rule.onAllNodesWithTag("word-card").fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onNodeWithTag("word-known").performClick()
-            rule.waitUntil(timeoutMillis = 10_000) {
-                Words.engine(ctx).wordStatus("fr", "libre") == uk.ccez.keys.core.WordStatus.KNOWN
-            }
-        } finally {
-            Words.engine(ctx).setWordStatus("fr", "libre", uk.ccez.keys.core.WordStatus.NEW)
-        }
+    @Test fun extraSearchResultsSkipWordLookups() = withSearchExtras {
+        rule.onNodeWithTag("llm-ask").performTouchInput { swipeUp() }
+        val field = rule.onNodeWithTag("search")
+        field.performTextInput("libre")
+        field.assertTextContains("libre")
+        rule.onNodeWithTag("word-card").assertDoesNotExist()
+        rule.onNodeWithTag("word-known").assertDoesNotExist()
+        field.performTextClearance()
+        field.performTextInput("2+3")
+        rule.onNodeWithTag("result-calc").assertIsDisplayed()
     }
 
     @Test fun aGatedAppAsksOneWordFirst() {
@@ -354,28 +347,15 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun theLatestCopyShowsAsAWordToSave() {
-        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val ready = kotlinx.coroutines.runBlocking { Dictionaries.ensure(ctx, "fr") || Dictionaries.ready(ctx, "fr") }
-        org.junit.Assume.assumeTrue("French dictionary needs the network", ready)
-        val e = Words.engine(ctx)
-        e.setWordStatus("fr", "libre", uk.ccez.keys.core.WordStatus.NEW)
-        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+    @Test fun returningHomeLeavesCopiedTextAlone() {
+        val cm = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
         cm.setPrimaryClip(android.content.ClipData.newPlainText("", "libre"))
-        // Home reads the copy when it comes back to the front.
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        try {
-            rule.waitUntil(timeoutMillis = 15_000) {
-                rule.onAllNodesWithTag("clip-strip").fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onNodeWithTag("clip-save").performClick()
-            rule.waitUntil(timeoutMillis = 10_000) {
-                e.wordStatus("fr", "libre") == uk.ccez.keys.core.WordStatus.LEARNING
-            }
-        } finally {
-            e.setWordStatus("fr", "libre", uk.ccez.keys.core.WordStatus.NEW)
-        }
+        rule.onNodeWithTag("home").assertIsDisplayed()
+        rule.onNodeWithTag("clip-strip").assertDoesNotExist()
+        rule.onNodeWithText("libre").assertDoesNotExist()
+        assertEquals("libre", cm.primaryClip?.getItemAt(0)?.text?.toString())
     }
 
     @Test fun longPressOnEmptyHomeOpensSettings() {

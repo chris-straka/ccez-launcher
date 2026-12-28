@@ -2,6 +2,10 @@ package uk.ccez.launcher
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -48,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.abs
@@ -154,10 +161,28 @@ internal class ReviewTaps {
     }
 }
 
+/** Like Keys, use one short physical click. Some phones suppress the
+ * view's Confirm effect even when the vibrator is available. */
+private fun gradeClick(): Boolean = runCatching {
+    val app = App.instance
+    val motor = if (Build.VERSION.SDK_INT >= 31) app.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else @Suppress("DEPRECATION") app.getSystemService(Vibrator::class.java)
+    if (motor == null || !motor.hasVibrator()) return false
+    val click = when {
+        Build.VERSION.SDK_INT >= 30 && motor.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) ->
+            VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f).compose()
+        Build.VERSION.SDK_INT >= 29 -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+        else -> VibrationEffect.createOneShot(16L, VibrationEffect.DEFAULT_AMPLITUDE)
+    }
+    motor.vibrate(click)
+    true
+}.getOrDefault(false)
+
 @Composable internal fun ReviewWord(
     w: ScreenWord, entry: ReviewEntry, taps: ReviewTaps, onRetry: () -> Unit, onSkip: () -> Unit,
     onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
     tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
+    clickMotor: () -> Boolean = ::gradeClick,
 ) {
     var correction by remember(w, tools) { mutableStateOf<String?>(null) }
     LaunchedEffect(w, tools) {
@@ -171,7 +196,7 @@ internal class ReviewTaps {
         say(entry.spoken(w), w.lang)
     }
     fun grade(answer: Grade) {
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        if (!clickMotor()) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         onGrade(answer)
     }
     fun copy() {
@@ -183,6 +208,7 @@ internal class ReviewTaps {
         onStatus(value)
     }
     BackHandler(enabled = open) { open = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { open = false }
     if (open) DisposableEffect(taps, w, closeKey) {
         taps.dismiss = { open = false }
         onDispose { taps.dismiss = null }
@@ -212,12 +238,12 @@ internal class ReviewTaps {
                 illustration.hint.making || illustration.busy)
             Column(
                 Modifier.weight(1f, fill = false)
-                    .then(if (hasExample) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    .then(if (hasExample || tight) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
                     taps.inside.combinedClickable(
-                        role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and show tools",
+                        role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and reveal meaning",
                         onClick = {
                             hear()
                             open = true
@@ -240,11 +266,15 @@ internal class ReviewTaps {
                     } else {
                         ReviewHeading(w.shown, size)
                     }
-                    if (!tight && meaning.isNotBlank()) {
+                    if (meaning.isNotBlank()) {
+                        // Measure the same lines on both sides of the tap without
+                        // painting the answer or announcing it to TalkBack.
+                        val answer = if (open) Modifier.testTag("review-meaning")
+                            else Modifier.clearAndSetSemantics {}.drawWithContent {}
                         Text(
                             meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
                             textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).testTag("review-meaning"),
+                            modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).then(answer),
                         )
                     }
                 }

@@ -49,6 +49,8 @@ class ReviewWordTest {
     private val spoken = mutableListOf<Pair<String, String>>()
     private val ticks = mutableListOf<HapticFeedbackType>()
     private var skips = 0
+    private var clicks = 0
+    private var hasMotor = true
 
     private fun capture(tag: String, name: String) {
         val bitmap = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
@@ -80,7 +82,8 @@ class ReviewWordTest {
                     .then(taps.watch).homeSwipes(onUp = { drawer++ }, onDown = { error("Unexpected shade") }),
                     contentAlignment = Alignment.Center) {
                     ReviewWord(w, entry, taps, onRetry = {}, onSkip = { skips++ }, onGrade = { grades.add(it) },
-                        onStatus = { statuses.add(it) }, say = { text, lang -> spoken.add(text to lang) })
+                        onStatus = { statuses.add(it) }, say = { text, lang -> spoken.add(text to lang) },
+                        clickMotor = { clicks++; hasMotor })
                 }
             }
         }
@@ -89,21 +92,26 @@ class ReviewWordTest {
     private var drawer = 0
 
     @Test fun wordStaysPutAndGrammarExplainsItselfWithoutBlockingOtherTaps() {
-        show(ScreenWord("fr", "répercuter", "répercuter", "to pass on", listOf("v")), "")
+        val verb = Card("répercuter", "", "", "", "", listOf("verb"), listOf("to pass on"), "", WordStatus.LEARNING)
+        show(ScreenWord("fr", "répercuter", "répercuter", "to pass on", listOf("v")), "", card = verb)
         val word = rule.onNodeWithTag("word:fr:répercuter")
         val grade = rule.onNodeWithTag("review-again")
         val before = word.fetchSemanticsNode().boundsInRoot
         val button = grade.fetchSemanticsNode().boundsInRoot
         val options = rule.onNodeWithContentDescription("More options")
+        val answer = rule.onNodeWithText("to pass on", useUnmergedTree = true)
+        answer.assertDoesNotExist()
         rule.onNodeWithText(Locale.FRENCH.displayLanguage, useUnmergedTree = true).assertDoesNotExist()
         capture("review-prompt", "review-plain.png")
         word.performTouchInput { click() }
+        answer.assertIsDisplayed()
         options.assertIsDisplayed()
         rule.onNodeWithContentDescription("Close word tools").assertDoesNotExist()
         rule.onNodeWithContentDescription("Hear word").assertDoesNotExist()
         rule.onNodeWithText("Mark known").assertDoesNotExist()
-        rule.onNodeWithContentDescription("verb").performTouchInput { click() }
-        rule.onNodeWithText("Verb").assertIsDisplayed()
+        rule.onNodeWithContentDescription("verb").assertDoesNotExist()
+        rule.onNodeWithContentDescription("infinitive").performTouchInput { click() }
+        rule.onNodeWithText("Infinitive · the base verb").assertIsDisplayed()
         assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
         assertEquals(button, grade.fetchSemanticsNode().boundsInRoot)
         capture("review-prompt", "review-verb.png")
@@ -112,6 +120,7 @@ class ReviewWordTest {
         options.assertIsDisplayed()
         rule.onNodeWithTag("review-prompt").performTouchInput { click(Offset(4f, 4f)) }
         options.assertDoesNotExist()
+        answer.assertDoesNotExist()
         assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
         assertTrue(grades.isEmpty())
         word.performTouchInput { click() }
@@ -122,6 +131,7 @@ class ReviewWordTest {
 
     @Test fun slightMovementGradesButRealSwipesNeverGrade() {
         show(ja, "たべもの")
+        hasMotor = false
         val again = rule.onNodeWithTag("review-again")
         again.performTouchInput { swipe(center, center + Offset(0f, height / 4f), durationMillis = 135) }
         assertEquals(listOf(Grade.AGAIN), grades)
@@ -131,6 +141,7 @@ class ReviewWordTest {
         again.performTouchInput { swipe(center, center - Offset(0f, height * 2f), durationMillis = 135) }
         assertEquals(1, drawer)
         assertEquals(listOf(Grade.AGAIN), grades)
+        assertEquals(1, clicks)
         assertEquals(listOf(HapticFeedbackType.Confirm), ticks)
     }
 
@@ -144,7 +155,8 @@ class ReviewWordTest {
         assertEquals(listOf("れんしゅう" to "ja"), spoken)
         rule.onNodeWithTag("word:ja:練習").assertIsDisplayed()
         rule.onNodeWithText("practice").assertIsDisplayed()
-        for (label in listOf("noun", "verb", "transitive", "More options")) {
+        rule.onNodeWithContentDescription("verb").assertDoesNotExist()
+        for (label in listOf("noun", "transitive", "More options")) {
             rule.onNodeWithContentDescription(label).assertIsDisplayed()
         }
         for (text in listOf("noun, suru verb, transitive", "Learning", "Known", "More", "extra dictionary sense")) {
@@ -161,6 +173,7 @@ class ReviewWordTest {
 
     @Test fun japaneseShowsFuriganaAndSpeaksTheDisplayedReadingOnlyOnTap() {
         show(ja, "たべもの")
+        rule.onNodeWithText("food", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Japanese").assertDoesNotExist()
         assertInk("た", furiganaInk(0))
         assertInk("食", furiganaInk(0))
@@ -172,6 +185,7 @@ class ReviewWordTest {
         val glyph = rule.onNodeWithText("食", useUnmergedTree = true)
         val before = glyph.fetchSemanticsNode().boundsInRoot
         rule.onNodeWithTag("word:ja:食べ物").performClick()
+        rule.onNodeWithText("food").assertIsDisplayed()
         rule.onNodeWithContentDescription("More options").assertIsDisplayed()
         assertEquals(before, glyph.fetchSemanticsNode().boundsInRoot)
         capture("review-prompt", "review-tools.png")
@@ -210,6 +224,7 @@ class ReviewWordTest {
 
     @Test fun chineseKeepsPinyinAndTheSameThreeGradesWhenToolsAppear() {
         show(zh, "hǎo de")
+        rule.onNodeWithText("okay", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Chinese", useUnmergedTree = true).assertDoesNotExist()
         for ((reading, glyph) in listOf("hǎo" to "好", "de" to "的")) {
             val above = rule.onNodeWithText(reading, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -222,6 +237,7 @@ class ReviewWordTest {
         val labels = listOf("Again", "Good", "Easy")
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         rule.onNodeWithTag("word:zh:好的").performClick()
+        rule.onNodeWithText("okay").assertIsDisplayed()
         rule.onNodeWithContentDescription("More options").assertIsDisplayed()
         rule.onNodeWithText("hǎo", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("de", useUnmergedTree = true).assertIsDisplayed()
@@ -229,7 +245,8 @@ class ReviewWordTest {
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         val expected = listOf(Grade.AGAIN, Grade.GOOD, Grade.EASY)
         assertEquals(expected + expected, grades)
-        assertEquals(6, ticks.count { it == HapticFeedbackType.Confirm })
+        assertEquals(6, clicks)
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), ticks)
     }
 
     @Test fun aDictionaryDownloadDoesNotBlockPronunciationOrGrading() {

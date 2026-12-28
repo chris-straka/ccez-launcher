@@ -1,13 +1,11 @@
 package uk.ccez.launcher
 
-import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,14 +15,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,85 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import uk.ccez.keys.core.WordStatus
-
-@Composable fun ClipStrip() {
-    val app = App.instance
-    val ctx = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) tick++
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
-    var dismissed by remember { mutableStateOf("") }
-    val clip by produceState(LastCopy.text, tick) {
-        value = runCatching { LastCopy.read(ctx) }.getOrDefault("")
-    }
-    val text = clip.trim()
-    if (text.isEmpty() || text.length > 48 || '\n' in text || text == dismissed) return
-    if (text.split(Regex("\\s+")).size > 3) return
-    val hit by produceState<WordHit?>(null, text) {
-        value = withContext(Dispatchers.IO) {
-            val e = Words.engineOrNull() ?: return@withContext null
-            val langs = runCatching { e.settingStrings("languages.learning") }.getOrDefault(emptyList())
-            var found: WordHit? = null
-            for (lang in langs) {
-                val card = runCatching { e.wordCard(lang, text, "") }.getOrNull()
-                if (card != null) {
-                    found = WordHit(lang, text, card)
-                    break
-                }
-            }
-            found
-        }
-    }
-    // The lookup keeps the copy before's card until this one's is in: never
-    // shown for this text (its Learning mark stuck to the new word).
-    val word = hit?.takeIf { it.typed == text } ?: return
-    val head = word.card.lemma.ifEmpty { word.card.word }
-    var saved by remember(word) { mutableStateOf(word.card.status == WordStatus.LEARNING) }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp)
-            .clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
-            .padding(start = Look.inset, end = 4.dp, top = 4.dp, bottom = 4.dp)
-            .testTag("clip-strip"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                head, color = Palette.fg, fontSize = Look.bodySize, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            word.card.meanings.firstOrNull()?.let {
-                Text(it, color = Palette.dim, fontSize = Look.smallSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (saved) {
-            IconAction(LauncherIcons.Check, "Learning", Modifier.testTag("clip-save"), tint = Palette.dim, onClick = null)
-        } else {
-            IconAction(LauncherIcons.Add, "Save", Modifier.testTag("clip-save"), tint = Palette.accent) {
-                Words.setStatus(ctx, word.lang, head, WordStatus.LEARNING, app.scope)
-                saved = true
-            }
-        }
-        IconAction(LauncherIcons.Close, "Dismiss", Modifier.testTag("clip-dismiss"), tint = Palette.faint) {
-            dismissed = text
-        }
-    }
-}
 
 /**
  * Carry on in the app used last (owner, 2026-11-14: it only ever offered
@@ -235,31 +155,5 @@ object LastApp {
         }.onFailure {
             App.instance.launcherLog.log("warn", "llm-ask-failed", "error" to it.javaClass.simpleName, "chars" to question.length)
         }.isSuccess
-    }
-}
-
-/**
- * The latest copy, read only when something new was copied: Android says
- * "ccez-launcher pasted from your clipboard" on every read, and home came
- * back many times a minute (2026-11-11). The clip's description (its time,
- * its kind) is read freely; the text only once per copy, and never what
- * isn't text.
- */
-private object LastCopy {
-    var text = ""
-    private var seen = -1L
-
-    fun read(ctx: android.content.Context): String {
-        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return ""
-        val desc = cm.primaryClipDescription ?: return "".also { text = ""; seen = -1L }
-        val at = desc.timestamp
-        if (at == seen) return text
-        seen = at
-        text = if (desc.hasMimeType("text/*")) {
-            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
-        } else {
-            ""
-        }
-        return text
     }
 }

@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.text.Normalizer
+import org.json.JSONArray
 import org.json.JSONObject
 import uk.ccez.keys.core.ScreenWord
 
@@ -104,11 +105,21 @@ internal class ReviewTools(
     fun correction(w: ScreenWord) = editFile(w).takeIf(File::exists)?.readText()
 
     fun suggest(w: ScreenWord): String? {
-        val answer = runCatching { ai(w) }.getOrNull()
-        if (!answer.isNullOrBlank()) return answer
-        if (!connected) return null
-        val body = JSONObject().put("from", w.lang).put("to", TARGET).put("text", w.shown)
-        return JSONObject(fetch("$server/translate", body).decodeToString()).optString("text").trim().ifBlank { null }
+        // Words tries the Command Code plan, then its own DeepSeek key.
+        // The phone's key never travels to the configured Words server.
+        if (connected) runCatching {
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "system").put("content",
+                    "Translate the supplied ${w.lang} term into English for a flashcard. " +
+                        "Give one short translation only. Preserve the article and grammatical form."))
+                .put(JSONObject().put("role", "user").put("content", w.shown))
+            val body = JSONObject().put("model", "deepseek-flash").put("messages", messages)
+                .put("stream", false).put("thinking", JSONObject().put("type", "disabled"))
+            val data = fetch("$server/ai/deepseek/chat/completions", body)
+            val message = JSONObject(data.decodeToString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+            (message.opt("content") as? String)?.trim()?.trim('"')?.takeIf { it.isNotBlank() }
+        }.getOrNull()?.let { return it }
+        return runCatching { ai(w) }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     fun cached(w: ScreenWord) = runCatching { reviewHint(JSONObject(snapshot.readText()), w.lang, w.word) }.getOrNull()
@@ -154,8 +165,7 @@ internal class ReviewTools(
     }
 }
 
-/** A fresh suggestion only when the editor opens. No key is stored or
- * requested through UI. Without an existing approval, try the Mac. */
+/** Direct fallback when Words is unavailable. Only use an existing approval. */
 private fun suggestWithKeys(w: ScreenWord): String? {
     val app = App.instance
     val answer = app.contentResolver.call(Uri.parse("content://uk.ccez.keys.keyring"), "key", "deepseek", null)

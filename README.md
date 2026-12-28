@@ -2,7 +2,7 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home shows one Learning word and its meaning at a time. Two turns
+- Home shows one Learning word at a time. Two turns
   in three go to the first language with words ready. The third cycles
   through the others in study order. Launcher uses the Keys core's
   learning order, which matches Tube's default list. Edits in Tube
@@ -11,10 +11,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Chinese words show tone-marked pinyin above the characters
   and Japanese words show furigana above the kanji. Each kanji or group
   shares its reading's color, alternating pink and blue. Plain kana stay
-  white. Tap a word to hear it and reveal its tools above it. Tap again
-  to replay it. Tap a grammar symbol to see its name. The cube means
-  noun and the lightning bolt means verb. Tap elsewhere to hide the tools.
-  Choose **Again**, **Good** or **Easy** to grade. Swipe sideways to skip
+  white. Tap the word to hear it and reveal the English meaning and
+  tools in place. Tap again to replay it. Tap a grammar icon for a short
+  explanation. Tap elsewhere or go Back to hide the answer and tools.
+  **Again**, **Good** and **Easy** work before and after the reveal.
+  Each grade gives one short vibration. Swipe sideways to skip
   without grading. Hold the word to copy it or hold Easy to mark it
   Known. Set **Words server** to the same address as Keys for shared
   vocabulary and reviews.
@@ -26,8 +27,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   changes the short meaning on home. You can type offline,
   tap a suggestion, or choose **Use automatic translation** to clear
   a saved edit. Edits stay in Launcher. Opening the editor asks for a
-  suggestion for the displayed term through Keys if already authorized,
-  otherwise through the configured Words server.
+  suggestion for the displayed term. The Words server tries DeepSeek
+  through Command Code first, with a DeepSeek API key as fallback.
+  If Words is unavailable, Launcher can use an already authorized
+  DeepSeek key from Keys. Ordinary reviews need no AI request.
 - **Make a picture** asks the Words server for the same illustrated
   example that Tube shows. The picture and its short example appear
   below the word when the tools are open. **New picture** requests a replacement.
@@ -52,8 +55,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   [ccez-keeps](https://github.com/chris-straka/ccez-keeps), under Sketches.
 - Swipe up for the drawer. In Sketchpad, start on the strips, Ask or a pin.
   Search finds apps by name. Enter opens the
-  best match. Turn off **Search apps only** for sums, conversions, word
-  cards and Android settings. Launcher never requests contacts.
+  best match. Turn off **Search apps only** for sums, conversions and
+  Android settings. Search skips dictionary lookups. Home leaves
+  the clipboard alone. Launcher never requests contacts.
 - Hold an app in the grid or search results. **Hide** puts it below the
   divider at the end of the drawer and keeps it searchable. **Move to
   Private** removes it from the drawer and search. Swipe right in the

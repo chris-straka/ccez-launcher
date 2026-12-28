@@ -68,6 +68,7 @@ class ReviewActionsTest {
     private fun show(limited: Boolean = false, server: String = "https://words.invalid") {
         val tools = ReviewTools(dir, dir, server, fetch = { url, body ->
             when {
+                url.endsWith("/ai/deepseek/chat/completions") -> throw java.io.IOException("Offline")
                 url.endsWith("/stuck/ask") -> {
                     posts.incrementAndGet()
                     saved = body!!.getString("meaning")
@@ -111,7 +112,7 @@ class ReviewActionsTest {
         }
     }
 
-    @Test fun saveOnBothFacesCancelRestoreAndMakeANewPictureWithoutGrading() {
+    @Test fun revealSavedTranslationCancelRestoreAndMakeANewPictureWithoutGrading() {
         show()
         assertEquals(0, posts.get())
         action("Edit translation")
@@ -123,8 +124,9 @@ class ReviewActionsTest {
         shown("the moon")
         rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
-        shown("the moon")
+        rule.onNodeWithText("the moon", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("word:fr:lune").performClick()
+        shown("the moon")
         action("Edit translation")
         rule.onNodeWithTag("translation-field").performTextReplacement("discard this")
         rule.onNodeWithText("Cancel").performClick()
@@ -145,7 +147,8 @@ class ReviewActionsTest {
         shown("moon")
         rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
-        shown("moon")
+        rule.onNodeWithText("moon", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("The moon shines.", useUnmergedTree = true).assertDoesNotExist()
         assertEquals(2, posts.get())
         assertEquals(1, downloads.get())
     }

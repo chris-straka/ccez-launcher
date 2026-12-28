@@ -307,7 +307,6 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
                 }
             }
         }
-        ClipStrip()
         Box(
             Modifier.weight(1f).fillMaxWidth().testTag("home-empty")
                 .onGloballyPositioned { at ->

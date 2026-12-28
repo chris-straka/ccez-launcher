@@ -80,14 +80,10 @@ Settings: `words.count` (0–12) and `words.langs`, mirrored into the
 core. Verified on launcher_avd with a live French dictionary
 ("parvenir à" → "to reach").
 
-## Stage 3: optional dictionary in search — shipped
+## Stage 3: drawer search
 
-With **Search apps only** off, search also asks the core's `word_card` (learning
-languages in the owner's order, first hit): headword as the lemma with
-the typed form under it, article, gender, reading, parts of speech,
-meanings with More for the rest, Learning / Known toggles by lemma,
-synced like the keyboard's card. A language without its dictionary yet
-simply shows no card (`launcher sync <lang>` fetches it).
+Dictionary results retired on 2026-12-28. With **Search apps only** off,
+the drawer adds calculations, conversions and Android settings pages.
 
 ## Stage 4: a word before a time-sink app — shipped
 
@@ -112,9 +108,7 @@ their weekday and month still localized.
 
 ## Stage 6: strips and widgets — shipped, two numbers blocked on ccez-tube
 
-Shipped 2026-11-11: the latest copy read while home is focused
-(dictionary meaning, one tap to
-save as Learning, dismiss per copy), an Ask field through ccez-llm's
+Shipped 2026-11-11: an Ask field through ccez-llm's
 `ccez-llm://send?text=` deep link (answered in place on home since
 2026-11-18: see Status), and widget hosting (pick in Settings
 or another app's pin request, configure when asked, hold to remove;
@@ -170,7 +164,7 @@ isn't installed there.
   own.
 - Quality gates, run before every release: unit tests, Compose UI tests
   on the emulator, screenshot tests of home, drawer, search, Private
-  and a word card (kept under `screenshots/`, diffs reviewed), and a
+  and review before and after a tap, and a
   Macrobenchmark of cold start and return-to-home that fails the release
   when either gets slower than the numbers recorded here.
 - Big text and TalkBack: every screen works at the largest font and
@@ -186,6 +180,20 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — Home waits for a tap before showing or announcing the
+English answer. Readings and all three grades stay available. A tap
+speaks the word and shows its meaning and tools. Back, Home, a tap
+elsewhere or leaving Launcher hides them. Grading requests one short
+click through the vibrator, with Android feedback as a fallback.
+Home no longer reads copied text. Drawer search no longer shows a
+dictionary card. Copying a word or handwriting still works.
+
+The Keys core supplies grammar for the displayed word, including form
+notes matched to the lemma. The toolbar shows specific clues such as
+infinitive, imperfect and transitivity in place of the verb bolt. A tap
+explains a symbol. Translation suggestions try the Words server's
+Command Code route to DeepSeek first, then the API key. Ask is unchanged.
+
 2026-12-28 — The last lock screen word stays on the wallpaper.
 Home has no shortcut or popup for it. Ask and its mic fill the space
 beside Sketchpad, or the entire row when the pencil is hidden.
@@ -200,7 +208,7 @@ Hidden and private apps stay out. Without a previous app, the shortcut
 is absent. A transient Google Scene Viewer activity counts as neither
 a previous app nor a visit for drawer ranking. Google Search still counts.
 
-2026-12-28 — Home review, drawer word cards and wallpaper descriptions
+2026-12-28 — Home review and wallpaper descriptions
 omit language labels. Home reserves room for the tools so revealing
 them leaves the word in place. Tap the word to play or replay it.
 Tap a grammar symbol for its label. An outside tap hides the tools
@@ -214,13 +222,11 @@ shows a short error. The Keys review schedule is unchanged.
 2026-12-27 — Tapping the word speaks it and shows tools inline on
 black. Home keeps one short meaning and one row of grades. No pop-up
 card or More list. Grammar symbols use the core's dictionary labels
-and screen tags, with Tube's artwork plus a cube for nouns and a bolt
-for verbs.
+and screen tags, with Tube's artwork and a cube for nouns.
 
 The ⋮ menu offers Mark known (brain), Edit translation
 and Make a picture. Local edits use the saved headword and language.
-Suggestions use Keys' translation with existing keyring approval or
-the Mac translator. Only Save applies the text. Use automatic translation
+Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
 caches its examples and pictures locally. Only Make a picture and New
 picture post to `/stuck/ask`. An explicit request includes the headword
@@ -293,7 +299,7 @@ readings through `stripWords` and `rubySplit`. Grades work during a
 dictionary download. Tapping retries a failed background download, as
 does `launcher sync <lang>`. Opening or closing tools never grades.
 
-2026-12-27 — Home opens to word review. One word and meaning at a
+2026-12-27 — Home opens to word review. One word at a
 time, with Again, Good and Easy on home. Their
 icons are pink, mint and sky blue, with white labels on dark buttons.
 A sideways swipe skips without grading. Hold the word to copy or
@@ -348,7 +354,7 @@ handwriting reader and Keeps intent as the button.
 
 Drawer search defaults to apps only. Exact names rank first, including
 apps below the divider. Turning off **Search apps only** restores sums,
-conversions, dictionary cards and settings pages. Launcher no longer
+conversions and settings pages. Launcher no longer
 reads contacts. Older backups can still be restored.
 
 Hold an app or search result to choose **Hide** or **Move to Private**.
@@ -413,7 +419,6 @@ widget menu left open (it stayed up over home); the status and navigation
 bars keep light icons whatever the phone's theme (dark and unseen on black
 with the phone in its light theme); the clock reads the time on every
 return to home (its wait for the next minute doesn't count time asleep);
-the latest-copy strip never shows the copy before's card for a new copy;
 sums put the sign after the power (-2^2 is -4) and conversions take km/h
 and m/s by name; `shots.sh` waits for home before a shot (on a busy Mac it
 shot the camera, then home for every screen) and the four goldens it makes
@@ -533,7 +538,7 @@ fetch only in front; clock words fixed for de, zh, ko, fr, es, it, pt;
 icons with spoken names for Save, Dismiss, Pin and Back; settings without
 helper lines; 48 dp touch areas; layout saves synced with a `.bak`
 fallback; stack traces in the log; `launcher restore` prints the phone's
-answer. Open: goldens for settings and the clip strip need a fresh
+answer. Open: the golden for settings needs a fresh
 `scripts/shots.sh` run on launcher_avd; the S24 checks below still stand.
 
 2026-11-12: agent commands for the layout (see "Run by agents"): apps,
@@ -568,8 +573,7 @@ cards show short form tags. Checked on launcher_avd by hand: drawer,
 search, calculator, hidden space and the app menu are this launcher's (the
 first screenshots were the emulator's own launcher: the connected tests
 uninstall the app, scripts/check.sh now reinstalls it before any shot);
-hiding an app leaves the open drawer at once; the clipboard is read once
-per copy. Installed on the owner's S24 as the home app.
+hiding an app leaves the open drawer at once. Installed on the owner's S24 as the home app.
 
 Stage 1 shipped 2026-11-11 (first tagged release; one release per stage).
 Everything under "Stage 1" above and "Built in from the start" is in:

@@ -21,9 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.homeGrammar
 
-// Tube's grammar artwork, plus a cube and lightning bolt for nouns and verbs.
-// The core supplies the dictionary labels and abbreviated screen tags.
+// Use the same symbols as Tube. The Keys core identifies the displayed form.
 private val grammarArt = mapOf(
     "masculine" to R.drawable.grammar_masculine,
     "feminine" to R.drawable.grammar_feminine,
@@ -44,35 +44,39 @@ private val grammarArt = mapOf(
     "comparative" to R.drawable.grammar_comparative,
     "superlative" to R.drawable.grammar_superlative,
     "noun" to R.drawable.grammar_noun,
-    "verb" to R.drawable.grammar_verb,
+    "imperfect" to R.drawable.grammar_imperfect,
+    "reflexive" to R.drawable.grammar_reflexive,
 )
 
-private fun symbols(w: ScreenWord, entry: ReviewEntry): List<String> {
-    val card = entry.card
-    return (listOf(card?.gender.orEmpty()) + card?.pos.orEmpty() + w.tags)
-        .flatMap { it.split(',', ';') }
-        .map {
-            when (val label = it.lowercase().trim()) {
-                "n", "proper noun" -> "noun"
-                "v", "suru verb" -> "verb"
-                "tr" -> "transitive"
-                "intr" -> "intransitive"
-                "m" -> "masculine"
-                "f" -> "feminine"
-                else -> label
-            }
-        }.filter { it in grammarArt }.distinct().take(3)
+private fun explain(label: String) = when (label) {
+    "infinitive" -> "Infinitive · the base verb"
+    "transitive" -> "Transitive · takes a direct object"
+    "intransitive" -> "Intransitive · no direct object"
+    "reflexive" -> "Reflexive · acts on itself"
+    "imperfect" -> "Imperfect · was doing or used to do"
+    "subjunctive" -> "Subjunctive · wishes or doubt"
+    "conditional" -> "Conditional · would do"
+    "past participle" -> "Past participle · as in “has gone”"
+    "present participle" -> "Present participle · as in “is going”"
+    "gerund" -> "Gerund · a verb used as a noun"
+    "comparative" -> "Comparative · more or less"
+    "superlative" -> "Superlative · most or least"
+    "singular" -> "Singular · one"
+    "plural" -> "Plural · more than one"
+    "masculine", "feminine", "neuter" -> label.replaceFirstChar { it.titlecase() } + " gender"
+    "past", "present", "future" -> label.replaceFirstChar { it.titlecase() } + " tense"
+    else -> label.replaceFirstChar { it.titlecase() }
 }
 
 @Composable internal fun ReviewToolbar(
     w: ScreenWord, entry: ReviewEntry, taps: ReviewTaps,
     menu: @Composable () -> Unit,
 ) {
-    val labels = remember(w, entry.card) { symbols(w, entry) }
-    var explanation by remember(w) { mutableStateOf<String?>(null) }
+    val labels = remember(w, entry.card) { homeGrammar(w, entry.card).filter { it in grammarArt } }
+    var explanation by remember(w, labels) { mutableStateOf<String?>(null) }
     LaunchedEffect(explanation) {
         if (explanation != null) {
-            delay(3_000)
+            delay(5_000)
             explanation = null
         }
     }
@@ -80,7 +84,7 @@ private fun symbols(w: ScreenWord, entry: ReviewEntry): List<String> {
         BoxWithConstraints(Modifier.weight(1f)) {
             val count = (maxWidth / 48.dp).toInt().coerceIn(0, labels.size)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                for (label in labels.take(count)) {
+                for (label in explanation?.let { listOf(it) } ?: labels.take(count)) {
                     IconButton(
                         onClick = { explanation = if (explanation == label) null else label },
                         modifier = Modifier.size(48.dp).then(taps.inside),
@@ -89,7 +93,7 @@ private fun symbols(w: ScreenWord, entry: ReviewEntry): List<String> {
                     }
                 }
                 explanation?.let {
-                    Text(it.replaceFirstChar { c -> c.titlecase() }, color = Palette.fg,
+                    Text(explain(it), color = Palette.fg,
                         fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2)
                 }
             }

@@ -29,7 +29,7 @@ object SettingDefs {
     val ALL: List<Def> = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
         Def("home.draw", Kind.Bool, true, "Sketchpad button", "Show the button beside Ask that switches between word review and drawing."),
-        Def("search.apps_only", Kind.Bool, true, "Search apps only", "Turn off to include sums, conversions, dictionary cards and Android settings pages."),
+        Def("search.apps_only", Kind.Bool, true, "Search apps only", "Turn off to include sums, conversions and Android settings pages."),
         Def("drawer.by_use", Kind.Bool, true, "Drawer by use", "The drawer puts apps used lately and often first, rarely used ones last, never used ones last in A–Z (off: A–Z). From Android's usage record when allowed (`appops set uk.ccez.launcher GET_USAGE_STATS allow`), else launches from here."),
         Def("hidden.biometric", Kind.Bool, false, "Fingerprint for Private", "Ask for a fingerprint before showing the Private page."),
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
