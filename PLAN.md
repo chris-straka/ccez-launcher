@@ -186,6 +186,14 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — With Clock off, the row above Ask splits evenly between
+the local weekday and date on the left and the last app on the right.
+The app's icon, name and arrow share a single button. The date is
+read-only and refreshes at midnight and on return to home. Clock on
+keeps the date at the top and gives the last app the full row.
+Hidden and private apps stay out. Without a previous app, the shortcut
+is absent. Ask, dictation, letter help and Sketchpad stay in their row.
+
 2026-12-27 — Home no longer displays the daily review count or moves
 the buttons after the first grade. Swipes wait until the skip or
 drawer threshold before canceling a button tap. A failed grade write
@@ -442,8 +450,8 @@ service with a Messenger; only apps holding its `ASK_FROM_HOME`
 permission may bind: ccez-llm's own key, or this app's release
 certificate by `knownCerts`). ccez-llm answers with its own DeepSeek
 route and keeps the thread in its history; this app holds no key and no
-model code. The panel opens above the Continue strip and grows up to
-just under the date and the day's count (owner, same night), over the
+model code. The panel opens above the last app and grows up to
+just under the optional clock, over the
 strips between; it streams, shows up to three sources and keeps
 follow-ups in one thread. It clears after
 `ask.reset_minutes` (default 5, 1–60; Settings "Ask resets after

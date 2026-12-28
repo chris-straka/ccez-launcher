@@ -31,6 +31,12 @@ object LauncherIcons {
             .build()
 
     val Back = icon("back", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
+    val Forward = icon("forward", "M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.42-1.41L16.17 13H4z")
+    val Calendar = icon(
+        "calendar",
+        "M6 2h2v2h8V2h2v2h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1z" +
+            "M5 6a1 1 0 0 0-1 1v2h16V7a1 1 0 0 0-1-1zM4 11v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8zM7 13h4v4H7z",
+    )
     val Close = icon(
         "close",
         "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z",

@@ -137,16 +137,11 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     }
 }
 
-@Composable fun ClockText() {
-    val app = App.instance
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val settingsTick by app.settings.version.collectAsState()
-    val inLang = remember(settingsTick) { app.settings.bool("words.clock_lang") }
+@Composable internal fun rememberHomeTime(resumed: Int): LocalDateTime {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     // Read again on every return to home, then each minute: the wait to the
     // next minute doesn't count time the phone slept, so after a sleep the
     // clock could stand at the old time for most of a minute.
-    val resumed = rememberResumeTick()
     LaunchedEffect(resumed) {
         while (true) {
             now = LocalDateTime.now()
@@ -154,6 +149,15 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             delay((60_000 - intoMinute).coerceAtLeast(250))
         }
     }
+    return now
+}
+
+@Composable fun ClockText(resumed: Int) {
+    val app = App.instance
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val settingsTick by app.settings.version.collectAsState()
+    val inLang = remember(settingsTick) { app.settings.bool("words.clock_lang") }
+    val now = rememberHomeTime(resumed)
     // The learning language of the day, once the core is up; picked again
     // when the day turns (it rotates daily, PLAN Stage 5).
     val today = now.toLocalDate()
@@ -266,8 +270,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     // Widgets together take at most a quarter of the screen, so the clock,
     // the strips and the pins below them still fit on a phone.
     val widgetCap = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp / 4
-    // Where the Ask panel may go: from under the date
-    // down to the Continue strip, or the Ask field when there's none; root px.
+    // The Ask panel fits between the optional clock and the row above Ask.
     var homeTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var underClock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var overAsk by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -292,7 +295,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) }),
     ) {
         Column(Modifier.fillMaxWidth().onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
-            if (showClock) ClockText()
+            if (showClock) ClockText(resumed)
             if (!isHome) {
                 TextButton(
                     onClick = onSetHome,
@@ -334,7 +337,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
         DashStrip(onOpen = onOpenDash)
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
-            ContinueStrip(onLaunch = onLaunch)
+            ContinueStrip(showDate = !showClock, resumed = resumed, onLaunch = onLaunch)
             LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses) {
                 if (!canDraw) LetterHelp()
                 if (showSketchpad) {
@@ -357,8 +360,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             onOpenFolder = { folderOpen = it },
         )
     }
-    // The answer opens up from the Continue strip and stops under the date
-    // (owner 2026-11-18), over whatever strips are between while it's up.
+    // The answer grows up from the row above Ask, over the other strips.
     // Home is already inside the safe area (MainActivity), keyboard included.
     val density = LocalDensity.current
     val top = (underClock - homeTop).coerceAtLeast(0f) + with(density) { 8.dp.toPx() }
