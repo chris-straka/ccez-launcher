@@ -41,21 +41,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.WordStatus
 
-/**
- * The Stage 6 strips: today's quiet numbers, the latest copy as a word,
- * carrying on in the app used last, and asking ccez-llm. Each shows only
- * when it has something to say.
- */
-@Composable fun TodayStrip() {
-    val reviewed by Today.reviewed.collectAsState()
-    if (reviewed <= 0) return
-    Text(
-        if (reviewed == 1) "1 word today" else "$reviewed words today",
-        color = Palette.faint, fontSize = Look.smallSize,
-        modifier = Modifier.padding(horizontal = Look.margin, vertical = 4.dp).testTag("today"),
-    )
-}
-
 @Composable fun ClipStrip() {
     val app = App.instance
     val ctx = LocalContext.current

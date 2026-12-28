@@ -87,10 +87,15 @@ object Words {
     /** The write survives leaving home. Wait for it before asking for the next word. */
     fun grade(ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope): Job =
         scope.launch(Dispatchers.IO) {
-            runCatching {
-                check(engine(ctx).gradeScreenWord(word.lang, word.word, grade))
-                Today.bump(ctx)
-                WordSync.soon(ctx)
-            }.onFailure { failed("grade-failed", it) }
+            runCatching { check(engine(ctx).gradeScreenWord(word.lang, word.word, grade)) }
+                .onFailure {
+                    failed("grade-failed", it)
+                    android.os.Handler(ctx.mainLooper).post {
+                        android.widget.Toast.makeText(ctx, "Couldn’t save review", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    return@launch
+                }
+            Today.bump(ctx)
+            WordSync.soon(ctx)
         }
 }

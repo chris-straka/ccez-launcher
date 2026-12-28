@@ -4,7 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -98,7 +101,7 @@ import uk.ccez.keys.core.WordStatus
     Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
         val w = word ?: return@Box
         fun advance(save: (() -> Job)? = null) {
-            if (word !== w) return
+            if (word != w) return
             word = null
             skip = w
             saving = save?.invoke()
@@ -154,13 +157,7 @@ import uk.ccez.keys.core.WordStatus
         val tight = maxHeight < 166.dp
         Column(
             Modifier.fillMaxWidth()
-                .pointerInput(w) {
-                    var dx = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dx = 0f },
-                        onDragEnd = { if (abs(dx) >= 32.dp.toPx()) onSkip() },
-                    ) { _, delta -> dx += delta }
-                }
+                .skipOnSwipe(w, onSkip)
                 .semantics {
                     customActions = listOf(CustomAccessibilityAction("Next word") { onSkip(); true })
                 }
@@ -206,6 +203,30 @@ import uk.ccez.keys.core.WordStatus
                 }
             }
             ReviewGrades(::grade, known, Modifier.padding(top = if (compact) 4.dp else 14.dp))
+        }
+    }
+}
+
+/** Only intercept once this is a skip. Consuming at touch slop loses
+ * grade taps that move slightly, even when they end inside the button. */
+private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInput(w) {
+    val distance = 32.dp.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var swiping = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (change.isConsumed) break
+            val moved = change.position - down.position
+            val across = abs(moved.x) >= distance && abs(moved.x) > abs(moved.y)
+            if (!swiping && change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+            if (across) swiping = true
+            if (swiping) change.consume()
+            if (change.changedToUpIgnoreConsumed()) {
+                if (swiping && across) onSkip()
+                break
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,12 +69,29 @@ class ReviewWordTest {
         }
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides feedback) {
-                Box(Modifier.size(348.dp, 310.dp).background(Palette.bg).testTag("review-prompt")) {
+                Box(Modifier.size(348.dp, 310.dp).background(Palette.bg).testTag("review-prompt")
+                    .homeSwipes(onUp = { drawer++ }, onDown = { error("Unexpected shade") })) {
                     ReviewWord(w, entry, onRetry = {}, onSkip = { skips++ }, onGrade = { grades.add(it) },
                         onStatus = { error("Unexpected status change") }, say = { text, lang -> spoken.add(text to lang) })
                 }
             }
         }
+    }
+
+    private var drawer = 0
+
+    @Test fun slightMovementGradesButRealSwipesNeverGrade() {
+        show(ja, "たべもの")
+        val again = rule.onNodeWithTag("review-again")
+        again.performTouchInput { swipe(center, center + Offset(0f, height / 4f), durationMillis = 135) }
+        assertEquals(listOf(Grade.AGAIN), grades)
+        assertEquals(0, skips)
+        again.performTouchInput { swipe(center, center + Offset(width * 0.42f, 0f), durationMillis = 135) }
+        assertEquals(1, skips)
+        again.performTouchInput { swipe(center, center - Offset(0f, height * 2f), durationMillis = 135) }
+        assertEquals(1, drawer)
+        assertEquals(listOf(Grade.AGAIN), grades)
+        assertEquals(listOf(HapticFeedbackType.Confirm), ticks)
     }
 
     @Test fun japaneseShowsFuriganaAndSpeaksTheDisplayedReadingOnlyOnTap() {

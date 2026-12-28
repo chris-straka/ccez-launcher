@@ -131,7 +131,7 @@ object Dictionaries {
     }
 }
 
-/** Words reviewed here today (files/launcher/today.json): the Today strip. */
+/** Local daily tally, independent of the shared review schedule. */
 object Today {
     val reviewed = kotlinx.coroutines.flow.MutableStateFlow(0)
     private var day = Long.MIN_VALUE

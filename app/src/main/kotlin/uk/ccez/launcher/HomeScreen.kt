@@ -98,7 +98,9 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (draws(down.position)) return@awaitEachGesture
         val holdMs = viewConfiguration.longPressTimeoutMillis
-        val slop = viewConfiguration.touchSlop
+        // A small shift inside a button is still a tap. Taking the drag
+        // at touch slop would cancel that tap before a swipe can act.
+        val threshold = maxOf(distance, viewConfiguration.touchSlop)
         var taken = false
         var dy = 0f
         while (true) {
@@ -118,7 +120,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             }
             if (change.isConsumed) break
             if (change.uptimeMillis - down.uptimeMillis >= holdMs) break
-            if (abs(moved.y) > slop && abs(moved.y) > 2 * abs(moved.x)) {
+            if (abs(moved.y) > threshold && abs(moved.y) > 2 * abs(moved.x)) {
                 taken = true
                 change.consume()
             }
@@ -296,8 +298,6 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
                     Text("Set as home", color = Palette.accent, fontSize = 15.sp)
                 }
             }
-            // The day's count reads as part of the date: the panel stops under it.
-            TodayStrip()
         }
         ClipStrip()
         Box(

@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -226,6 +228,36 @@ class LauncherUiTest {
         }
     }
 
+    @Test fun againWithSlightMovementSavesOnceAndHomeStaysFreeOfCounts() {
+        val app = App.instance
+        val e = Words.engine(app)
+        val word = freshWord()
+        val clock = app.settings.bool("home.clock")
+        val count = app.settings.number("words.count")
+        try {
+            e.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settings.set("home.clock", "false")
+            app.settings.set("words.count", "12")
+            app.settingsChanged()
+            fun visible() = rule.onAllNodesWithTag("word:fr:$word").fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(timeoutMillis = 20_000) { visible() }
+            val before = Today.reviewed.value
+            rule.onNodeWithTag("review-again").performTouchInput {
+                swipe(center, center + Offset(height / 4f, 0f), durationMillis = 135)
+            }
+            rule.waitUntil(timeoutMillis = 10_000) { !visible() && !e.reviewDue("fr", word) && Today.reviewed.value > before }
+            assertEquals(before + 1, Today.reviewed.value)
+            rule.onNodeWithTag("today").assertDoesNotExist()
+            rule.onNodeWithText("1 word today").assertDoesNotExist()
+            rule.onNodeWithText("words today", substring = true).assertDoesNotExist()
+        } finally {
+            e.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
+            app.settings.set("home.clock", clock.toString())
+            app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
     @Test fun reviewReturnsAfterDrawingAndOnlyAButtonGradesIt() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val e = Words.engine(ctx)
@@ -355,5 +387,5 @@ class LauncherUiTest {
         "écharpe", "manteau", "chaussure", "chapeau", "ceinture", "parapluie", "valise", "billet", "gare", "avion",
         "bateau", "vélo", "camion", "moteur", "roue", "pont", "tunnel", "colline", "plage", "sable",
         "falaise", "étoile", "lune", "soleil", "printemps", "automne", "hiver", "glace", "neige", "vent",
-    ).random()
+    ).filter { Words.engine(App.instance).reviewDue("fr", it) }.random()
 }

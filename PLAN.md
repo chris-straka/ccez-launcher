@@ -112,8 +112,8 @@ their weekday and month still localized.
 
 ## Stage 6: strips and widgets — shipped, two numbers blocked on ccez-tube
 
-Shipped 2026-11-11: a Today strip (words reviewed here today), the
-latest copy read while home is focused (dictionary meaning, one tap to
+Shipped 2026-11-11: the latest copy read while home is focused
+(dictionary meaning, one tap to
 save as Learning, dismiss per copy), an Ask field through ccez-llm's
 `ccez-llm://send?text=` deep link (answered in place on home since
 2026-11-18: see Status), and widget hosting (pick in Settings
@@ -185,6 +185,11 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-27 — Home no longer displays the daily review count or moves
+the buttons after the first grade. Swipes wait until the skip or
+drawer threshold before canceling a button tap. A failed grade write
+shows a short error. The Keys review schedule is unchanged.
 
 2026-12-27 — The home review card's ⋮ menu offers Edit translation
 and Make a picture. Local edits use the saved headword and language.
