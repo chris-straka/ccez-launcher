@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,10 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -217,51 +212,19 @@ object LastApp {
 }
 
 /** The Ask field: answered on home by ccez-llm's AskService (Ask.kt), else through its `ccez-llm://send?text=` link. */
-@Composable fun LlmAskStrip(modifier: Modifier = Modifier) {
-    val app = App.instance
+@Composable fun LlmAskStrip(modifier: Modifier, homePresses: Int, tools: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    var text by remember { mutableStateOf("") }
-    // The answer panel is home's (HomeScreen.kt, over the strips).
-    // The thread gone (reset, carried on, closed): the field lets go too, or
-    // the keyboard comes back up on the way back to home.
-    val asked by Ask.turns.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(asked.isEmpty()) {
-        if (asked.isEmpty()) {
-            focus.clearFocus()
-            keyboard?.hide()
-        }
+    val turns by Ask.turns.collectAsState()
+    AskInput(modifier, homePresses, turns.any { !it.done }, turns.isEmpty(), tools) { question ->
+        if (Ask.send(ctx, question)) true else runCatching {
+            ctx.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("ccez-llm://send?text=${Uri.encode(question)}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            App.instance.launcherLog.log("warn", "llm-ask-failed", "error" to it.javaClass.simpleName, "chars" to question.length)
+        }.isSuccess
     }
-    PillField(
-        value = text,
-        onValueChange = { text = it },
-        placeholder = "Ask",
-        modifier = modifier.padding(vertical = 4.dp).testTag("llm-ask"),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = {
-            val q = text.trim()
-            // Answered here by ccez-llm's AskService; the old way (ccez-llm
-            // opens with the question) when it can't.
-            if (q.isNotEmpty() && Ask.send(ctx, q)) {
-                text = ""
-                keyboard?.hide()
-            } else if (q.isNotEmpty()) {
-                // Home stays composed under ccez-llm: a field left focused
-                // raised the keyboard again on the way back.
-                focus.clearFocus()
-                keyboard?.hide()
-                runCatching {
-                    ctx.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("ccez-llm://send?text=${Uri.encode(q)}"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }.onSuccess { text = "" }
-                    // Not sent (ccez-llm not installed): the question stays.
-                    .onFailure { app.launcherLog.log("warn", "llm-ask-failed", "error" to it.toString(), "chars" to q.length) }
-            }
-        }),
-    )
 }
 
 /**

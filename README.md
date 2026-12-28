@@ -15,6 +15,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
   downloads vocabulary and review history over adb. Both apps must have
   the same server configured. Local grades upload on the next direct sync.
+- Tap the mic inside **Ask** to dictate without opening the keyboard.
+  Pause or tap Stop to get a draft. Tap the text to edit it, the arrow
+  to send it, or the × to discard it. The first tap requests microphone
+  access. Dictation uses the device language and runs locally through
+  Android's on-device recognizer or ccez-whisper.
 - Tap the pencil beside Ask to open **Sketchpad**. Tap the check or go
   Back to return to words. When you leave home, your drawing stays saved
   and review returns. Hold empty space for Settings, where **Sketchpad

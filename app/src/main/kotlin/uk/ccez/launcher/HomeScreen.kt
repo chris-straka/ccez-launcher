@@ -332,8 +332,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         DashStrip(onOpen = onOpenDash)
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
             ContinueStrip(onLaunch = onLaunch)
-            Row(Modifier.fillMaxWidth().padding(horizontal = Look.margin), verticalAlignment = Alignment.CenterVertically) {
-                LlmAskStrip(Modifier.weight(1f))
+            LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses) {
                 if (!canDraw) LetterHelp()
                 if (showSketchpad) {
                     IconAction(

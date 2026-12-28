@@ -116,12 +116,14 @@ object Look {
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = 1,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().heightIn(min = Look.field),
-        singleLine = true,
+        singleLine = maxLines == 1,
+        maxLines = maxLines,
         textStyle = TextStyle(color = Palette.fg, fontSize = Look.bodySize),
         cursorBrush = SolidColor(Palette.accent),
         keyboardOptions = keyboardOptions,

@@ -1,0 +1,224 @@
+package uk.ccez.launcher
+
+import android.Manifest
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+
+private val MicBlue = Color(0xFF98CFFF)
+private val StopPink = Color(0xFFFFAEC1)
+
+/** Only the text area can focus the IME. Stopping speech produces an editable draft. */
+@Composable internal fun AskInput(
+    modifier: Modifier = Modifier,
+    homePresses: Int = 0,
+    sending: Boolean = false,
+    emptyThread: Boolean = true,
+    tools: @Composable () -> Unit = {},
+    newMic: (Context, (VoiceState?) -> Unit, (String) -> Unit) -> AskMic = ::AskVoice,
+    send: (String) -> Boolean,
+) {
+    val ctx = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var text by remember { mutableStateOf("") }
+    var dictated by remember { mutableStateOf(false) }
+    var voice by remember { mutableStateOf<VoiceState?>(null) }
+    var requested by remember { mutableStateOf(false) }
+    var granted by remember { mutableStateOf(false) }
+    val mic = remember(ctx) {
+        newMic(ctx.applicationContext, { voice = it }, { draft ->
+            text = draft.trim()
+            dictated = text.isNotEmpty()
+        })
+    }
+    fun dismissKeyboard() {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+    fun cancel() {
+        requested = false
+        granted = false
+        mic.close()
+        voice = null
+    }
+    fun beginIfReady() {
+        if (!granted || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        granted = false
+        dismissKeyboard()
+        try {
+            mic.start()
+        } catch (_: RuntimeException) {
+            cancel()
+            voice = VoiceState(false, problem = "error")
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (requested) {
+            requested = false
+            granted = ok
+            if (ok) beginIfReady() else voice = VoiceState(false, problem = "mic")
+        }
+    }
+    DisposableEffect(lifecycle, homePresses) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> beginIfReady()
+                Lifecycle.Event.ON_PAUSE -> if (!requested) cancel()
+                Lifecycle.Event.ON_STOP -> cancel()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            cancel()
+        }
+    }
+    LaunchedEffect(emptyThread) { if (emptyThread) dismissKeyboard() }
+    val live = voice
+    val active = live != null && live.problem == null
+    BackHandler(enabled = live != null) { cancel() }
+    LaunchedEffect(live?.listening, live?.problem) {
+        if (live == null) return@LaunchedEffect
+        delay(when {
+            live.problem != null -> 4_000L
+            live.listening -> 65_000L
+            else -> 30_000L
+        })
+        cancel()
+    }
+    fun submit() {
+        val q = text.trim()
+        if (q.isEmpty() || sending || active) return
+        dismissKeyboard()
+        if (send(q)) {
+            text = ""
+            dictated = false
+        }
+    }
+    val shape = RoundedCornerShape(Look.radius)
+    Row(modifier.testTag("ask-strip"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (live != null && (live.listening || live.heard.isNotBlank() || live.problem != null)) {
+                Column(Modifier.fillMaxWidth().background(Palette.cell, shape).padding(14.dp)) {
+                    if (active && live.listening) VoiceMeter(live.level)
+                    val message = when (live.problem) {
+                        "mic" -> "Allow microphone access in Launcher settings"
+                        "none" -> "No speech heard"
+                        "whisper" -> "Set up Whisper or an offline speech pack"
+                        null -> live.heard
+                        else -> "Couldn’t hear you. Try again."
+                    }
+                    if (message.isNotBlank()) Text(message, color = Palette.fg, fontSize = Look.bodySize,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = Look.field).background(Palette.cell, shape),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (active) {
+                    IconAction(LauncherIcons.Close, "Cancel dictation") { cancel() }
+                    Text(if (live.listening) "Listening…" else "Transcribing…", color = StopPink,
+                        modifier = Modifier.weight(1f), fontSize = Look.bodySize, maxLines = 1)
+                    if (live.listening) {
+                        IconAction(LauncherIcons.Stop, "Stop dictation", buttonDisc(StopPink), Palette.bg) { mic.stopListening() }
+                    }
+                } else {
+                    if (dictated) IconAction(LauncherIcons.Close, "Discard draft") {
+                        text = ""
+                        dictated = false
+                        dismissKeyboard()
+                    }
+                    PillField(
+                        value = text,
+                        onValueChange = {
+                            text = it
+                            if (it.isBlank()) dictated = false
+                            if (voice != null) cancel()
+                        },
+                        placeholder = "Ask",
+                        modifier = Modifier.weight(1f).testTag("llm-ask"),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { submit() }),
+                        maxLines = if (dictated) 3 else 1,
+                    )
+                    if (text.isBlank()) {
+                        IconAction(LauncherIcons.Mic, "Dictate a question", tint = MicBlue) {
+                            dismissKeyboard()
+                            if (mic.allowed()) {
+                                granted = true
+                                beginIfReady()
+                            } else if (!requested) {
+                                requested = true
+                                permission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                    } else {
+                        IconAction(LauncherIcons.Send, "Send question", buttonDisc(if (sending) Palette.dim else MicBlue),
+                            Palette.bg, if (sending) null else ::submit)
+                    }
+                }
+            }
+        }
+        if (!dictated && !active) tools()
+    }
+}
+
+private fun buttonDisc(color: Color) =
+    Modifier.size(48.dp).padding(5.dp).background(color, CircleShape)
+
+@Composable private fun VoiceMeter(level: Float) {
+    val samples = remember { FloatArray(32) }
+    LaunchedEffect(level) {
+        samples.copyInto(samples, 0, 1)
+        samples[samples.lastIndex] = level
+    }
+    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+        val step = size.width / samples.size
+        for (i in samples.indices) {
+            val x = step * (i + 0.5f)
+            val h = 2.dp.toPx() + (if (i == samples.lastIndex) level else samples[i]) * size.height * 0.36f
+            drawLine(MicBlue, Offset(x, center.y - h), Offset(x, center.y + h), 2.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}

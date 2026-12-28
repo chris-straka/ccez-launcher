@@ -38,6 +38,12 @@ object LauncherIcons {
     val Add = icon("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
     val Remove = icon("remove", "M19,13H5v-2h14v2z")
     val Check = icon("check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
+    val Mic = icon(
+        "mic",
+        "M9,5a3,3 0,0 1,6 0v6a3,3 0,0 1,-6 0zM5,11h2a5,5 0,0 0,10 0h2a7,7 0,0 1,-6 6.93V22H11v-4.07A7,7 0,0 1,5 11z",
+    )
+    val Stop = icon("stop", "M6,6H18V18H6Z")
+    val Send = icon("send", "M11,21V7.83L5.41,13.41 4,12 12,4 20,12 18.59,13.41 13,7.83V21Z")
     val Listen = icon(
         "listen",
         "M3,9H7L12,4V20L7,15H3ZM15,8V16Q19,12 15,8ZM16,3.5V5.75A7,7 0,0 1,16 18.25V20.5A9,9 0,0 0,16 3.5Z",

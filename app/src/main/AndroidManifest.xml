@@ -11,12 +11,15 @@
     <!-- Swipe down pulls the notification shade down. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Continue: the app used last (granted by adb appops, or in Settings). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ProtectedPermissions" />
 
     <!-- Ask on home: ccez-llm's AskService (Ask.kt). -->
     <uses-permission android:name="studio.ccez.app.permission.ASK_FROM_HOME" />
     <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <package android:name="uk.ccez.whisper" />
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="uk.ccez.keys" />
         <package android:name="studio.ccez.app" />
