@@ -23,6 +23,8 @@ class HomeReviewOrderTest {
                     {"lang":"es","word":"libro","status":"learning","at":123},
                     {"lang":"de","word":"Buch","status":"learning","at":123},
                     {"lang":"fr","word":"livre","status":"learning","at":123},
+                    {"lang":"fr","word":"lune","status":"learning","at":123},
+                    {"lang":"fr","word":"soleil","status":"learning","at":123},
                     {"lang":"fr","word":"maison","status":"learning","at":123}]},
                     "review":{"cards":{}}}""",
             )
@@ -32,9 +34,10 @@ class HomeReviewOrderTest {
             val seen = (0..5).map { turn ->
                 val pick = checkNotNull(engine.homeReview(turn.toULong(), skip, 0uL))
                 skip = LearningWord(pick.lang, pick.word)
-                pick.lang
+                pick.lang to pick.word
             }
-            assertEquals(listOf("fr", "fr", "de", "fr", "fr", "es"), seen)
+            assertEquals(listOf("fr", "fr", "de", "fr", "fr", "es"), seen.map { it.first })
+            assertEquals(6, seen.distinct().size)
             assertTrue(engine.learningWords().all { engine.reviewDue(it.lang, it.word) })
             engine.setSetting("languages.learning", """["ja","es","fr","de"]""")
             engine.setSetting("learning.screen_langs", "2")
