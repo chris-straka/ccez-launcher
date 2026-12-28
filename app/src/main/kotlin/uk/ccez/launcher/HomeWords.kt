@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -207,13 +208,11 @@ import uk.ccez.keys.core.WordStatus
 
 @Composable internal fun ReviewGrades(onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        @Composable fun Answer(label: String, icon: ImageVector, grade: Grade) {
-            val primary = grade == Grade.GOOD
-            val tint = if (primary) Palette.accent else Palette.fg
+        @Composable fun Answer(label: String, icon: ImageVector, tint: Color, grade: Grade) {
             val markKnown = if (grade == Grade.EASY) onKnown else null
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                    .background(if (primary) Palette.accent.copy(alpha = 0.17f) else Palette.fg.copy(alpha = 0.09f))
+                    .background(Palette.fg.copy(alpha = 0.09f))
                     .combinedClickable(
                         role = Role.Button,
                         onClick = { onGrade(grade) },
@@ -225,14 +224,14 @@ import uk.ccez.keys.core.WordStatus
             ) {
                 BoxWithConstraints {
                     if (maxWidth >= with(LocalDensity.current) { 50.sp.toDp() } + 30.dp) {
-                        Icon(icon, null, tint = if (primary) tint else Palette.label, modifier = Modifier.size(18.dp))
+                        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
                     }
                 }
-                Text(label, color = tint, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = Palette.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Answer("Again", LauncherIcons.Refresh, Grade.AGAIN)
-        Answer("Good", LauncherIcons.Check, Grade.GOOD)
-        Answer("Easy", LauncherIcons.Easy, Grade.EASY)
+        Answer("Again", LauncherIcons.Refresh, Color(0xFFFFAEC1), Grade.AGAIN)
+        Answer("Good", LauncherIcons.Check, Color(0xFF8CE6BF), Grade.GOOD)
+        Answer("Easy", LauncherIcons.Easy, Color(0xFF98CFFF), Grade.EASY)
     }
 }

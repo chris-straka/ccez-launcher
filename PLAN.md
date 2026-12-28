@@ -243,7 +243,8 @@ dictionary download. Tapping retries a failed background download, as
 does `launcher sync <lang>`. Opening or closing a card never grades.
 
 2026-12-27 — Home opens to word review. One word and meaning at a
-time, with Again, Good and Easy on both home and the card.
+time, with Again, Good and Easy on both home and the card. Their
+icons are pink, mint and sky blue, with white labels on dark buttons.
 A sideways swipe skips without grading. Tap for the review card,
 hold the word to copy or hold Easy for Known. The Keys core supplies
 due words first and extra practice through `practiceWords` since local
