@@ -163,6 +163,23 @@ class ReviewWordTest {
             rule.onNodeWithText(text).assertDoesNotExist()
         }
         capture("review-prompt", "review-symbols.png")
+        val noun = rule.onNodeWithContentDescription("noun")
+        val transitive = rule.onNodeWithContentDescription("transitive")
+        val left = noun.fetchSemanticsNode().boundsInRoot
+        val right = transitive.fetchSemanticsNode().boundsInRoot
+        with(rule.density) {
+            assertEquals(48.dp.toPx(), left.height, 1f)
+            assertEquals(82.dp.toPx(), right.right - left.left, 2f)
+        }
+        noun.performTouchInput { click() }
+        rule.onNodeWithText("Noun").assertIsDisplayed()
+        transitive.assertDoesNotExist()
+        noun.performTouchInput { click() }
+        transitive.performTouchInput { click() }
+        noun.assertDoesNotExist()
+        rule.onNodeWithText("Transitive · takes a direct object").assertIsDisplayed()
+        transitive.performTouchInput { click() }
+        noun.assertIsDisplayed()
         rule.onNodeWithContentDescription("More options").performTouchInput { click() }
         rule.onNodeWithText("Edit translation").assertIsDisplayed()
         rule.onNodeWithText("Make a picture").assertIsDisplayed()

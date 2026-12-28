@@ -180,6 +180,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — Adjacent grammar icons have an 8 dp gap. The buttons
+stay 48 dp tall. Only the selected icon and its explanation show
+until a second tap or the five-second timeout restores the group.
+
 2026-12-28 — Home waits for a tap before showing or announcing the
 English answer. Readings and all three grades stay available. A tap
 speaks the word and shows its meaning and tools. Back, Home, a tap

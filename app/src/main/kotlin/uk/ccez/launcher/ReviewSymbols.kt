@@ -1,12 +1,15 @@
 package uk.ccez.launcher
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -82,14 +87,24 @@ private fun explain(label: String) = when (label) {
     }
     Row(Modifier.widthIn(max = 356.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            val count = (maxWidth / 48.dp).toInt().coerceIn(0, labels.size)
+            // Each 26 dp glyph has 4 dp on either side. Put the remaining
+            // touch space on the group's outer edges, away from its neighbours.
+            val slot = 34.dp
+            val edge = 7.dp
+            val count = ((maxWidth - edge * 2) / slot).toInt().coerceIn(0, labels.size)
+            val visible = explanation?.let { listOf(it) } ?: labels.take(count)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                for (label in explanation?.let { listOf(it) } ?: labels.take(count)) {
-                    IconButton(
-                        onClick = { explanation = if (explanation == label) null else label },
-                        modifier = Modifier.size(48.dp).then(taps.inside),
+                visible.forEachIndexed { index, label ->
+                    val start = if (index == 0) edge else 0.dp
+                    val end = if (index == visible.lastIndex) edge else 0.dp
+                    Box(
+                        modifier = Modifier.size(slot + start + end, 48.dp).then(taps.inside)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { explanation = if (explanation == label) null else label },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Image(painterResource(grammarArt.getValue(label)), label, Modifier.size(26.dp, 22.dp))
+                        Image(painterResource(grammarArt.getValue(label)), label,
+                            Modifier.padding(start = start, end = end).size(26.dp, 22.dp))
                     }
                 }
                 explanation?.let {
