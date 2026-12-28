@@ -67,10 +67,7 @@ class LetterWallpaper : WallpaperService() {
         watch = LockVocabulary.watch { updated ->
             val first = decks == null
             decks = updated
-            if (first) {
-                if (cycle.turn >= 0) LockLetters.show(updated.at(cycle.turn))
-                active.forEach { it.onDecksReady() }
-            }
+            if (first) active.forEach { it.onDecksReady() }
         }
     }
 
@@ -89,7 +86,6 @@ class LetterWallpaper : WallpaperService() {
         val last = cycle.turn
         val example = cycle.locked(available)
         if (cycle.turn != last) prefs.edit().putLong("turn", cycle.turn).putBoolean("ready", false).apply()
-        LockLetters.show(example)
         return example
     }
 
@@ -145,7 +141,6 @@ class LetterWallpaper : WallpaperService() {
                 watch = null
                 decks = null
                 LockVocabulary.detached()
-                LockLetters.show(null)
             }
         }
 

@@ -186,6 +186,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — The last lock screen word stays on the wallpaper.
+Home has no shortcut or popup for it. Ask and its mic fill the space
+beside Sketchpad, or the entire row when the pencil is hidden.
+
 2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.
 The 8 dp gap matches the space between Ask and its buttons.
@@ -195,7 +199,6 @@ keeps the date at the top and gives the last app the full row.
 Hidden and private apps stay out. Without a previous app, the shortcut
 is absent. A transient Google Scene Viewer activity counts as neither
 a previous app nor a visit for drawer ranking. Google Search still counts.
-Ask, dictation, letter help and Sketchpad stay in their row.
 
 2026-12-28 — Home review, drawer word cards and wallpaper descriptions
 omit language labels. Home reserves room for the tools so revealing
@@ -249,7 +252,7 @@ lists independently of home review filters and dates. Arabic (28) and
 Hindi (46) each cycle through the whole alphabet deck. With saved words
 in that language, every other turn draws from its Learning list. Without
 them all its turns practice letters. The highlight includes vowel marks
-and conjuncts. On the wallpaper and in help, the matching sound
+and conjuncts. On the wallpaper, the matching sound
 shares the letter's color. Brackets mark that span in the alphabet
 examples and the offline guides built by `scripts/alphabet-readings.py`.
 They never appear in the displayed text. Unaligned readings stay neutral. A connected list with no Chinese or Japanese
@@ -269,22 +272,15 @@ together when the dictionary cannot split them. To rebuild the alignment
 and KANJIDIC2 gloss asset, see `scripts/letter-readings.py` and
 `app/src/main/assets/licenses/letter-readings.txt`.
 
-LetterArt and LetterHelp use the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),
+LetterArt uses the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),
 [Hind](https://github.com/google/fonts/tree/main/ofl/hind),
 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)
 and [Yuji Syuku](https://github.com/google/fonts/tree/main/ofl/yujisyuku).
 OFL notices ship in `app/src/main/assets/licenses`. The two brush fonts
 include their full character sets for words added after installation.
 
-Home can read the last example from LockLetters.current. Previews do not
-publish a letter or move the sequence.
-
-After unlock, tap the letter beside Ask to revisit the last example,
-see its sound and hear the word with Launcher’s usual speech service.
-For Chinese and Japanese the card pairs each character with its reading in the word
-and a short gloss. The wallpaper leaves room above the system sensor
-and keeps the glosses on the card. There is no button without an
-example and no effect on grades.
+The wallpaper leaves room above the system sensor. Previews do not
+move the sequence. Lock screen examples have no effect on grades.
 
 2026-12-27 — Home shows Chinese and Japanese words in large type with
 readings in place of the language label. Home puts tone-marked

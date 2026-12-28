@@ -341,7 +341,6 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
             ContinueStrip(showDate = !showClock, resumed = resumed, onLaunch = onLaunch)
             LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses) {
-                if (!canDraw) LetterHelp()
                 if (showSketchpad) {
                     IconAction(
                         icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,

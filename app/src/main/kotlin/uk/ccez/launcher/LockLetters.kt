@@ -1,8 +1,5 @@
 package uk.ccez.launcher
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-
 /** Reading and character gloss in this compound. Use the same palette as ccez-lang. */
 enum class Tone(val ink: Int) {
     First(0xffff7070.toInt()), Second(0xffffb547.toInt()), Third(0xff63d471.toInt()),
@@ -52,13 +49,3 @@ internal fun alphabetLetter(
 
 internal val LockLetter.focusInk: Int?
     get() = (parts.firstOrNull { it.reading.isNotEmpty() } ?: parts.firstOrNull())?.ink
-
-/** Home can offer help with the example actually shown on the lock screen. */
-object LockLetters {
-    private val shown = MutableStateFlow<LockLetter?>(null)
-    val current = shown.asStateFlow()
-
-    internal fun show(example: LockLetter?) {
-        shown.value = example
-    }
-}

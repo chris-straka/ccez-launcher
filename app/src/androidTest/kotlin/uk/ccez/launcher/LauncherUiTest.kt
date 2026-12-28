@@ -21,6 +21,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -43,20 +44,25 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun lockExampleIsOptionalAndDoesNotGrade() {
-        val before = Today.reviewed.value
-        rule.onNodeWithTag("letter-help").assertDoesNotExist()
+    @Test fun askUsesAllSpaceBesideSketchpad() {
+        val settings = App.instance.settings
+        val draw = settings.bool("home.draw")
+        fun micRight() = rule.onNodeWithContentDescription("Dictate a question")
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.right
         try {
-            LockLetters.show(LockLetter("hi", "ण", "ṇa", "गणित", "णि", "gaṇit", "math"))
-            rule.onNodeWithTag("letter-help").performClick()
-            rule.onNodeWithText("गणित").assertIsDisplayed()
-            rule.onNodeWithText("ṇa").assertIsDisplayed()
-            rule.onNodeWithContentDescription("Hear word").assertIsDisplayed()
-            assertEquals(before, Today.reviewed.value)
+            settings.set("home.draw", "true")
+            val pencil = rule.onNodeWithTag("sketchpad").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val field = rule.onNodeWithTag("llm-ask").assertIsDisplayed()
+            val width = field.fetchSemanticsNode().boundsInRoot.width
+            val gap = with(rule.density) { 8.dp.toPx() }
+            assertEquals(gap, pencil.left - micRight(), 1f)
+            settings.set("home.draw", "false")
+            rule.onNodeWithTag("sketchpad").assertDoesNotExist()
+            assertEquals(pencil.right, micRight(), 1f)
+            assertEquals(width + pencil.width + gap, field.fetchSemanticsNode().boundsInRoot.width, 1f)
         } finally {
-            LockLetters.show(null)
+            settings.set("home.draw", draw.toString())
         }
-        rule.onNodeWithTag("letter-help").assertDoesNotExist()
     }
 
     @Test fun homeShowsClockAndPins() {

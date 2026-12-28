@@ -42,7 +42,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to send it, or the × to discard it. The first tap requests microphone
   access. Dictation uses the device language and runs locally through
   Android's on-device recognizer or ccez-whisper.
-- Tap the pencil beside Ask to open **Sketchpad**. Tap the check or go
+- Ask fills the space beside the **Sketchpad** pencil. Tap the pencil
+  to open Sketchpad. Tap the check or go
   Back to return to words. When you leave home, your drawing stays saved
   and review returns. Hold empty space for Settings, where **Sketchpad
   button** hides or shows the pencil.
@@ -73,12 +74,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with their alphabet examples. Once you save words in either
   language, its turns alternate between letters and your words.
   The matching sound in the pronunciation shares the letter's color
-  on the lock screen and in the help card.
+  on the lock screen.
   New words appear after sync. Mark one Known to remove it from
   the personal rotation. The wallpaper works offline from the last sync.
-  After unlocking, tap the character beside Ask to see it again and
-  hear the word. Chinese and Japanese cards explain each character.
-  Seeing or hearing a word here never grades it or moves its review.
+  Lock screen examples stay on the lock screen. Seeing one never
+  grades it or moves its review.
   To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
