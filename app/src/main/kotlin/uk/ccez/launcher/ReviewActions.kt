@@ -75,7 +75,7 @@ internal class Illustration {
     }
 }
 
-/** Poll only while this card is open. The server owns the job and retains
+/** Poll only while word tools are open. The server owns the job and retains
  * the previous example until a replacement is ready. */
 @Composable internal fun rememberIllustration(w: ScreenWord, tools: ReviewTools): Illustration {
     val state = remember(w, tools) { Illustration() }

@@ -123,6 +123,9 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             if (abs(moved.y) > threshold && abs(moved.y) > 2 * abs(moved.x)) {
                 taken = true
                 change.consume()
+            } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
+                // An inline dictionary or picture has started scrolling.
+                break
             }
         }
         if (taken) {
@@ -263,7 +266,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     // Widgets together take at most a quarter of the screen, so the clock,
     // the strips and the pins below them still fit on a phone.
     val widgetCap = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp / 4
-    // Where the Ask panel may go: from under the date (and the day's count)
+    // Where the Ask panel may go: from under the date
     // down to the Continue strip, or the Ask field when there's none; root px.
     var homeTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var underClock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -325,7 +328,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             if (canDraw) {
                 InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
             } else {
-                HomeWordLayer(Modifier.fillMaxSize())
+                HomeWordLayer(Modifier.fillMaxSize(), closeKey = homePresses)
             }
         }
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)

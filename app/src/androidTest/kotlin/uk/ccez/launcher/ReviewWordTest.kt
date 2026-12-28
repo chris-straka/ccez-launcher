@@ -30,7 +30,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uk.ccez.keys.core.Card
 import uk.ccez.keys.core.Grade
+import uk.ccez.keys.core.WordStatus
 import uk.ccez.keys.core.ScreenWord
 
 @RunWith(AndroidJUnit4::class)
@@ -40,6 +42,7 @@ class ReviewWordTest {
     private val ja = ScreenWord("ja", "食べ物", "食べ物", "food", emptyList())
     private val zh = ScreenWord("zh", "好的", "好的", "okay", emptyList())
     private val grades = mutableListOf<Grade>()
+    private val statuses = mutableListOf<WordStatus>()
     private val spoken = mutableListOf<Pair<String, String>>()
     private val ticks = mutableListOf<HapticFeedbackType>()
     private var skips = 0
@@ -59,9 +62,9 @@ class ReviewWordTest {
         assertTrue("Expected ${ink.toUInt().toString(16)} in $text", ink in pixels)
     }
 
-    private fun show(w: ScreenWord, reading: String, loading: Boolean = false) {
+    private fun show(w: ScreenWord, reading: String, loading: Boolean = false, card: Card? = null) {
         val ruby = if (loading) emptyList() else reviewRuby(Words.engine(App.instance), w.lang, w.word, reading)
-        val entry = ReviewEntry(w.meaning, ruby = ruby, loading = loading)
+        val entry = ReviewEntry(w.meaning, card = card, ruby = ruby, loading = loading)
         val feedback = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                 ticks.add(hapticFeedbackType)
@@ -72,7 +75,7 @@ class ReviewWordTest {
                 Box(Modifier.size(348.dp, 310.dp).background(Palette.bg).testTag("review-prompt")
                     .homeSwipes(onUp = { drawer++ }, onDown = { error("Unexpected shade") })) {
                     ReviewWord(w, entry, onRetry = {}, onSkip = { skips++ }, onGrade = { grades.add(it) },
-                        onStatus = { error("Unexpected status change") }, say = { text, lang -> spoken.add(text to lang) })
+                        onStatus = { statuses.add(it) }, say = { text, lang -> spoken.add(text to lang) })
                 }
             }
         }
@@ -94,6 +97,28 @@ class ReviewWordTest {
         assertEquals(listOf(HapticFeedbackType.Confirm), ticks)
     }
 
+    @Test fun wordTapShowsSymbolsAndBrainInPlaceWithoutDictionaryLists() {
+        val prompt = ScreenWord("ja", "練習", "練習", "practice", listOf("tr"))
+        val card = Card(prompt.word, "", "れんしゅう", "", "", listOf("noun, suru verb, transitive"),
+            listOf("practice", "extra dictionary sense"), "", WordStatus.LEARNING)
+        show(prompt, card.reading, card = card)
+        rule.onNodeWithContentDescription("Mark known").assertDoesNotExist()
+        rule.onNodeWithTag("word:ja:練習").performClick()
+        assertEquals(listOf("れんしゅう" to "ja"), spoken)
+        rule.onNodeWithTag("word:ja:練習").assertIsDisplayed()
+        rule.onNodeWithText("practice").assertIsDisplayed()
+        for (label in listOf("noun", "verb", "transitive", "More options")) {
+            rule.onNodeWithContentDescription(label).assertIsDisplayed()
+        }
+        for (text in listOf("noun, suru verb, transitive", "Learning", "Known", "More", "extra dictionary sense")) {
+            rule.onNodeWithText(text).assertDoesNotExist()
+        }
+        capture("review-prompt", "review-symbols.png")
+        rule.onNodeWithContentDescription("Mark known").performClick()
+        assertEquals(listOf(WordStatus.KNOWN), statuses)
+        assertTrue(grades.isEmpty())
+    }
+
     @Test fun japaneseShowsFuriganaAndSpeaksTheDisplayedReadingOnlyOnTap() {
         show(ja, "たべもの")
         rule.onNodeWithText("Japanese").assertDoesNotExist()
@@ -105,15 +130,15 @@ class ReviewWordTest {
         capture("review-prompt", "review-word.png")
         assertTrue(spoken.isEmpty() && ticks.isEmpty())
         rule.onNodeWithTag("word:ja:食べ物").performClick()
-        rule.onNodeWithTag("review-card").assertIsDisplayed()
-        capture("review-card", "review-card.png")
+        rule.onNodeWithContentDescription("Mark known").assertIsDisplayed()
+        capture("review-prompt", "review-tools.png")
         assertEquals(listOf("たべもの" to "ja"), spoken)
         assertEquals(listOf(HapticFeedbackType.VirtualKey), ticks)
         rule.onNodeWithContentDescription("Hear word").performClick()
-        rule.onNodeWithTag("review-head").performClick()
+        rule.onNodeWithTag("word:ja:食べ物").performClick()
         assertEquals(List(3) { "たべもの" to "ja" }, spoken)
         assertEquals(3, ticks.size)
-        rule.onNodeWithContentDescription("Close card").performClick()
+        rule.onNodeWithContentDescription("Close word tools").performClick()
         rule.onNodeWithTag("word:ja:食べ物").assertIsDisplayed()
         assertTrue(grades.isEmpty())
         rule.onNodeWithTag("word:ja:食べ物").performTouchInput { swipeLeft() }
@@ -122,7 +147,7 @@ class ReviewWordTest {
         assertTrue(grades.isEmpty())
     }
 
-    @Test fun adjacentKanjiKeepTheirOwnFuriganaColorsWhenTheCardOpens() {
+    @Test fun adjacentKanjiKeepTheirOwnFuriganaColorsWhenToolsAppear() {
         show(ScreenWord("ja", "学校", "学校", "school", emptyList()), "がっこう")
         assertTrue(furiganaInk(0) != furiganaInk(1))
         fun checkPairs() {
@@ -134,13 +159,13 @@ class ReviewWordTest {
         checkPairs()
         capture("review-prompt", "review-kanji.png")
         rule.onNodeWithTag("word:ja:学校").performClick()
-        rule.onNodeWithTag("review-card").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mark known").assertIsDisplayed()
         checkPairs()
         assertEquals(listOf("がっこう" to "ja"), spoken)
         assertTrue(grades.isEmpty())
     }
 
-    @Test fun chineseShowsPinyinOnHomeAndOnTheCardAndUsesTheSameThreeGrades() {
+    @Test fun chineseKeepsPinyinAndTheSameThreeGradesWhenToolsAppear() {
         show(zh, "hǎo de")
         rule.onNodeWithText("Chinese", useUnmergedTree = true).assertDoesNotExist()
         for ((reading, glyph) in listOf("hǎo" to "好", "de" to "的")) {
@@ -154,7 +179,7 @@ class ReviewWordTest {
         val labels = listOf("Again", "Good", "Easy")
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         rule.onNodeWithTag("word:zh:好的").performClick()
-        rule.onNodeWithTag("review-card").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mark known").assertIsDisplayed()
         rule.onNodeWithText("hǎo", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("de", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(listOf("好的" to "zh"), spoken)

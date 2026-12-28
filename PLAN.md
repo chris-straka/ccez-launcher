@@ -191,16 +191,23 @@ the buttons after the first grade. Swipes wait until the skip or
 drawer threshold before canceling a button tap. A failed grade write
 shows a short error. The Keys review schedule is unchanged.
 
-2026-12-27 — The home review card's ⋮ menu offers Edit translation
+2026-12-27 — Tapping the word speaks it and shows tools inline on
+black. Home keeps one short meaning and one row of grades. No pop-up
+card or More list. Grammar symbols use the core's dictionary labels
+and screen tags, with Tube's artwork plus a cube for nouns and a bolt
+for verbs. Tap the brain to mark Known. The speaker or a second word
+tap replays the reading. Back, × and Home hide the tools.
+
+The ⋮ menu beside the brain offers Edit translation
 and Make a picture. Local edits use the saved headword and language.
 Suggestions use Keys' translation with existing keyring approval or
 the Mac translator. Only Save applies the text. Use automatic translation
-removes the edit. The card reads the Words server's `/stuck` list and
+removes the edit. Launcher reads the Words server's `/stuck` list and
 caches its examples and pictures locally. Only Make a picture and New
 picture post to `/stuck/ask`. An explicit request includes the headword
 and current meaning. The server handles drawing and the shared daily
-limit. The previous picture stays up during generation. Leaving the
-card stops polling. Neither editing nor requesting a picture grades a word.
+limit. The previous picture stays up during generation. Closing
+the tools stops polling. Neither editing nor requesting a picture grades a word.
 
 2026-12-27 — Home uses the Keys core's ordered learning list, the same
 default order as Tube. The first language with eligible words gets two
@@ -264,22 +271,21 @@ and keeps the glosses on the card. There is no button without an
 example and no effect on grades.
 
 2026-12-27 — Home shows Chinese and Japanese words in large type with
-readings in place of the language label. Home and the card put tone-marked
+readings in place of the language label. Home puts tone-marked
 pinyin above each Chinese character and furigana above Japanese kanji.
 Japanese uses the same pink and blue pairs as the lock screen. Only
 an exact spelling and reading match can split a group of adjacent
 kanji. Plain kana stay white and do not advance the colors.
-A tap gives haptic feedback, plays the word and opens a review card. Tap the
-heading or speaker to hear it again. The Keys core supplies the
+A tap gives haptic feedback and plays the word. The Keys core supplies the
 readings through `stripWords` and `rubySplit`. Grades work during a
 dictionary download. Tapping retries a failed background download, as
-does `launcher sync <lang>`. Opening or closing a card never grades.
+does `launcher sync <lang>`. Opening or closing tools never grades.
 
 2026-12-27 — Home opens to word review. One word and meaning at a
-time, with Again, Good and Easy on both home and the card. Their
+time, with Again, Good and Easy on home. Their
 icons are pink, mint and sky blue, with white labels on dark buttons.
-A sideways swipe skips without grading. Tap for the review card,
-hold the word to copy or hold Easy for Known. The Keys core supplies
+A sideways swipe skips without grading. Hold the word to copy or
+hold Easy for Known. The Keys core supplies
 one word through `homeReview`, due words first and then extra practice
 excluding today's grades. `words.count` controls the due batch size for
 app gates and `launcher screen`. Zero turns home review and gates off.

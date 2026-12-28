@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,7 +29,9 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uk.ccez.keys.core.Card
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.WordStatus
 
 @RunWith(AndroidJUnit4::class)
 class ReviewActionsTest {
@@ -77,8 +80,10 @@ class ReviewActionsTest {
             }
         }, ai = { "the moon" })
         rule.setContent {
-            Box(Modifier.size(348.dp, 320.dp).background(Palette.bg)) {
-                ReviewWord(w, ReviewEntry(w.meaning), onRetry = {}, onSkip = { error("Skipped") },
+            Box(Modifier.size(348.dp, 550.dp).background(Palette.bg).testTag("example-home")) {
+                val card = Card(w.word, "", "", "feminine", "la", listOf("noun"),
+                    listOf(w.meaning), "", WordStatus.LEARNING)
+                ReviewWord(w, ReviewEntry(w.meaning, card), onRetry = {}, onSkip = { error("Skipped") },
                     onGrade = { error("Graded") }, onStatus = { error("Changed status") }, say = { _, _ -> }, tools = tools)
             }
         }
@@ -112,7 +117,7 @@ class ReviewActionsTest {
         rule.onNodeWithText("Save").performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
         shown("the moon")
-        rule.onNodeWithContentDescription("Close card").performClick()
+        rule.onNodeWithContentDescription("Close word tools").performClick()
         shown("the moon")
         rule.onNodeWithTag("word:fr:lune").performClick()
         action("Edit translation")
@@ -125,7 +130,7 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         shown("La lune brille.")
         shown("The moon shines.")
-        capture("review-card", "review-picture.png")
+        capture("example-home", "review-picture.png")
         assertEquals("the moon", saved)
         assertEquals(1, posts.get())
         action("New picture")
@@ -133,13 +138,13 @@ class ReviewActionsTest {
         action("Edit translation")
         rule.onNodeWithText("Use automatic translation").performClick()
         shown("moon")
-        rule.onNodeWithContentDescription("Close card").performClick()
+        rule.onNodeWithContentDescription("Close word tools").performClick()
         shown("moon")
         assertEquals(2, posts.get())
         assertEquals(1, downloads.get())
     }
 
-    @Test fun quotaDoesNotResubmitAndKeepsTheCardUsable() {
+    @Test fun quotaDoesNotResubmitAndKeepsTheMenuUsable() {
         show(limited = true)
         action("Make a picture")
         shown("Daily picture limit reached. Queued for tomorrow.")

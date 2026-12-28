@@ -2,7 +2,9 @@ package uk.ccez.launcher
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,8 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -66,7 +68,7 @@ import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
 
 /** Only an explicit answer changes the schedule. */
-@Composable fun HomeWordLayer(modifier: Modifier = Modifier) {
+@Composable fun HomeWordLayer(modifier: Modifier = Modifier, closeKey: Int = 0) {
     val app = App.instance
     val settings by app.settings.version.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -110,7 +112,7 @@ import uk.ccez.keys.core.WordStatus
         var attempt by remember(w) { mutableIntStateOf(0) }
         val entry = rememberReviewEntry(w, attempt)
         ReviewWord(
-            w, entry, onRetry = { attempt++ }, onSkip = { advance() },
+            w, entry, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
             onGrade = { grade -> advance { Words.grade(app, w, grade, app.scope) } },
             onStatus = { status -> advance { Words.setStatus(app, w.lang, w.word, status, app.scope) } },
             say = { text, lang -> Speaker.say(app, text, lang) },
@@ -121,14 +123,14 @@ import uk.ccez.keys.core.WordStatus
 @Composable internal fun ReviewWord(
     w: ScreenWord, entry: ReviewEntry, onRetry: () -> Unit, onSkip: () -> Unit,
     onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
-    tools: ReviewTools = rememberReviewTools(),
+    tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
 ) {
     var correction by remember(w, tools) { mutableStateOf<String?>(null) }
     LaunchedEffect(w, tools) {
         correction = withContext(Dispatchers.IO) { runCatching { tools.correction(w) }.getOrNull() }
     }
-    val meaning = correction ?: entry.meaning
-    var open by remember(w) { mutableStateOf(false) }
+    val meaning = correction ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
+    var open by remember(w, closeKey) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     fun hear() {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
@@ -142,16 +144,11 @@ import uk.ccez.keys.core.WordStatus
         App.instance.getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText("Word", w.word))
     }
-    val known = { onStatus(WordStatus.KNOWN) }
-    if (open) {
-        val close = { open = false }
-        Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            ReviewDetails(w, entry, onRetry, ::hear, ::copy, close, ::grade, onStatus, tools, correction) {
-                correction = it
-            }
-        }
-        return
+    fun status(value: WordStatus) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onStatus(value)
     }
+    BackHandler(enabled = open) { open = false }
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val compact = maxHeight < 226.dp
         val tight = maxHeight < 166.dp
@@ -164,10 +161,23 @@ import uk.ccez.keys.core.WordStatus
                 .padding(horizontal = Look.margin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val illustration = if (open) rememberIllustration(w, tools) else null
+            if (illustration != null) {
+                ReviewToolbar(w, entry, ::hear, ::status, { open = false }) {
+                    ReviewMenu(w, tools, illustration, meaning, correction != null) { correction = it }
+                }
+            }
+            val hasExample = illustration != null && (illustration.hint.line.isNotBlank() ||
+                illustration.hint.picture != null || illustration.notice != null ||
+                illustration.hint.making || illustration.busy)
             Column(
                 Modifier.weight(1f, fill = false)
-                    .combinedClickable(
-                        role = Role.Button, onClickLabel = "Hear word and open card",
+                    .then(if (hasExample) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    Modifier.combinedClickable(
+                        role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and show tools",
                         onClick = {
                             hear()
                             open = true
@@ -175,34 +185,40 @@ import uk.ccez.keys.core.WordStatus
                         },
                         onLongClickLabel = "Copy word", onLongClick = ::copy,
                     )
-                    .testTag("word:${w.lang}:${w.word}")
-                    .padding(vertical = if (compact) 2.dp else 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (!compact && !w.showReadingOnHome) {
-                    val language = remember(w.lang) { Locale.forLanguageTag(w.lang).displayLanguage }
-                    Text(language, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        .testTag("word:${w.lang}:${w.word}")
+                        .padding(vertical = if (compact) 2.dp else 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (!open && !compact && !w.showReadingOnHome) {
+                        val language = remember(w.lang) { Locale.forLanguageTag(w.lang).displayLanguage }
+                        Text(language, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    val size = when {
+                        tight -> 34
+                        compact -> 46
+                        w.showReadingOnHome -> 72
+                        else -> 48
+                    }
+                    if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
+                        ReadingHead(entry.ruby, size, w.lang)
+                    } else {
+                        ReviewHeading(w.shown, size)
+                    }
+                    if (!tight && meaning.isNotBlank()) {
+                        Text(
+                            meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
+                            textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).testTag("review-meaning"),
+                        )
+                    }
                 }
-                val size = when {
-                    tight -> 34
-                    compact -> 46
-                    w.showReadingOnHome -> 72
-                    else -> 48
+                if (open && entry.retry) {
+                    Text("Retry dictionary download", color = Palette.accent,
+                        modifier = Modifier.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
-                    ReadingHead(entry.ruby, size, w.lang)
-                } else {
-                    ReviewHeading(w.shown, size)
-                }
-                if (!tight && meaning.isNotBlank()) {
-                    Text(
-                        meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
-                        textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).testTag("review-meaning"),
-                    )
-                }
+                if (illustration != null) PictureExample(illustration, tools)
             }
-            ReviewGrades(::grade, known, Modifier.padding(top = if (compact) 4.dp else 14.dp))
+            ReviewGrades(::grade, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp))
         }
     }
 }
