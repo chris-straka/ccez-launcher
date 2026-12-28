@@ -118,7 +118,13 @@ import uk.ccez.keys.core.WordStatus
 @Composable internal fun ReviewWord(
     w: ScreenWord, entry: ReviewEntry, onRetry: () -> Unit, onSkip: () -> Unit,
     onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
+    tools: ReviewTools = rememberReviewTools(),
 ) {
+    var correction by remember(w, tools) { mutableStateOf<String?>(null) }
+    LaunchedEffect(w, tools) {
+        correction = withContext(Dispatchers.IO) { runCatching { tools.correction(w) }.getOrNull() }
+    }
+    val meaning = correction ?: entry.meaning
     var open by remember(w) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     fun hear() {
@@ -137,7 +143,9 @@ import uk.ccez.keys.core.WordStatus
     if (open) {
         val close = { open = false }
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            ReviewDetails(w, entry, onRetry, ::hear, ::copy, close, ::grade, onStatus)
+            ReviewDetails(w, entry, onRetry, ::hear, ::copy, close, ::grade, onStatus, tools, correction) {
+                correction = it
+            }
         }
         return
     }
@@ -189,9 +197,9 @@ import uk.ccez.keys.core.WordStatus
                 } else {
                     ReviewHeading(w.shown, size)
                 }
-                if (!tight && entry.meaning.isNotBlank()) {
+                if (!tight && meaning.isNotBlank()) {
                     Text(
-                        entry.meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
+                        meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
                         textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).testTag("review-meaning"),
                     )

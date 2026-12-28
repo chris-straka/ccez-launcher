@@ -186,6 +186,17 @@ isn't installed there.
 
 ## Status
 
+2026-12-27 — The home review card's ⋮ menu offers Edit translation
+and Make a picture. Local edits use the saved headword and language.
+Suggestions use Keys' translation with existing keyring approval or
+the Mac translator. Only Save applies the text. Use automatic translation
+removes the edit. The card reads the Words server's `/stuck` list and
+caches its examples and pictures locally. Only Make a picture and New
+picture post to `/stuck/ask`. An explicit request includes the headword
+and current meaning. The server handles drawing and the shared daily
+limit. The previous picture stays up during generation. Leaving the
+card stops polling. Neither editing nor requesting a picture grades a word.
+
 2026-12-27 — Home uses the Keys core's ordered learning list, the same
 default order as Tube. The first language with eligible words gets two
 turns out of three. Remaining languages take turns in list order on the

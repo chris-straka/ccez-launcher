@@ -141,10 +141,13 @@ internal val ScreenWord.showReadingOnHome: Boolean
 @Composable internal fun ReviewDetails(
     w: ScreenWord, entry: ReviewEntry, onRetry: () -> Unit, hear: () -> Unit, copy: () -> Unit,
     close: () -> Unit, onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit,
+    tools: ReviewTools, correction: String?, onEdit: (String?) -> Unit,
 ) {
+    val illustration = rememberIllustration(w, tools)
+
     val card = entry.card
     var more by remember(w) { mutableStateOf(false) }
-    val meanings = (listOf(entry.meaning) + card?.meanings.orEmpty()).filter { it.isNotBlank() }.distinct()
+    val meanings = (listOfNotNull(correction, entry.meaning) + card?.meanings.orEmpty()).filter { it.isNotBlank() }.distinct()
     val pos = card?.pos.orEmpty().take(2).joinToString(" · ")
     Column(
         Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(12.dp)
@@ -156,6 +159,7 @@ internal val ScreenWord.showReadingOnHome: Boolean
             Text(pos, color = Palette.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 4.dp))
             IconAction(LauncherIcons.Listen, "Hear word", tint = Palette.accent, onClick = hear)
+            ReviewMenu(w, tools, illustration, meanings.firstOrNull().orEmpty(), correction != null, onEdit)
             IconAction(LauncherIcons.Close, "Close card", tint = Palette.label, onClick = close)
         }
         Column(
@@ -196,6 +200,7 @@ internal val ScreenWord.showReadingOnHome: Boolean
                     modifier = Modifier.clickable(onClick = onRetry).padding(vertical = 14.dp))
                 meanings.isEmpty() -> Text("No dictionary entry", color = Palette.dim)
             }
+            PictureExample(illustration, tools)
             FlowRow(
                 Modifier.padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

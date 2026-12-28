@@ -1,0 +1,164 @@
+package uk.ccez.launcher
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uk.ccez.keys.core.ScreenWord
+
+@RunWith(AndroidJUnit4::class)
+class ReviewActionsTest {
+    @get:Rule val rule = createComposeRule()
+    private val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "card-actions").toFile()
+    private val w = ScreenWord("fr", "lune", "la lune", "moon", emptyList())
+    private val posts = AtomicInteger()
+    private val downloads = AtomicInteger()
+    @Volatile private var saved: String? = null
+
+    private fun picture(): ByteArray {
+        val image = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val scene = Canvas(image)
+        scene.drawColor(0xff142141.toInt())
+        paint.color = 0xffffecbf.toInt()
+        scene.drawCircle(370f, 169f, 108f, paint)
+        paint.color = 0xff142141.toInt()
+        scene.drawCircle(415f, 139f, 97f, paint)
+        paint.color = 0xffc7e0ff.toInt()
+        repeat(38) { i ->
+            val x = ((i * 131) % 720).toFloat()
+            if (x !in 250f..500f) scene.drawCircle(x, ((i * 73) % 360).toFloat(), 3f, paint)
+        }
+        return ByteArrayOutputStream().use {
+            image.compress(Bitmap.CompressFormat.JPEG, 92, it)
+            it.toByteArray()
+        }
+    }
+
+    private fun show(limited: Boolean = false, server: String = "https://words.invalid") {
+        val tools = ReviewTools(dir, dir, server, fetch = { url, body ->
+            when {
+                url.endsWith("/stuck/ask") -> {
+                    posts.incrementAndGet()
+                    saved = body!!.getString("meaning")
+                    """{"tomorrow":$limited}""".toByteArray()
+                }
+                url.endsWith("/picture/8") -> { downloads.incrementAndGet(); picture() }
+                url.endsWith("/stuck?target=en") -> {
+                    if (posts.get() == 0) """{"words":[]}""".toByteArray()
+                    else """{"words":[{"word":"lune","lang":"fr","picture":8,
+                        "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
+                }
+                else -> error("Unexpected request")
+            }
+        }, ai = { "the moon" })
+        rule.setContent {
+            Box(Modifier.size(348.dp, 320.dp).background(Palette.bg)) {
+                ReviewWord(w, ReviewEntry(w.meaning), onRetry = {}, onSkip = { error("Skipped") },
+                    onGrade = { error("Graded") }, onStatus = { error("Changed status") }, say = { _, _ -> }, tools = tools)
+            }
+        }
+        rule.onNodeWithTag("word:fr:lune").performClick()
+    }
+
+    private fun action(text: String) {
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText(text).assertIsDisplayed().performClick()
+    }
+
+    private fun shown(text: String) {
+        rule.waitUntil(8_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    private fun capture(tag: String, name: String) {
+        val bitmap = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+        App.instance.filesDir.resolve(name).outputStream().use {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
+    @Test fun saveOnBothFacesCancelRestoreAndMakeANewPictureWithoutGrading() {
+        show()
+        assertEquals(0, posts.get())
+        action("Edit translation")
+        shown("Use “the moon”")
+        capture("translation-editor", "review-edit.png")
+        rule.onNodeWithText("Use “the moon”").performClick()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
+        shown("the moon")
+        rule.onNodeWithContentDescription("Close card").performClick()
+        shown("the moon")
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        action("Edit translation")
+        rule.onNodeWithTag("translation-field").performTextReplacement("discard this")
+        rule.onNodeWithText("Cancel").performClick()
+        shown("the moon")
+        assertEquals(0, posts.get())
+        action("Make a picture")
+        rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+        shown("La lune brille.")
+        shown("The moon shines.")
+        capture("review-card", "review-picture.png")
+        assertEquals("the moon", saved)
+        assertEquals(1, posts.get())
+        action("New picture")
+        rule.waitUntil(8_000) { posts.get() == 2 }
+        action("Edit translation")
+        rule.onNodeWithText("Use automatic translation").performClick()
+        shown("moon")
+        rule.onNodeWithContentDescription("Close card").performClick()
+        shown("moon")
+        assertEquals(2, posts.get())
+        assertEquals(1, downloads.get())
+    }
+
+    @Test fun quotaDoesNotResubmitAndKeepsTheCardUsable() {
+        show(limited = true)
+        action("Make a picture")
+        shown("Daily picture limit reached. Queued for tomorrow.")
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Making a picture…").assertIsDisplayed()
+        assertEquals(1, posts.get())
+    }
+
+    @Test fun offlineEditingNeedsNoWordsServer() {
+        show(server = "")
+        action("Make a picture")
+        shown("Set Words server in Settings")
+        action("Edit translation")
+        rule.onNodeWithTag("translation-field").performTextReplacement("moonlight")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
+        shown("moonlight")
+        assertEquals(0, posts.get())
+    }
+
+    @After fun clean() { dir.deleteRecursively() }
+}

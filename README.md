@@ -19,6 +19,17 @@ An Android home screen built around learning languages (see `PLAN.md`).
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
   downloads vocabulary and review history over adb. Both apps must have
   the same server configured. Local grades upload on the next direct sync.
+- Tap a home word, then **⋮** beside the speaker. **Edit translation**
+  changes the meaning on home and on the card. You can type offline,
+  tap a suggestion, or choose **Use automatic translation** to clear
+  a saved edit. Edits stay in Launcher. Opening the editor asks for a
+  suggestion for the displayed term through Keys if already authorized,
+  otherwise through the configured Words server.
+- **Make a picture** asks the Words server for the same illustrated
+  example that Tube shows. The card shows the sentence, translation
+  and memory hint when available. **New picture** requests a replacement.
+  Pictures share Tube's prepaid allowance of 20 a day. Neither action
+  grades the word.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
   Pause or tap Stop to get a draft. Tap the text to edit it, the arrow
   to send it, or the × to discard it. The first tap requests microphone

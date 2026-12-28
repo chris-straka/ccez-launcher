@@ -1,0 +1,164 @@
+package uk.ccez.launcher
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.text.Normalizer
+import org.json.JSONObject
+import uk.ccez.keys.core.ScreenWord
+
+/** The review heading and its dictionary gloss are in English. The identity
+ * is always the saved headword, never the displayed article or reading. */
+private const val TARGET = "en"
+
+internal data class ReviewHint(
+    val line: String = "",
+    val form: String = "",
+    val translation: String = "",
+    val hook: String = "",
+    val picture: Long? = null,
+    val making: Boolean = false,
+)
+
+private fun canonical(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).lowercase()
+
+internal fun reviewHint(json: JSONObject, lang: String, word: String): ReviewHint {
+    val words = json.getJSONArray("words")
+    val head = canonical(word)
+    for (i in 0 until words.length()) {
+        val row = words.getJSONObject(i)
+        if (row.getString("lang") != lang || canonical(row.getString("word")) != head) continue
+        val note = row.optJSONObject("note")
+        return ReviewHint(
+            line = note?.optString("line").orEmpty(), form = note?.optString("form").orEmpty(),
+            translation = note?.optString("translation").orEmpty(),
+            hook = if (note == null || note.isNull("hook")) "" else note.optString("hook"),
+            picture = row.optLong("picture").takeIf { it > 0 }, making = row.optBoolean("making"),
+        )
+    }
+    return ReviewHint()
+}
+
+internal class ReviewHttpError(val code: Int) : IOException()
+
+private fun request(url: String, body: JSONObject?): ByteArray {
+    val endpoint = URL(url)
+    if (endpoint.protocol !in listOf("https", "http")) throw IOException()
+    val http = endpoint.openConnection() as HttpURLConnection
+    try {
+        http.instanceFollowRedirects = false
+        http.connectTimeout = 5_000
+        http.readTimeout = 18_000
+        if (body != null) {
+            val bytes = body.toString().toByteArray()
+            http.requestMethod = "POST"
+            http.doOutput = true
+            http.setFixedLengthStreamingMode(bytes.size)
+            http.setRequestProperty("Content-Type", "application/json")
+            http.outputStream.use { it.write(bytes) }
+        }
+        if (http.responseCode !in 200..299) throw ReviewHttpError(http.responseCode)
+        return http.inputStream.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(16_384)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                if (out.size() + count > 6 * 1024 * 1024) throw IOException()
+                out.write(buffer, 0, count)
+            }
+            out.toByteArray()
+        }
+    } finally {
+        http.disconnect()
+    }
+}
+
+private fun fileId(key: String) = java.util.Base64.getUrlEncoder().withoutPadding()
+    .encodeToString(MessageDigest.getInstance("SHA-256").digest(key.toByteArray()))
+
+/** Files and calls here run off the main thread. Edits are durable and
+ * device-local, while pictures and examples are a cache of Words. */
+internal class ReviewTools(
+    private val files: File, private val cache: File, private val server: String,
+    private val fetch: (String, JSONObject?) -> ByteArray = ::request,
+    private val ai: (ScreenWord) -> String? = ::suggestWithKeys,
+) {
+    val connected get() = server.isNotBlank()
+    private val folder by lazy { cache.resolve("review/" + fileId(server)) }
+    private val snapshot get() = folder.resolve("hints-$TARGET.json")
+    private fun editFile(w: ScreenWord) = files.resolve("translations/" + fileId("$TARGET\t${w.lang}\t${w.word}"))
+
+    fun edit(w: ScreenWord, text: String?) {
+        val file = editFile(w)
+        if (text != null) writeSafely(file, text.trim().also { require(it.isNotEmpty()) })
+        else java.nio.file.Files.deleteIfExists(file.toPath())
+    }
+
+    fun correction(w: ScreenWord) = editFile(w).takeIf(File::exists)?.readText()
+
+    fun suggest(w: ScreenWord): String? {
+        val answer = runCatching { ai(w) }.getOrNull()
+        if (!answer.isNullOrBlank()) return answer
+        if (!connected) return null
+        val body = JSONObject().put("from", w.lang).put("to", TARGET).put("text", w.shown)
+        return JSONObject(fetch("$server/translate", body).decodeToString()).optString("text").trim().ifBlank { null }
+    }
+
+    fun cached(w: ScreenWord) = runCatching { reviewHint(JSONObject(snapshot.readText()), w.lang, w.word) }.getOrNull()
+
+    fun refresh(w: ScreenWord): ReviewHint {
+        val data = fetch("$server/stuck?target=$TARGET", null).decodeToString()
+        val hint = reviewHint(JSONObject(data), w.lang, w.word)
+        runCatching { writeSafely(snapshot, data) }
+        return hint
+    }
+
+    /** Only the explicit menu action can enqueue a picture. Never retry a POST in a poll. */
+    fun make(w: ScreenWord, meaning: String): Boolean {
+        require(connected && w.lang != TARGET)
+        val data = JSONObject().put("target", TARGET).put("lang", w.lang).put("word", w.word)
+            .put("meaning", meaning).put("line", "")
+        return JSONObject(fetch("$server/stuck/ask", data).decodeToString()).getBoolean("tomorrow")
+    }
+
+    fun picture(id: Long): Bitmap? {
+        val file = folder.resolve("$id.jpg")
+        if (file.exists()) decode(file.readBytes())?.let { return it }
+        val bytes = fetch("$server/stuck/picture/$id", null)
+        val image = decode(bytes) ?: return null
+        runCatching {
+            folder.mkdirs()
+            val tmp = File.createTempFile("hint-", ".part", folder)
+            try {
+                tmp.writeBytes(bytes)
+                tmp.renameTo(file)
+            } finally { tmp.delete() }
+        }
+        return image
+    }
+
+    private fun decode(data: ByteArray): Bitmap? {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true; inSampleSize = 1 }
+        BitmapFactory.decodeByteArray(data, 0, data.size, opts)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 1200) opts.inSampleSize *= 2
+        opts.inJustDecodeBounds = false
+        return BitmapFactory.decodeByteArray(data, 0, data.size, opts)
+    }
+}
+
+/** A fresh suggestion only when the editor opens. No key is stored or
+ * requested through UI. Without an existing approval, try the Mac. */
+private fun suggestWithKeys(w: ScreenWord): String? {
+    val app = App.instance
+    val answer = app.contentResolver.call(Uri.parse("content://uk.ccez.keys.keyring"), "key", "deepseek", null)
+    val key = answer?.takeIf { it.getString("status") == "ok" }?.getString("key") ?: return null
+    return Words.engine(app).translateAi(w.shown, w.lang, TARGET, false, key)
+}
