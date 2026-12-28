@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -51,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.WordStatus
 
 @Composable internal fun rememberReviewTools(): ReviewTools {
     val app = App.instance
@@ -125,17 +127,29 @@ internal class Illustration {
 
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
+    known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
     onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w) { mutableStateOf(false) }
     val pending = illustration.busy || illustration.hint.making
     Box {
-        IconAction(LauncherIcons.Options, "More options", tint = Palette.label) { expanded = true }
+        IconAction(LauncherIcons.Options, "More options", modifier = modifier, tint = Palette.label) { expanded = true }
         DropdownMenu(
             expanded = expanded, onDismissRequest = { expanded = false },
             containerColor = Color(0xFF242424), shape = RoundedCornerShape(18.dp),
         ) {
+            DropdownMenuItem(
+                text = { Text(if (known) "Return to learning" else "Mark known", color = Palette.fg) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.ic_word_brain), null, Modifier.size(21.dp),
+                        tint = if (known) Palette.accent else Color(0xFFFFAEC1))
+                },
+                onClick = {
+                    expanded = false
+                    onStatus(if (known) WordStatus.LEARNING else WordStatus.KNOWN)
+                },
+            )
             DropdownMenuItem(
                 text = { Text("Edit translation", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },

@@ -7,10 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayOutputStream
@@ -79,11 +82,12 @@ class ReviewActionsTest {
                 else -> error("Unexpected request")
             }
         }, ai = { "the moon" })
+        val taps = ReviewTaps()
         rule.setContent {
-            Box(Modifier.size(348.dp, 550.dp).background(Palette.bg).testTag("example-home")) {
+            Box(Modifier.size(348.dp, 550.dp).background(Palette.bg).testTag("example-home").then(taps.watch)) {
                 val card = Card(w.word, "", "", "feminine", "la", listOf("noun"),
                     listOf(w.meaning), "", WordStatus.LEARNING)
-                ReviewWord(w, ReviewEntry(w.meaning, card), onRetry = {}, onSkip = { error("Skipped") },
+                ReviewWord(w, ReviewEntry(w.meaning, card), taps, onRetry = {}, onSkip = { error("Skipped") },
                     onGrade = { error("Graded") }, onStatus = { error("Changed status") }, say = { _, _ -> }, tools = tools)
             }
         }
@@ -117,7 +121,8 @@ class ReviewActionsTest {
         rule.onNodeWithText("Save").performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
         shown("the moon")
-        rule.onNodeWithContentDescription("Close word tools").performClick()
+        rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
+        rule.onNodeWithContentDescription("More options").assertDoesNotExist()
         shown("the moon")
         rule.onNodeWithTag("word:fr:lune").performClick()
         action("Edit translation")
@@ -138,7 +143,8 @@ class ReviewActionsTest {
         action("Edit translation")
         rule.onNodeWithText("Use automatic translation").performClick()
         shown("moon")
-        rule.onNodeWithContentDescription("Close word tools").performClick()
+        rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
+        rule.onNodeWithContentDescription("More options").assertDoesNotExist()
         shown("moon")
         assertEquals(2, posts.get())
         assertEquals(1, downloads.get())

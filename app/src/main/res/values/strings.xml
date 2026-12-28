@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Launcher</string>
     <string name="letter_wallpaper">Lock screen letters</string>
-    <string name="letter_wallpaper_description">A letter or character with a word, reading and meaning in Arabic, Hindi, Chinese or Japanese.</string>
+    <string name="letter_wallpaper_description">A letter or character with a word, reading and meaning.</string>
 </resources>

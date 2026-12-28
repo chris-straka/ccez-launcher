@@ -140,9 +140,9 @@ data class WordHit(val lang: String, val typed: String, val card: Card)
                     )
                 }
             }
-            run {
+            if (card.pos.isNotEmpty()) {
                 Text(
-                    (card.pos.take(2) + hit.lang).joinToString(" · "),
+                    card.pos.take(2).joinToString(" · "),
                     color = Palette.faint, fontSize = 12.sp, letterSpacing = 0.3.sp,
                     maxLines = 1,
                     modifier = Modifier.alignByBaseline().padding(start = 12.dp),

@@ -285,8 +285,10 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     val home = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val empty = remember { arrayOf(Rect.Zero) }
     val lastDrawn = remember(canDraw) { longArrayOf(0L) }
+    val reviewTaps = remember { ReviewTaps() }
     Box(
         Modifier.fillMaxSize().background(Palette.bg)
+            .then(reviewTaps.watch)
             .onGloballyPositioned { homeTop = it.boundsInRoot().top; home[0] = it },
     ) {
     if (canDraw) InkLayer(liveInk, Modifier.fillMaxSize())
@@ -331,7 +333,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             if (canDraw) {
                 InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
             } else {
-                HomeWordLayer(Modifier.fillMaxSize(), closeKey = homePresses)
+                HomeWordLayer(reviewTaps, Modifier.fillMaxSize(), closeKey = homePresses)
             }
         }
         WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)

@@ -8,6 +8,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+// Scene Viewer can briefly resume as Android returns home. It shares the
+// Google app's package, but reopening that package would open Search.
+internal fun isAppVisit(pkg: String, activity: String?): Boolean =
+    pkg != "com.google.android.googlequicksearchbox" || activity != "com.google.android.apps.search.sceneviewer.ViewerActivity"
+
 /**
  * How the drawer ranks apps by use (owner, 2026-12-03: "the apps that I
  * most recently use to hover the top of my app drawer and apps I rarely use
@@ -149,6 +154,7 @@ class AppUse(private val ctx: Context, private val scope: CoroutineScope, privat
                 events.getNextEvent(e)
                 if (e.eventType != android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) continue
                 val pkg = e.packageName ?: continue
+                if (!isAppVisit(pkg, e.className)) continue
                 // One app's screens one after another: one visit.
                 if (pkg != front && pkg != ctx.packageName) UseRank.add(map, pkg, e.timeStamp)
                 front = pkg

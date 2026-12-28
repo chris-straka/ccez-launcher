@@ -6,14 +6,14 @@ An Android home screen built around learning languages (see `PLAN.md`).
   in three go to the first language with words ready. The third cycles
   through the others in study order. Launcher uses the Keys core's
   learning order, which matches Tube's default list. Edits in Tube
-  stay in Tube. Reviews come before extra practice. On home,
+  stay in Tube. Reviews come before extra practice. Home and drawer
+  search omit language labels. On home,
   Chinese words show tone-marked pinyin above the characters
   and Japanese words show furigana above the kanji. Each kanji or group
   shares its reading's color, alternating pink and blue. Plain kana stay
-  white. Tap a word to hear it and reveal its tools above it. Grammar
-  symbols appear on the left when available. The cube means noun and
-  the lightning bolt means verb. Tap the word or speaker to replay it,
-  the brain to mark it Known, or × to hide the tools.
+  white. Tap a word to hear it and reveal its tools above it. Tap again
+  to replay it. Tap a grammar symbol to see its name. The cube means
+  noun and the lightning bolt means verb. Tap elsewhere to hide the tools.
   Choose **Again**, **Good** or **Easy** to grade. Swipe sideways to skip
   without grading. Hold the word to copy it or hold Easy to mark it
   Known. Set **Words server** to the same address as Keys for shared
@@ -21,7 +21,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
   downloads vocabulary and review history over adb. Both apps must have
   the same server configured. Local grades upload on the next direct sync.
-- Tap a home word, then **⋮** beside the brain. **Edit translation**
+- Tap a home word, then **⋮**. Choose the brain, **Mark known**, to
+  take it out of review. **Edit translation**
   changes the short meaning on home. You can type offline,
   tap a suggestion, or choose **Use automatic translation** to clear
   a saved edit. Edits stay in Launcher. Opening the editor asks for a
@@ -33,7 +34,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Pictures share Tube's prepaid allowance of 20 a day. Neither action
   grades the word.
 - With **Clock** off, two bubbles sit above **Ask**. The left shows the
-  weekday and date. Tap the right bubble to reopen the last app.
+  weekday and date. Tap the right bubble with the app icon and name
+  to reopen the last app.
   When the large clock already shows the date, the app gets the full row.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
   Pause or tap Stop to get a draft. Tap the text to edit it, the arrow

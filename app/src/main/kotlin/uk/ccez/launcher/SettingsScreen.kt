@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
                 SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
             item {
-                SettingAction(ctx.getString(R.string.letter_wallpaper), "Arabic, Hindi, Chinese and Japanese", "setting-letters") {
+                SettingAction(ctx.getString(R.string.letter_wallpaper), "", "setting-letters") {
                     chooseLetterWallpaper(ctx)
                 }
             }

@@ -19,6 +19,17 @@ class SizesTest {
         assertTrue(h.all { it == h[0] })
     }
 
+    @Test fun sceneViewerDoesNotReplaceThePreviousAppWithGoogleSearch() {
+        val google = "com.google.android.googlequicksearchbox"
+        val apps = setOf("fr.example.journal", google)
+        fun after(activity: String): String? {
+            val resumed = apps.toList().filter { isAppVisit(it, if (it == google) activity else null) }
+            return LastApp.lastLaunchable(resumed, apps)
+        }
+        assertEquals("fr.example.journal", after("com.google.android.apps.search.sceneviewer.ViewerActivity"))
+        assertEquals(google, after("com.google.android.apps.search.googleapp.GoogleAppActivity"))
+    }
+
     @Test fun continueSkipsWhatIsntInTheDrawer() {
         val drawer = setOf("fr.example.journal", "de.example.karte")
         // Karte, then the Recents screen and a permission dialog came to the front.

@@ -166,12 +166,11 @@ private val shortDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH
                     .clickable(role = Role.Button, onClickLabel = "Reopen app") { onLaunch(entry) }
                     .heightIn(min = Look.field).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 AppIconImage(entry, Modifier.size(25.dp))
-                Text(AppNames.nameFor(entry), color = Palette.fg, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                Text(AppNames.nameFor(entry), color = Palette.fg, fontSize = 15.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(LauncherIcons.Forward, null, Modifier.size(20.dp), tint = Palette.accent)
             }
         }
     }
@@ -215,7 +214,9 @@ object LastApp {
         val resumed = ArrayList<String>()
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
-            if (e.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) resumed.add(e.packageName)
+            if (e.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED && isAppVisit(e.packageName, e.className)) {
+                resumed.add(e.packageName)
+            }
         }
         lastLaunchable(resumed, launchable)
     }.getOrNull()

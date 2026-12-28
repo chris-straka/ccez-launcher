@@ -189,11 +189,19 @@ isn't installed there.
 2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.
 The 8 dp gap matches the space between Ask and its buttons.
-The app's icon, name and arrow share a single button. The date is
+The app's icon and name are centered in one button. The date is
 read-only and refreshes at midnight and on return to home. Clock on
 keeps the date at the top and gives the last app the full row.
 Hidden and private apps stay out. Without a previous app, the shortcut
-is absent. Ask, dictation, letter help and Sketchpad stay in their row.
+is absent. A transient Google Scene Viewer activity counts as neither
+a previous app nor a visit for drawer ranking. Google Search still counts.
+Ask, dictation, letter help and Sketchpad stay in their row.
+
+2026-12-28 — Home review, drawer word cards and wallpaper descriptions
+omit language labels. Home reserves room for the tools so revealing
+them leaves the word in place. Tap the word to play or replay it.
+Tap a grammar symbol for its label. An outside tap hides the tools
+and still reaches the tapped control. Back and Home also hide them.
 
 2026-12-27 — Home no longer displays the daily review count or moves
 the buttons after the first grade. Swipes wait until the skip or
@@ -204,10 +212,9 @@ shows a short error. The Keys review schedule is unchanged.
 black. Home keeps one short meaning and one row of grades. No pop-up
 card or More list. Grammar symbols use the core's dictionary labels
 and screen tags, with Tube's artwork plus a cube for nouns and a bolt
-for verbs. Tap the brain to mark Known. The speaker or a second word
-tap replays the reading. Back, × and Home hide the tools.
+for verbs.
 
-The ⋮ menu beside the brain offers Edit translation
+The ⋮ menu offers Mark known (brain), Edit translation
 and Make a picture. Local edits use the saved headword and language.
 Suggestions use Keys' translation with existing keyring approval or
 the Mac translator. Only Save applies the text. Use automatic translation

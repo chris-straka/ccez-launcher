@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,8 +68,41 @@ import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
 
+/** Observe, never consume. The word and its actions mark their own touches
+ * before the down event bubbles back to home. Other controls still get
+ * their first tap, and scrolling an example isn't a dismissal. */
+internal class ReviewTaps {
+    var dismiss: (() -> Unit)? = null
+    private var hit = false
+
+    val inside = Modifier.pointerInput(this) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            hit = true
+        }
+    }
+
+    val watch = Modifier.pointerInput(this) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val close = dismiss ?: return@awaitEachGesture
+            hit = false
+            awaitPointerEvent(PointerEventPass.Main)
+            if (hit) return@awaitEachGesture
+            while (true) {
+                val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                if (change.id != down.id || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                if (change.changedToUpIgnoreConsumed()) {
+                    close()
+                    break
+                }
+            }
+        }
+    }
+}
+
 /** Only an explicit answer changes the schedule. */
-@Composable fun HomeWordLayer(modifier: Modifier = Modifier, closeKey: Int = 0) {
+@Composable internal fun HomeWordLayer(taps: ReviewTaps, modifier: Modifier = Modifier, closeKey: Int = 0) {
     val app = App.instance
     val settings by app.settings.version.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -112,7 +146,7 @@ import uk.ccez.keys.core.WordStatus
         var attempt by remember(w) { mutableIntStateOf(0) }
         val entry = rememberReviewEntry(w, attempt)
         ReviewWord(
-            w, entry, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
+            w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
             onGrade = { grade -> advance { Words.grade(app, w, grade, app.scope) } },
             onStatus = { status -> advance { Words.setStatus(app, w.lang, w.word, status, app.scope) } },
             say = { text, lang -> Speaker.say(app, text, lang) },
@@ -121,7 +155,7 @@ import uk.ccez.keys.core.WordStatus
 }
 
 @Composable internal fun ReviewWord(
-    w: ScreenWord, entry: ReviewEntry, onRetry: () -> Unit, onSkip: () -> Unit,
+    w: ScreenWord, entry: ReviewEntry, taps: ReviewTaps, onRetry: () -> Unit, onSkip: () -> Unit,
     onGrade: (Grade) -> Unit, onStatus: (WordStatus) -> Unit, say: (String, String) -> Unit,
     tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
 ) {
@@ -149,6 +183,10 @@ import uk.ccez.keys.core.WordStatus
         onStatus(value)
     }
     BackHandler(enabled = open) { open = false }
+    if (open) DisposableEffect(taps, w, closeKey) {
+        taps.dismiss = { open = false }
+        onDispose { taps.dismiss = null }
+    }
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val compact = maxHeight < 226.dp
         val tight = maxHeight < 166.dp
@@ -162,9 +200,11 @@ import uk.ccez.keys.core.WordStatus
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val illustration = if (open) rememberIllustration(w, tools) else null
-            if (illustration != null) {
-                ReviewToolbar(w, entry, ::hear, ::status, { open = false }) {
-                    ReviewMenu(w, tools, illustration, meaning, correction != null) { correction = it }
+            // Keep the same space above the word before and after a tap.
+            Box(Modifier.height(48.dp)) {
+                if (illustration != null) ReviewToolbar(w, entry, taps) {
+                    ReviewMenu(w, tools, illustration, meaning, correction != null,
+                        entry.card?.status == WordStatus.KNOWN, ::status, taps.inside) { correction = it }
                 }
             }
             val hasExample = illustration != null && (illustration.hint.line.isNotBlank() ||
@@ -176,7 +216,7 @@ import uk.ccez.keys.core.WordStatus
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
-                    Modifier.combinedClickable(
+                    taps.inside.combinedClickable(
                         role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and show tools",
                         onClick = {
                             hear()
@@ -189,10 +229,6 @@ import uk.ccez.keys.core.WordStatus
                         .padding(vertical = if (compact) 2.dp else 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (!open && !compact && !w.showReadingOnHome) {
-                        val language = remember(w.lang) { Locale.forLanguageTag(w.lang).displayLanguage }
-                        Text(language, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
-                    }
                     val size = when {
                         tight -> 34
                         compact -> 46
@@ -214,7 +250,7 @@ import uk.ccez.keys.core.WordStatus
                 }
                 if (open && entry.retry) {
                     Text("Retry dictionary download", color = Palette.accent,
-                        modifier = Modifier.clickable(onClick = onRetry).padding(vertical = 10.dp))
+                        modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
                 if (illustration != null) PictureExample(illustration, tools)
             }
