@@ -220,7 +220,7 @@ class HomeGesturesTest {
 
     @Test fun shortSwipesOnTheMicAndPencilOpenBeforeRelease() {
         val travel = with(rule.density) { Offset(8.dp.toPx(), -22.dp.toPx()) }
-        for (button in listOf(rule.onNodeWithContentDescription("Dictate a question"), rule.onNodeWithTag("sketchpad"))) {
+        for (button in listOf(rule.onNodeWithContentDescription("Dictate and send a question"), rule.onNodeWithTag("sketchpad"))) {
             button.assertIsDisplayed().performTouchInput {
                 down(center)
                 moveTo(center + travel, delayMillis = 44)

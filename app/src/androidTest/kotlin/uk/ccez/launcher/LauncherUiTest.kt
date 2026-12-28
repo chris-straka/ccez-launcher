@@ -47,7 +47,7 @@ class LauncherUiTest {
     @Test fun askUsesAllSpaceBesideSketchpad() {
         val settings = App.instance.settings
         val draw = settings.bool("home.draw")
-        fun micRight() = rule.onNodeWithContentDescription("Dictate a question")
+        fun micRight() = rule.onNodeWithContentDescription("Dictate and send a question")
             .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.right
         try {
             settings.set("home.draw", "true")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
@@ -36,7 +37,7 @@ class AskInputTest {
     private lateinit var heard: (String) -> Unit
     private lateinit var update: (VoiceState?) -> Unit
 
-    private fun show() {
+    private fun show(accept: Boolean = true) {
         rule.setContent {
             Box(Modifier.width(348.dp).background(Palette.bg).padding(8.dp)) {
                 AskInput(homePresses = homes.intValue, newMic = { _, state, text ->
@@ -57,12 +58,18 @@ class AskInputTest {
                             state(null)
                         }
                     }
-                }) { sent.add(it) }
+                }) { accept && sent.add(it) }
             }
         }
     }
 
     private fun click(name: String) = rule.onNodeWithContentDescription(name).performClick()
+    private fun assertEmptyInput() {
+        // The merged node also exposes the Ask placeholder as text.
+        val input = rule.onNodeWithTag("llm-ask").assertIsNotFocused().fetchSemanticsNode()
+        assertEquals("", input.config[SemanticsProperties.EditableText].text)
+    }
+
     private fun capture(name: String) {
         val bitmap = rule.onNodeWithTag("ask-strip").captureToImage().asAndroidBitmap()
         App.instance.filesDir.resolve(name).outputStream().use {
@@ -70,48 +77,59 @@ class AskInputTest {
         }
     }
 
-    @Test fun stopProducesAnUnfocusedDraftAndOnlySendAsks() {
+    @Test fun finishWaitsForTheFinalQuestionAndSendsOnce() {
         show()
         rule.onNodeWithTag("llm-ask").assertIsNotFocused()
-        click("Dictate a question")
+        click("Dictate and send a question")
         rule.onNodeWithText("How do I say").assertIsDisplayed()
         rule.onNodeWithTag("llm-ask").assertDoesNotExist()
         capture("ask-listening.png")
-        click("Stop dictation")
+        click("Finish and send question")
         rule.onNodeWithText("Transcribing…").assertIsDisplayed()
-        rule.runOnIdle { heard(question); update(null) }
-        rule.onNodeWithTag("llm-ask").assertIsNotFocused().assertTextEquals(question)
-        capture("ask-draft.png")
         assertTrue(sent.isEmpty())
-        click("Send question")
+        rule.runOnIdle { heard(question); heard(question); update(null) }
+        assertEmptyInput()
         assertEquals(listOf(question), sent)
-        rule.onNodeWithContentDescription("Dictate a question").assertIsDisplayed()
     }
 
-    @Test fun cancelHomeAndDiscardNeverSend() {
+    @Test fun cancelHomeAndFailureIgnoreLateResults() {
         show()
-        click("Dictate a question")
+        click("Dictate and send a question")
         click("Cancel dictation")
-        rule.runOnIdle { assertTrue(!live) }
-        click("Dictate a question")
+        rule.runOnIdle { assertTrue(!live); heard(question) }
+        click("Dictate and send a question")
         rule.runOnIdle { assertTrue(live); homes.intValue++ }
         rule.onNodeWithTag("llm-ask").assertIsNotFocused()
-        rule.runOnIdle { assertTrue(!live) }
-        click("Dictate a question")
-        rule.runOnIdle { heard(question); update(null) }
-        click("Discard draft")
-        rule.onNodeWithContentDescription("Dictate a question").assertIsDisplayed()
+        rule.runOnIdle { assertTrue(!live); heard(question) }
+        click("Dictate and send a question")
+        rule.runOnIdle { update(VoiceState(false, problem = "none")); heard(question) }
+        assertEmptyInput()
         assertTrue(sent.isEmpty())
     }
 
-    @Test fun aPauseFinishesTheDraftAndTypingStillWorks() {
+    @Test fun onlyFinalSpeechSendsOnPauseAndKeyboardInputStillWaits() {
         show()
-        click("Dictate a question")
-        rule.runOnIdle { heard(question); update(null) }
+        click("Dictate and send a question")
+        rule.runOnIdle { heard("  "); update(null) }
+        assertTrue(sent.isEmpty())
+        click("Dictate and send a question")
+        rule.runOnIdle { heard("  $question  "); update(null) }
         rule.onNodeWithTag("llm-ask").assertIsNotFocused().performTextReplacement("After school?")
+        assertEquals(listOf(question), sent)
         click("Send question")
         rule.onNodeWithTag("llm-ask").performTextInput("And before?")
         rule.onNodeWithTag("llm-ask").performImeAction()
-        assertEquals(listOf("After school?", "And before?"), sent)
+        assertEquals(listOf(question, "After school?", "And before?"), sent)
+    }
+
+    @Test fun rejectedQuestionStaysEditableWithoutRetry() {
+        show(accept = false)
+        click("Dictate and send a question")
+        rule.runOnIdle { heard(question); update(null) }
+        rule.onNodeWithTag("llm-ask").assertIsNotFocused().assertTextEquals(question)
+        capture("ask-draft.png")
+        click("Discard draft")
+        rule.onNodeWithContentDescription("Dictate and send a question").assertIsDisplayed()
+        assertTrue(sent.isEmpty())
     }
 }

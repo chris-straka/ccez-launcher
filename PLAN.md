@@ -250,13 +250,14 @@ third. Empty languages drop out. Changes in Tube are private to Tube.
 Only a home review advances the rotation. Grading, the keyboard, app
 gates, dictation and the wallpaper have separate behavior.
 
-2026-12-27 — The microphone inside Ask keeps the keyboard down. Only
-tapping the text opens the keyboard. A pause or Stop leaves a draft for
-editing, discarding or sending. Back, Home and leaving Launcher cancel
-capture. Ask requests microphone permission on the first tap. Android's
+2026-12-28 — The microphone inside Ask keeps the keyboard down. A pause
+or the arrow submits the final transcript once. A rejected question stays
+editable. Tapping the field opens the keyboard, whose dictation settings
+are independent. Cancel, Back, Home and leaving Launcher stop capture.
+Ask requests microphone permission on the first tap. Android's
 on-device recognizer uses the device language. Missing speech packs
 fall back to the local ccez-whisper service, as in Keys. Audio stays
-on the device. Only Send submits the question to ccez-llm.
+on the device. Only the question text goes to ccez-llm.
 
 2026-12-27 — **Lock screen letters** in Settings opens the system live
 wallpaper picker. The optional LetterWallpaper draws one letter, word,

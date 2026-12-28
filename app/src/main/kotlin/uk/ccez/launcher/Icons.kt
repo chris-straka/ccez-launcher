@@ -47,7 +47,6 @@ object LauncherIcons {
         "mic",
         "M9,5a3,3 0,0 1,6 0v6a3,3 0,0 1,-6 0zM5,11h2a5,5 0,0 0,10 0h2a7,7 0,0 1,-6 6.93V22H11v-4.07A7,7 0,0 1,5 11z",
     )
-    val Stop = icon("stop", "M6,6H18V18H6Z")
     val Send = icon("send", "M11,21V7.83L5.41,13.41 4,12 12,4 20,12 18.59,13.41 13,7.83V21Z")
     val Options = icon("options", "M12 3a2 2 0 1 0 .01 0ZM12 10a2 2 0 1 0 .01 0ZM12 17a2 2 0 1 0 .01 0Z")
     val Picture = icon(

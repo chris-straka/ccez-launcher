@@ -41,8 +41,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to reopen the last app.
   When the large clock already shows the date, the app gets the full row.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
-  Pause or tap Stop to get a draft. Tap the text to edit it, the arrow
-  to send it, or the × to discard it. The first tap requests microphone
+  Pause or tap ↑ to finish and send the question. Tap × to cancel.
+  To review before sending, tap the field and type or use the keyboard
+  mic with auto-send off. The first tap on the Ask mic requests microphone
   access. Dictation uses the device language and runs locally through
   Android's on-device recognizer or ccez-whisper.
 - Ask fills the space beside the **Sketchpad** pencil. Tap the pencil

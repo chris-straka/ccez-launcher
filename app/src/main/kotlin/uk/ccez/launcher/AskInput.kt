@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +48,7 @@ import kotlinx.coroutines.delay
 private val MicBlue = Color(0xFF98CFFF)
 private val StopPink = Color(0xFFFFAEC1)
 
-/** Only the text area can focus the IME. Stopping speech produces an editable draft. */
+/** Only the text area can focus the IME. Ask submits its own final speech results. */
 @Composable internal fun AskInput(
     modifier: Modifier = Modifier,
     homePresses: Int = 0,
@@ -66,10 +67,18 @@ private val StopPink = Color(0xFFFFAEC1)
     var voice by remember { mutableStateOf<VoiceState?>(null) }
     var requested by remember { mutableStateOf(false) }
     var granted by remember { mutableStateOf(false) }
-    val mic = remember(ctx) {
-        newMic(ctx.applicationContext, { voice = it }, { draft ->
-            text = draft.trim()
-            dictated = text.isNotEmpty()
+    val sendVoice by rememberUpdatedState<(String) -> Boolean> { !sending && send(it) }
+    val mic = remember(ctx, lifecycle) {
+        newMic(ctx.applicationContext, { voice = it }, onFinal@{ result ->
+            // Consume this capture before dispatch. Edits from the keyboard never take this path.
+            val capture = voice ?: return@onFinal
+            if (capture.problem != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@onFinal
+            voice = null
+            val question = result.trim()
+            if (question.isNotEmpty() && !sendVoice(question)) {
+                text = question
+                dictated = true
+            }
         })
     }
     fun dismissKeyboard() {
@@ -79,8 +88,8 @@ private val StopPink = Color(0xFFFFAEC1)
     fun cancel() {
         requested = false
         granted = false
-        mic.close()
         voice = null
+        mic.close()
     }
     fun beginIfReady() {
         if (!granted || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -100,7 +109,7 @@ private val StopPink = Color(0xFFFFAEC1)
             if (ok) beginIfReady() else voice = VoiceState(false, problem = "mic")
         }
     }
-    DisposableEffect(lifecycle, homePresses) {
+    DisposableEffect(lifecycle, homePresses, mic) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> beginIfReady()
@@ -161,7 +170,7 @@ private val StopPink = Color(0xFFFFAEC1)
                     Text(if (live.listening) "Listening…" else "Transcribing…", color = StopPink,
                         modifier = Modifier.weight(1f), fontSize = Look.bodySize, maxLines = 1)
                     if (live.listening) {
-                        IconAction(LauncherIcons.Stop, "Stop dictation", buttonDisc(StopPink), Palette.bg) { mic.stopListening() }
+                        IconAction(LauncherIcons.Send, "Finish and send question", buttonDisc(StopPink), Palette.bg) { mic.stopListening() }
                     }
                 } else {
                     if (dictated) IconAction(LauncherIcons.Close, "Discard draft") {
@@ -183,7 +192,7 @@ private val StopPink = Color(0xFFFFAEC1)
                         maxLines = if (dictated) 3 else 1,
                     )
                     if (text.isBlank()) {
-                        IconAction(LauncherIcons.Mic, "Dictate a question", tint = MicBlue) {
+                        IconAction(LauncherIcons.Mic, "Dictate and send a question", tint = MicBlue) {
                             dismissKeyboard()
                             if (mic.allowed()) {
                                 granted = true

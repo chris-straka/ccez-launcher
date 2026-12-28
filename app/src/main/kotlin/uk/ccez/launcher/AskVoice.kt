@@ -42,7 +42,7 @@ internal interface AskMic {
     fun close()
 }
 
-/** One utterance. Keep both speech paths local and leave sending to the user. */
+/** Both speech paths run locally. Only a nonempty final transcript may be submitted. */
 internal class AskVoice(
     private val ctx: Context,
     private val onState: (VoiceState?) -> Unit,
@@ -91,7 +91,7 @@ internal class AskVoice(
             override fun onResults(b: Bundle?) {
                 if (recognizer !== r) return
                 val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                val text = t.ifBlank { state?.heard.orEmpty() }.trim()
+                val text = t.trim()
                 if (text.isEmpty()) return problem("none")
                 onText(text)
                 finish()
