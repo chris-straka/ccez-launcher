@@ -177,16 +177,17 @@ isn't installed there.
 
 ## Status
 
-2026-12-29 — Edit translation opens one editor and automatically asks
-for suggested cards. Tap any proposal to edit it in place. Current and
-Suggested switch between drafts without a new request. Typing, offline
-editing, quick corrections and restoring the original remain available.
-Only saving changes the review.
+2026-12-29 — Words prepares and independently checks groups of meanings
+and translated examples for all Learning entries. Launcher downloads
+missing cards after sync and keeps corrections, custom cards and explicit
+restores. The first card uses the existing word schedule. Later meanings
+open one at a time after a grade or Mark meaning known. Mark word known
+retires the full word. Edit cards opens the saved set offline. Original
+cards retain Edit translation and the editable suggestion fallback.
+An existing illustration stays paired with its sentence and matching label.
 
 2026-12-28 — Home uses the reviewed sense for noun articles and grammar
-symbols. Edit translation asks DeepSeek to reason on high about the term
-and the illustrated sentence if present. The suggestion never replaces
-typed text. Home Ask animates while waiting and streaming. It gives light
+symbols. Home Ask animates while waiting and streaming. It gives light
 feedback at the start and on success. An upward swipe on a panel that
 fits opens the drawer. Long threads keep their own scroll gestures.
 

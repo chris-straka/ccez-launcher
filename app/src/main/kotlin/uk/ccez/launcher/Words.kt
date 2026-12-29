@@ -88,6 +88,13 @@ object Words {
                 .onFailure { failed("word-status-failed", it) }
         }
 
+    internal fun retireMeaning(ctx: Context, w: ScreenWord, id: ULong, scope: CoroutineScope) =
+        scope.launch(Dispatchers.IO) {
+            val saved = runCatching { engine(ctx).markHomeMeaningKnown(w.lang, w.word, id) }
+                .onFailure { failed("meaning-known-failed", it) }.getOrDefault(false)
+            if (!saved) notify(ctx, "Couldn’t save this meaning")
+        }
+
     internal class SavedGrade(val answer: HomeGrade, val grade: Grade)
 
     /** The write survives leaving home. Back can arrive before it finishes. */
@@ -96,7 +103,7 @@ object Words {
     ): Deferred<SavedGrade?> =
         scope.async(Dispatchers.IO) {
             val answer = runCatching {
-                if (senseId != null && senseId != 0uL) engine(ctx).gradeHomeSense(word.lang, word.word, senseId, grade, original?.answer)
+                if (senseId != null) engine(ctx).gradeHomeSense(word.lang, word.word, senseId, grade, original?.answer)
                 else if (original == null) engine(ctx).gradeHomeWord(word.lang, word.word, grade)
                 else engine(ctx).correctHomeGrade(original.answer, grade)
             }.onFailure { failed("grade-failed", it) }.getOrNull()

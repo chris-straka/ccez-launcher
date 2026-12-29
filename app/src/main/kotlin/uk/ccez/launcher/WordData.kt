@@ -190,6 +190,16 @@ object WordSync {
             last = System.currentTimeMillis()
             r.onSuccess { n -> app.launcherLog.log("info", "words-sync", "came" to n.toLong()) }
                 .onFailure { app.launcherLog.log("warn", "words-sync-failed", "error" to it.message) }
+            if (r.isSuccess) launch {
+                val server = (app.settings.get("words.server") as String).trim().trimEnd('/')
+                val tools = ReviewTools(app.filesDir, app.cacheDir, server)
+                // A new Learning entry may need a few seconds for verification.
+                // Later regular syncs cover offline devices and longer retries.
+                for (wait in listOf(0L, 15_000L, 45_000L)) {
+                    kotlinx.coroutines.delay(wait)
+                    if (!runCatching { tools.syncCards(e) }.getOrDefault(false)) break
+                }
+            }
             dictionaries(ctx, e)
         }
     }

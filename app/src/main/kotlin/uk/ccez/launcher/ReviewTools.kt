@@ -54,7 +54,7 @@ internal fun reviewHint(json: JSONObject, lang: String, word: String): ReviewHin
 
 internal class ReviewHttpError(val code: Int) : IOException()
 
-private fun request(url: String, body: JSONObject?, key: String? = null): ByteArray {
+private fun request(url: String, body: Any?, key: String? = null): ByteArray {
     val endpoint = URL(url)
     if (endpoint.protocol !in listOf("https", "http")) throw IOException()
     val http = endpoint.openConnection() as HttpURLConnection
@@ -101,7 +101,34 @@ internal class ReviewTools(
     val connected get() = server.isNotBlank()
     private val folder by lazy { cache.resolve("review/" + fileId(server)) }
     private val snapshot get() = folder.resolve("hints-$TARGET.json")
-    private fun editFile(w: ScreenWord) = files.resolve("translations/" + fileId("$TARGET\t${w.lang}\t${w.word}"))
+    private fun editFile(lang: String, word: String) = files.resolve("translations/" + fileId("$TARGET\t$lang\t$word"))
+    private fun editFile(w: ScreenWord) = editFile(w.lang, w.word)
+
+    /** Download ready sets in the background. Empty responses just mean the worker
+     * is still preparing those words. Recheck corrections after the round trip. */
+    fun syncCards(
+        engine: uk.ccez.keys.core.Engine,
+        download: (String, JSONArray) -> ByteArray = { url, query -> request(url, query) },
+    ): Boolean {
+        if (!connected) return false
+        val missing = engine.missingHomeSenses().filterNot { editFile(it.lang, it.word).exists() }
+        var pending = false
+        for (batch in missing.chunked(96)) {
+            val query = JSONArray()
+            val wanted = batch.associateBy { it.lang to it.word }
+            for (w in batch) query.put(JSONObject().put("lang", w.lang).put("word", w.word))
+            val response = JSONArray(download("$server/review/cards", query).decodeToString())
+            val ready = JSONArray()
+            for (i in 0 until response.length()) {
+                val item = response.getJSONObject(i)
+                val w = wanted[item.getString("lang") to item.getString("word")] ?: continue
+                if (!editFile(w.lang, w.word).exists()) ready.put(item)
+            }
+            if (ready.length() > 0) engine.importHomeSenses(ready.toString())
+            if (response.length() < batch.size) pending = true
+        }
+        return pending
+    }
 
     fun edit(w: ScreenWord, text: String?) {
         val file = editFile(w)

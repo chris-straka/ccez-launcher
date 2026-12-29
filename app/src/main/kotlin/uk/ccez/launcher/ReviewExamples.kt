@@ -51,6 +51,7 @@ internal class ExamplePage(val example: HomeExample, w: ScreenWord) {
         line = example.line, translation = example.translation, form = example.form.ifBlank { w.word },
     ), null)
     var id by mutableStateOf<Long?>(null)
+    var shared = false
     var posting by mutableStateOf(false)
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
@@ -82,11 +83,12 @@ internal class Examples(val pages: List<ExamplePage>, val pager: PagerState) {
             val old = withContext(Dispatchers.IO) { tools.cached(w) }
             for (page in examples.pages) {
                 val id = withContext(Dispatchers.IO) { tools.artId(w, sense.meaning, page.example) }
+                val shared = page.example.picture?.toLong() ?: old?.takeIf { it.line == page.example.line }?.picture
+                page.shared = id == null && shared != null
+                page.id = id ?: shared
                 page.cache.picture = withContext(Dispatchers.IO) {
-                    id?.let { tools.cachedPicture(it, exact = true) }
-                        ?: old?.takeIf { it.line == page.example.line }?.picture?.let { tools.cachedPicture(it) }
+                    page.id?.let { tools.cachedPicture(it, exact = !page.shared) }
                 }
-                page.id = id
             }
         }
         examples.ready = true
@@ -97,6 +99,7 @@ internal class Examples(val pages: List<ExamplePage>, val pager: PagerState) {
             if (examples.request == 0 || page.cache.picture != null) return@LaunchedEffect
             page.posting = true
             page.id = null
+            page.shared = false
             page.failed = false
             try {
                 page.id = withContext(Dispatchers.IO) { tools.makeExample(w, sense.meaning, page.example) }
@@ -113,12 +116,13 @@ internal class Examples(val pages: List<ExamplePage>, val pager: PagerState) {
             if (page.posting || !examples.ready || !open || page.failed || page.cache.picture != null) return@LaunchedEffect
             page.loading = true
             try {
-                repeat(60) {
-                    val image = withContext(Dispatchers.IO) { tools.picture(id, exact = true) }
+                load@ for (attempt in 0 until 60) {
+                    val image = withContext(Dispatchers.IO) { tools.picture(id, exact = !page.shared) }
                     if (image != null) {
                         page.cache.picture = image
                         return@LaunchedEffect
                     }
+                    if (page.shared) break@load
                     delay(3_000)
                 }
                 page.failed = true

@@ -69,7 +69,7 @@ import uk.ccez.keys.core.senseTerms
     var showProposal by remember { mutableStateOf(false) }
     var interacted by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    var suggesting by remember { mutableStateOf(true) }
+    var suggesting by remember { mutableStateOf(sense == null) }
     var saving by remember { mutableStateOf(false) }
     var restore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -91,24 +91,16 @@ import uk.ccez.keys.core.senseTerms
             }
             loaded = true
         }
-        val source = current
-        val split = sense != null && source.size > 1
+        // A saved set is already prepared. Opening it is an offline read.
+        if (sense != null) return@LaunchedEffect
         val result = withContext(Dispatchers.IO) {
-            runCatching {
-                tools.suggestSenses(w, gloss, onlyCurrent = split, sentence = if (sense == null) context.line else "")
-            }.getOrNull()
+            runCatching { tools.suggestSenses(w, gloss, sentence = context.line) }.getOrNull()
         }
         suggesting = false
         if (result.isNullOrEmpty()) return@LaunchedEffect
         when {
-            split -> {
-                proposals = source.map { row ->
-                    if (row.id == sense?.id) result.first().copy(id = row.id) else row
-                }
-                recommendation = "New examples for this meaning"
-            }
             result.size == 1 -> {
-                proposals = listOf(result.first().copy(id = sense?.id ?: 0uL))
+                proposals = result
                 recommendation = if (result.first().examples.size > 1) "These fit on one card" else "Keep one card"
             }
             else -> {
@@ -222,7 +214,7 @@ import uk.ccez.keys.core.senseTerms
                             AskWaiting()
                             Text("Suggesting cards…", color = Palette.label, fontSize = 15.sp)
                         }
-                    } else if (proposals.isEmpty() && tools.connected) {
+                    } else if (sense == null && proposals.isEmpty() && tools.connected) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("No suggestions", color = Palette.dim, modifier = Modifier.weight(1f))
                             TextButton(enabled = !saving, onClick = { suggesting = true; attempt++ }) {
@@ -305,6 +297,7 @@ import uk.ccez.keys.core.senseTerms
 private fun blankExample() = HomeExample("", "", "", "")
 
 private fun problem(rows: List<HomeSense>): String? {
+    if (rows.all { it.known }) return "Return a meaning to learning first."
     rows.forEachIndexed { index, row ->
         val terms = senseTerms(row.meaning)
         if (terms.isEmpty()) return "Add a meaning for card ${index + 1}."
@@ -343,6 +336,9 @@ private fun problem(rows: List<HomeSense>): String? {
         if (removable) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Card ${index + 1}", color = Palette.fg, fontWeight = FontWeight.Medium,
                 fontSize = 19.sp, modifier = Modifier.weight(1f))
+            if (row.known) TextButton(onClick = { change(row.copy(known = false)) }) {
+                Text("Return to learning", color = Palette.accent)
+            }
             IconAction(LauncherIcons.Delete, "Remove card ${index + 1}", tint = Palette.label, onClick = remove)
         }
         field("Meaning", row.meaning, "Meaning") { text ->
@@ -363,7 +359,8 @@ private fun problem(rows: List<HomeSense>): String? {
                 }
             }
             field("Sentence", example.line, "line-$i") { line ->
-                edit(example.copy(line = line, form = example.form.takeIf { it in line }.orEmpty()))
+                edit(example.copy(line = line, form = example.form.takeIf { it in line }.orEmpty(),
+                    picture = example.picture.takeIf { example.line == line }))
             }
             field("Translation (optional)", example.translation, "translation-$i") {
                 edit(example.copy(translation = it))

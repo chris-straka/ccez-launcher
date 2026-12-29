@@ -28,30 +28,35 @@ An Android home screen built around learning languages (see `PLAN.md`).
   If only your Mac can reach the server, `bun scripts/launcher.ts pull-words`
   downloads vocabulary and review history over adb. Both apps must have
   the same server configured. Local grades upload on the next direct sync.
-- Tap a home word, then **⋮**. Choose the brain, **Mark known**, to
-  take it out of review.
-- **⋮ → Edit translation** automatically suggests cards for the word.
-  Synonyms stay together. Distinct meanings can have separate cards.
-  Tap a suggested card or **Edit** to change meanings, sentences and
-  highlights right there. **Preview** shows your changes. Only **Save card**
-  or **Save cards** changes your deck. On a split word, suggestions
-  update only the meaning you're reviewing.
-- **Current** shows the existing translation or saved examples. You can
-  type while the suggestion loads or work offline. **Suggested** lets
-  you compare the proposal without losing what you typed. For a quick
-  correction, edit the translation and tap **Save**. **Add examples**
-  carries your text into a card draft. Separate synonyms with commas.
-  **Use automatic translation** clears a saved correction. A cached
-  picture's meaning comes next, followed by the dictionary. If a picture
-  downloads while you're reading, its meaning waits for the next reveal.
-  A verb meaning like “it emerges” shows **ressort**, while the noun
-  keeps **le ressort** and its gender.
-- Opening the editor asks DeepSeek for cards with high reasoning using
-  the term, its meaning and any illustrated sentence. Drafts and local
-  short corrections stay on the device. The Words server tries its
-  Command Code plan first, with a DeepSeek key as fallback. If Words
-  is unavailable, Launcher can use an already authorized key from Keys.
-  Ordinary reviews need no AI request.
+- Save a word or phrase to **Learning** in any synced app. Words prepares
+  cards in the background, including for existing Learning entries.
+  Synonyms stay together. Separate everyday meanings get separate cards
+  with short examples and English translations. The first meaning keeps
+  the original review history. After you grade it, the next meaning can
+  appear the following day. Extra meanings have their own local schedules.
+- Tap the word, then **⋮ → Mark meaning known** to skip that meaning and
+  unlock the next one immediately. Holding **Easy** does the same when
+  multiple meanings remain. **Mark word known** retires the whole word
+  across synced apps. Holding **Easy** on the last meaning marks the word
+  known. Both actions leave your grades intact.
+- **⋮ → Edit cards** opens your saved set offline. Tap a card or **Edit**
+  to change meanings, examples and highlights or return a known meaning
+  to learning. Separate synonyms with commas. Tap **Preview**, then
+  **Save card** or **Save cards**. **Restore original card** returns
+  to the shared word and keeps automatic imports off for that entry.
+- Until a set is ready, the original word still works. **Edit translation**
+  lets you correct it immediately or compare **Current** and **Suggested**
+  cards. You can start typing while a suggestion loads. Use **Add examples**
+  to write your own. **Use automatic translation** clears the correction.
+  Sync preserves local corrections and custom cards. A new download takes
+  effect on a future review and leaves the open answer alone.
+- Words sends the saved entry and its language to DeepSeek Flash. A
+  separate call checks meanings and examples. Matching existing art uses
+  the illustrated sentence and translation. The Words server tries its
+  Command Code plan first and can use DeepSeek API credit. Opening
+  **Edit translation** on an original card can also use the term, gloss
+  and illustrated sentence with an authorized key from Keys. Local
+  corrections and drafts stay on the device. Reviewing needs no AI call.
 - Tap the word, then **⋮ → Chat**. Choose a starter question, type
   a message or tap the mic. **Reset** starts fresh on the same word.
   LLM keeps previous conversations in its history. It gets the
@@ -66,11 +71,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   **Make 2 pictures** (the count varies) requests art for the missing
   examples on this card. Each request sends the saved sentence and meaning
   to Words and can spend image credits. Swiping never requests new art.
-- A single group uses the original review history. Split meanings have
-  separate schedules on this device. **⋮ → Edit translation** lets you
-  revise examples or restore the original card and its shared schedule.
-  Marking the word Known takes all its meanings out of review.
-- On an unedited card, **Make a picture** asks the Words server for the same illustrated
+- On an original card, **Make a picture** asks Words for the illustrated
   example that Tube shows. The word and grade buttons stay in place
   as the picture and sentence appear. Tap the example sentence to hear
   it in the language you're studying. Hold a word in the sentence to

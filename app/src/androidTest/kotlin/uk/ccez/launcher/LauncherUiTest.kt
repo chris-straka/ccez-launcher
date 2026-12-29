@@ -267,6 +267,86 @@ class LauncherUiTest {
         }
     }
 
+    @Test fun newLearningCardsArriveOnceAndOnlyTheChosenMeaningRetires() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val tools = ReviewTools(app.filesDir, app.cacheDir, "https://words.invalid")
+        val term = "louer"
+        val corrected = uk.ccez.keys.core.ScreenWord("fr", "soleil", "soleil", "sun", emptyList())
+        val before = Today.reviewed.value
+        val count = app.settings.number("words.count")
+        val learning = uk.ccez.keys.core.WordStatus.LEARNING
+        val data = """[{"lang":"fr","word":"louer","cards":[
+            {"id":0,"meaning":"to rent","examples":[
+            {"line":"Je loue un vélo.","translation":"I rent a bike.","focus":"to rent","form":"loue"},
+            {"line":"Nous louons une maison.","translation":"We rent a house.","focus":"to rent","form":"louons"}]},
+            {"id":0,"meaning":"to praise","examples":[
+            {"line":"Elle loue son courage.","translation":"She praises his courage.","focus":"to praise","form":"loue"},
+            {"line":"On a loué ses efforts.","translation":"His efforts were praised.","focus":"to praise","form":"loué"}]}]}]"""
+        fun capture(name: String) {
+            rule.waitForIdle()
+            val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            app.filesDir.resolve("$name.png").outputStream().use {
+                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        fun visible(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        try {
+            app.settings.set("words.count", "0")
+            app.settingsChanged()
+            rule.waitForIdle()
+            engine.setWordStatus("fr", term, learning)
+            engine.setWordStatus("fr", corrected.word, learning)
+            tools.edit(corrected, "the sun")
+            var pulls = 0
+            tools.syncCards(engine) { url, query ->
+                assertEquals("https://words.invalid/review/cards", url)
+                check(term in query.toString() && corrected.word !in query.toString())
+                pulls++
+                data.toByteArray()
+            }
+            assertEquals(1, pulls)
+            assertEquals(2, engine.homeSenses("fr", term).size)
+            assertEquals("the sun", tools.correction(corrected))
+            tools.syncCards(engine) { _, query ->
+                check(term !in query.toString() && corrected.word !in query.toString())
+                "[]".toByteArray()
+            }
+            engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
+            app.settings.set("words.count", "12")
+            Words.applyWordSettings(app, engine)
+            rule.waitUntil(15_000) { visible("Je loue un vélo.") }
+            val word = rule.onNodeWithTag("word:fr:louer")
+            word.performClick()
+            rule.onNodeWithText("to rent").assertIsDisplayed()
+            rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
+            capture("review-auto")
+            rule.onNodeWithContentDescription("More options").performClick()
+            rule.onNodeWithText("Mark word known").assertIsDisplayed()
+            rule.onNodeWithText("Edit cards").assertIsDisplayed()
+            capture("review-meaning-known")
+            rule.onNodeWithText("Mark meaning known").performClick()
+            rule.waitUntil(10_000) { visible("Elle loue son courage.") }
+            assertEquals(learning, engine.wordStatus("fr", term))
+            assertEquals(listOf(true, false), engine.homeSenses("fr", term).map { it.known })
+            word.performClick()
+            rule.onNodeWithText("to praise").assertIsDisplayed()
+            rule.onNodeWithContentDescription("More options").performClick()
+            rule.onNodeWithText("Mark meaning known").assertDoesNotExist()
+            rule.onNodeWithText("Mark word known").performClick()
+            rule.waitUntil(10_000) { engine.wordStatus("fr", term) == uk.ccez.keys.core.WordStatus.KNOWN }
+            assertEquals(before, Today.reviewed.value)
+        } finally {
+            tools.edit(corrected, null)
+            engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
+            engine.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.NEW)
+            engine.saveHomeSenses("fr", term, emptyList())
+            app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
     @Test fun twoMeaningsOfOneWordHaveSeparateGradesAndBackHistory() {
         val app = App.instance
         val engine = Words.engine(app)

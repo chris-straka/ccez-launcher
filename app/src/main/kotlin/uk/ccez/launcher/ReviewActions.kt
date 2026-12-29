@@ -152,6 +152,7 @@ internal class Illustration(private val cache: ReviewCache) {
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
+    onMeaningKnown: (() -> Unit)?,
     sense: HomeSense?, examples: Examples?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
@@ -163,6 +164,11 @@ internal class Illustration(private val cache: ReviewCache) {
             expanded = expanded, onDismissRequest = { expanded = false },
             containerColor = Color(0xFF242424), shape = RoundedCornerShape(18.dp),
         ) {
+            if (!known && onMeaningKnown != null) DropdownMenuItem(
+                text = { Text("Mark meaning known", color = Palette.fg) },
+                leadingIcon = { Icon(LauncherIcons.Check, null, Modifier.size(21.dp), tint = Color(0xFF8CE6BF)) },
+                onClick = { expanded = false; onMeaningKnown() },
+            )
             DropdownMenuItem(
                 text = { Text(if (known) "Return to learning" else if (sense != null) "Mark word known" else "Mark known", color = Palette.fg) },
                 leadingIcon = {
@@ -175,7 +181,7 @@ internal class Illustration(private val cache: ReviewCache) {
                 },
             )
             DropdownMenuItem(
-                text = { Text("Edit translation", color = Palette.fg) },
+                text = { Text(if (sense == null) "Edit translation" else "Edit cards", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },
                 onClick = { expanded = false; editing = true },
             )

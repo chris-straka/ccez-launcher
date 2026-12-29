@@ -194,24 +194,26 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
             }
             return@Box
         }
-        fun advance(grade: Grade? = null, status: WordStatus? = null) {
+        fun advance(grade: Grade? = null, status: WordStatus? = null, retire: Boolean = false) {
             if (history.getOrNull(history.size - steps) !== previous) return
             if (previous == null && word != current) return
             if (previous != null) {
                 steps = 0
                 // Swiping out or confirming the highlighted answer writes nothing.
-                if (status == null && (grade == null || grade == original?.grade)) return
+                if (!retire && status == null && (grade == null || grade == original?.grade)) return
             }
             val answer = grade?.let { Words.grade(app, w, it, app.scope, original, current.sense?.id) }
-            val write = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
+            val write = if (retire) Words.retireMeaning(app, w, requireNotNull(current.sense).id, app.scope)
+                else answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
             history = when {
                 status != null -> emptyList()
+                retire -> history.filterNot { it.word.sameWord(current) }
                 previous != null -> history.toMutableList().apply { set(index, PreviousWord(current, answer)) }
                 else -> history.takeLast(BACK_STEPS - 1).filterNot { it.word.matches(current) } + PreviousWord(current, answer)
             }
             // A skipped word may already have come around again.
             if (previous != null && word != null) {
-                val affectsLive = if (status == null) current.matches(word) else current.sameWord(word)
+                val affectsLive = if (status == null && !retire) current.matches(word) else current.sameWord(word)
                 if (!affectsLive) return
             }
             word = null
@@ -229,11 +231,13 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
                 onGrade = { advance(grade = it) }, previousGrade = original?.grade,
                 onStatus = { advance(status = it) },
                 sense = current.sense,
+                onMeaningKnown = if (current.otherMeanings) ({ advance(retire = true) }) else null,
                 onCardsSaved = { rows ->
                     // Show the edited card immediately. Drop only stale visits to this headword.
                     history = history.filterNot { it.word.sameWord(current) }
                     steps = 0
-                    word = HomeCard(w, rows.find { it.id == current.sense?.id } ?: rows.firstOrNull())
+                    val active = rows.filterNot { it.known }
+                    word = HomeCard(w, active.find { it.id == current.sense?.id } ?: active.firstOrNull(), active.size > 1)
                 },
                 say = { text, lang -> Speaker.say(app, text, lang) },
             )
@@ -264,6 +268,7 @@ private fun gradeClick(): Boolean = runCatching {
     tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
     previousGrade: Grade? = null,
     clickMotor: () -> Boolean = ::gradeClick,
+    onMeaningKnown: (() -> Unit)? = null,
     sense: HomeSense? = null, onCardsSaved: (List<HomeSense>) -> Unit = {},
 ) {
     var open by remember(w, closeKey) { mutableStateOf(false) }
@@ -353,7 +358,7 @@ private fun gradeClick(): Boolean = runCatching {
                     if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
-                            sense = sense, examples = examples,
+                            sense = sense, examples = examples, onMeaningKnown = onMeaningKnown,
                             onCardsSaved = { rows ->
                                 open = false
                                 onCardsSaved(rows)
@@ -403,7 +408,7 @@ private fun gradeClick(): Boolean = runCatching {
                         )
                     }
                 }
-                ReviewGrades({ grade(it) }, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
+                ReviewGrades({ grade(it) }, onMeaningKnown ?: { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
