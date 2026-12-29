@@ -37,6 +37,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -412,15 +413,27 @@ class ReviewActionsTest {
         examplesHidden()
     }
 
-    @Test fun tapSpeaksTheExampleAndHoldingSelectsWithoutSpeakingOrDismissing() {
+    private fun tapLetter(tag: String, index: Int) {
+        val text = rule.onNodeWithTag(tag, useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val letter = layouts.single().getBoundingBox(index)
+        text.performTouchInput { click(Offset(letter.right - 1f, letter.center.y)) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("lookup-word").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun tapLooksUpAnExampleWordAndHoldingSelectsWithoutSpeakingOrDismissing() {
         val graded = homeWithExample()
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
-        sentence.performTouchInput { click() }
+        tapLetter("example-sentence", 5)
+        rule.onNodeWithTag("lookup-word").assertTextEquals("lune")
+        rule.onNodeWithContentDescription("Close lookup").performClick()
+        rule.onNodeWithContentDescription("Hear sentence").performClick()
         rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
         // Replay after the double-tap window, then start a separate selection.
-        sentence.assertIsDisplayed().performTouchInput { advanceEventTime(600L); click() }
+        rule.onNodeWithContentDescription("Hear sentence").performClick()
         val expected = listOf("lune" to "fr", "La lune brille." to "fr", "La lune brille." to "fr")
         rule.runOnIdle { assertEquals(expected, spoken) }
         sentence.performTouchInput { advanceEventTime(600L); longClick() }
@@ -669,14 +682,24 @@ class ReviewActionsTest {
         val example = HomeExample(line, translation, "prête", word.meaning)
         val sense = HomeSense(0uL, word.meaning, listOf(example))
         val engine = Engine(dir.resolve("manual").path)
+        val dictionary = dir.resolve("fr.tsv.gz")
+        java.util.zip.GZIPOutputStream(dictionary.outputStream()).bufferedWriter().use {
+            it.write("te\t[\"\", [[\"pronoun\",\"\",[\"you\"]]], []]\n")
+            it.write("vélo\t[\"\", [[\"noun\",\"\",[\"bicycle\"]]], []]\n")
+        }
+        engine.installDictionary("fr", dictionary.path)
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, _ ->
             error("Opening a menu must not generate anything")
         }, senseEngine = { engine })
         val taps = ReviewTaps()
         rule.setContent {
             Box(Modifier.fillMaxSize().background(Palette.bg).testTag("alignment").then(taps.watch)) {
-                ReviewWord(word, ReviewEntry(word.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
-                    tools, sense = sense, promptPage = 0)
+                val base = LocalContext.current
+                llm = remember(base) { TestLlm(base) }
+                CompositionLocalProvider(LocalContext provides llm) {
+                    ReviewWord(word, ReviewEntry(word.meaning), taps, {}, { error("Skipped") }, { error("Graded") }, {},
+                        { text, lang -> spoken.add(text to lang) }, tools, sense = sense, promptPage = 0)
+                }
             }
         }
         val wordNode = rule.onNodeWithTag("word:fr:prêter")
@@ -700,6 +723,26 @@ class ReviewActionsTest {
         assertTrue(gloss.bottom <= before[0].top && before[0].bottom <= english.top && english.bottom < before[1].top)
         rule.onNodeWithText("Make a picture").assertDoesNotExist()
         capture("alignment", "review-aligned.png")
+        for (token in listOf("Je", "prête", "mon", "vélo", "te")) {
+            tapLetter("review-context", line.indexOf(token) + token.lastIndex)
+            rule.onNodeWithTag("lookup-word").assertTextEquals(token)
+            if (token == "vélo") shown("bicycle")
+            if (token == "te") break
+            rule.onNodeWithContentDescription("Close lookup").performClick()
+        }
+        shown("you")
+        capture("sentence-word", "review-lookup.png")
+        rule.onNodeWithContentDescription("Hear word").performClick()
+        assertEquals(listOf(line to "fr", "te" to "fr"), spoken)
+        rule.onNodeWithText("Chat").performClick()
+        assertTrue(llm.requests.isEmpty())
+        rule.onNodeWithText("Walk me through the sentence.").performClick()
+        shown("Offline")
+        val question = llm.requests.single().getJSONObject(0).getString("content")
+        assertTrue(question.contains("French flashcard · te") && question.contains(line) && question.contains(translation))
+        assertFalse(question.contains("to lend"))
+        rule.onNodeWithContentDescription("Back to word").performClick()
+        assertEquals(before, anchors())
         tapTranslation()
         examplesHidden()
         assertEquals(before, anchors())
@@ -824,7 +867,7 @@ class ReviewActionsTest {
         rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
         assertEquals(arrows, arrowBounds())
         rule.onNodeWithTag("example-next").performTouchInput { click() }
-        rule.onNodeWithText(second).performTouchInput { click() }
+        rule.onNodeWithContentDescription("Hear sentence").performClick()
         rule.runOnIdle { assertEquals(second to "fr", spoken.last()) }
         shown("Make a picture")
         assertEquals(1, posts.get())

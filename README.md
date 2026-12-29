@@ -17,7 +17,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   sentence for the current meaning and highlights the word as it appears
   there. The headword stays on the front for a single meaning or when
   there’s no usable sentence. Tap the prompt to hear it and reveal
-  the English meaning and example in place. Tap again to replay it.
+  the English meaning and example in place. Use the speaker to replay a sentence.
   Tap a grammar icon for a short
   explanation. Tap elsewhere or go Back to hide the answer and tools.
   **Again**, **Good** and **Easy** work before and after the reveal.
@@ -99,10 +99,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   example needs its own tap. Revealing the card or swiping costs nothing.
   On an original card with a shared example, **⋮ → New illustrated example**
   requests a replacement sentence and picture for both Launcher and Tube.
-- The word and grade buttons stay in place as a picture appears. Tap a
-  visible example sentence to hear it in the language you're studying.
+- After revealing a card, tap a word in its sentence for dictionary
+  meanings, pronunciation and **Chat** about that word in context.
+  The speaker beside **⋮** plays the full sentence.
   Hold a word in the sentence to select it, then drag the handles to
-  select a phrase. While the picture is visible, the review has the whole
+  select a phrase. When a picture appears, the grade buttons stay in
+  place. While the picture is visible, the review has the whole
   home screen. Tap away or press Back to return without grading. Your Ask
   draft stays put.
 - With **Clock** off, two bubbles sit above **Ask**. The left shows the

@@ -188,18 +188,18 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
 }
 
 @Composable internal fun ExamplePages(
-    examples: Examples, taps: ReviewTaps, visible: Boolean, showSource: Boolean, speak: (String) -> Unit,
+    examples: Examples, taps: ReviewTaps, visible: Boolean, showSource: Boolean, actions: SentenceActions,
 ) {
     fun hint(page: ExamplePage) = page.cache.hint.let { if (showSource) it else it.copy(line = "") }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // Hold the tallest page's space so a swipe never moves a grade target.
         if (!visible || examples.pages.size > 1) for (page in examples.pages) {
-            PictureExample(hint(page), taps, false, speak)
+            PictureExample(hint(page), taps, false, actions)
         }
         if (visible) HorizontalPager(state = examples.pager,
             modifier = Modifier.fillMaxWidth().then(taps.inside).testTag("example-pages"),
             pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { i ->
-            PictureExample(hint(examples.pages[i]), taps, true, speak)
+            PictureExample(hint(examples.pages[i]), taps, true, actions)
         }
     }
 }

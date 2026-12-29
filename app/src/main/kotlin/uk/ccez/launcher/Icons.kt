@@ -31,6 +31,8 @@ object LauncherIcons {
             .build()
 
     val Back = icon("back", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
+    val Speaker = icon("speaker", "M3 9h4l5-4v14l-5-4H3zM14 8.5a4 4 0 0 1 0 7v-2.4a2 2 0 0 0 0-2.2z" +
+        "M16 4a9 9 0 0 1 0 16v-2.3a7 7 0 0 0 0-11.4z")
     val Calendar = icon(
         "calendar",
         "M6 2h2v2h8V2h2v2h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1z" +

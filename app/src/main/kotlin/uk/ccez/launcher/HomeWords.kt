@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -310,6 +309,8 @@ private fun gradeClick(): Boolean = runCatching {
     val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
+    var lookup by remember(w, closeKey, open) { mutableStateOf<SentenceWord?>(null) }
+    val sentenceActions = SentenceActions(w.lang, tools, say) { lookup = it }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
     val picture = if (open) cache?.picture else null
     val suggestPicture = sense?.suggestPicture == true && tools.connected && w.lang != "en"
@@ -356,6 +357,13 @@ private fun gradeClick(): Boolean = runCatching {
         open = false
         chat = null
     }
+    lookup?.let { selected ->
+        val focus = examples?.current?.example?.focus.orEmpty().ifBlank { meaning }
+        SentenceWordDialog(selected, sentenceActions, focus, dismiss = { lookup = null }) {
+            lookup = null
+            chat = it
+        }
+    }
     chat?.let { topic ->
         DisposableEffect(taps) {
             taps.chatting = true
@@ -396,6 +404,10 @@ private fun gradeClick(): Boolean = runCatching {
                 // Keep the same space above the word before and after a tap.
                 Box(Modifier.height(48.dp)) {
                     if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
+                        val line = illustration.hint.line
+                        if (line.isNotBlank() && (prompt != null || showExamples)) {
+                            IconAction(LauncherIcons.Speaker, "Hear sentence", taps.inside, Palette.accent) { say(line, w.lang) }
+                        }
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             known = known, thisMeaningOnly = onMeaningKnown != null,
                             examples = examples, suggestPicture = suggestPicture,
@@ -449,7 +461,7 @@ private fun gradeClick(): Boolean = runCatching {
                         val glossText = highlightedMeaning(sense?.meaning ?: meaning,
                             if (showExamples || picture != null) examples?.current?.example?.focus else null)
                         if (prompt != null) {
-                            SentencePrompt(prompt, open, compact, ::hear) {
+                            SentencePrompt(prompt, open, compact, sentenceActions) {
                                 Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,
                                     textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
                             }
@@ -465,13 +477,13 @@ private fun gradeClick(): Boolean = runCatching {
                         }
                     }
                     if (examples != null) {
-                        ExamplePages(examples, taps, open && showExamples, showSource = prompt == null) { say(it, w.lang) }
+                        ExamplePages(examples, taps, open && showExamples, showSource = prompt == null, sentenceActions)
                     } else if (tools.connected) {
                         // Older shared illustrations can arrive late and replace both lines.
                         Box(Modifier.fillMaxWidth().height(112.dp)
                             .verticalScroll(hintScroll, enabled = hintScroll.maxValue > 0)) {
                             cache?.hint?.let { hint ->
-                                PictureExample(hint, taps, open && showExamples) { say(it, w.lang) }
+                                PictureExample(hint, taps, open && showExamples, sentenceActions)
                             }
                         }
                     }
@@ -550,24 +562,24 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
 }
 
 @Composable private fun SentencePrompt(
-    prompt: ReviewHint, open: Boolean, compact: Boolean, hear: () -> Unit, gloss: @Composable () -> Unit,
+    prompt: ReviewHint, open: Boolean, compact: Boolean, actions: SentenceActions, gloss: @Composable () -> Unit,
 ) {
     val sentence = remember(prompt.line, prompt.form) { highlightedSentence(prompt.line, prompt.form) }
     val center = remember(sentence) { mutableStateOf<Float?>(null) }
-    @Composable fun line(modifier: Modifier) {
+    @Composable fun line(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
         Text(
             sentence,
             modifier = modifier.fillMaxWidth().testTag("review-context"),
             autoSize = TextAutoSize.StepBased(16.sp, if (compact) 24.sp else 30.sp, 1.sp),
             lineHeight = 1.23.em, color = Palette.fg, fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-            onTextLayout = { center.value = it.highlightCenter() },
+            onTextLayout = { center.value = it.highlightCenter(); onLayout(it) },
         )
     }
     Layout(content = {
         Box {
             if (open) key(prompt.line) {
-                SelectionContainer { line(Modifier.clickable(onClickLabel = "Hear sentence", onClick = hear)) }
+                SelectableSentence(prompt, actions) { modifier, onLayout -> line(modifier, onLayout) }
             } else line(Modifier)
         }
         gloss()

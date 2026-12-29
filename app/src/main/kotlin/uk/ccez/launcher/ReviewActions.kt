@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -219,9 +219,8 @@ internal class Illustration(private val cache: ReviewCache) {
         modifier = Modifier.padding(vertical = 12.dp).heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
 }
 
-internal fun highlightedSentence(line: String, form: String) = buildAnnotatedString {
+internal fun highlightedSentence(line: String, form: String, start: Int = line.indexOf(form, ignoreCase = true)) = buildAnnotatedString {
     append(line)
-    val start = line.indexOf(form, ignoreCase = true)
     if (start >= 0 && form.isNotEmpty()) {
         addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + form.length)
     }
@@ -241,7 +240,7 @@ internal fun highlightedSentence(line: String, form: String) = buildAnnotatedStr
 internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNotBlank() || hook.isNotBlank()
 
 @Composable internal fun PictureExample(
-    hint: ReviewHint, taps: ReviewTaps, visible: Boolean, speak: (String) -> Unit,
+    hint: ReviewHint, taps: ReviewTaps, visible: Boolean, actions: SentenceActions,
 ) {
     if (!hint.hasExample) return
     // Measure the saved lines on both sides. A hidden answer has no text
@@ -253,13 +252,14 @@ internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNo
     ) {
         if (hint.line.isNotBlank()) {
             val example = highlightedSentence(hint.line, hint.form)
-            @Composable fun sentence(modifier: Modifier) {
+            @Composable fun sentence(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
                 Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
-                    modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight())
+                    onTextLayout = onLayout,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight().then(modifier))
             }
             if (visible) key(hint.line) {
-                SelectionContainer {
-                    sentence(Modifier.testTag("example-sentence").clickable(onClickLabel = "Hear sentence") { speak(hint.line) })
+                SelectableSentence(hint, actions) { modifier, onLayout ->
+                    sentence(modifier.testTag("example-sentence"), onLayout)
                 }
             } else sentence(label)
         }

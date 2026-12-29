@@ -177,6 +177,13 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Edit card opens only the meaning under review. Save card
+updates it by ID and keeps concurrent changes to other meanings.
+View all meanings opens the set, including known cards. A single
+meaning has Manage cards. After reveal, tap a word in a sentence to
+look it up, hear it or ask about it in context. The toolbar speaker
+plays the sentence. Word chat starts with suggestions and no greeting.
+
 2026-12-29 — The short meaning sits above the highlighted word in
 a sentence prompt. English sentences appear as plain text above the
 grade buttons. Words supplies a picture suggestion per meaning from
@@ -203,9 +210,7 @@ sync with the new sets refreshes old automatic cards once. Existing
 meanings keep their schedules and known flags. New splits get new
 local ids. Plain translation overrides and restores remain local.
 
-2026-12-29 — Home shows Edit card for one saved meaning and the saved
-card count for several, including known meanings available to restore.
-Mark known and holding Easy retire the current meaning while others
+2026-12-29 — Mark known and holding Easy retire the current meaning while others
 remain. On the last one they mark the word known across synced apps.
 Make a picture sends the selected sentence
 and its matching gloss to `/stuck/example` once per tap. Swiping and
@@ -257,11 +262,10 @@ The shared word picture stays intact. Chat and sentence audio use the visible ex
 2026-12-28 — A review keeps the word and grades in their original
 positions as the example and picture load. The picture uses the space
 above the word when it fits.
-Tapping the sentence plays the full line in the word's language.
-Holding it selects text without speaking, dismissing or grading.
+Holding the sentence selects text without speaking, dismissing or grading.
 
 2026-12-28 — **Chat** opens a conversation with five starter questions.
-Reset starts a fresh thread and clears the word chat draft.
+The reset icon starts a fresh thread and clears the word chat draft.
 The first question includes the card's language,
 displayed form, reading, meaning and example when available. Opening
 chat alone sends nothing. The learner can check a translation, ask for
