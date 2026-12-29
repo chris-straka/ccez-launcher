@@ -49,6 +49,11 @@ object LauncherIcons {
     )
     val Send = icon("send", "M11,21V7.83L5.41,13.41 4,12 12,4 20,12 18.59,13.41 13,7.83V21Z")
     val Options = icon("options", "M12 3a2 2 0 1 0 .01 0ZM12 10a2 2 0 1 0 .01 0ZM12 17a2 2 0 1 0 .01 0Z")
+    val Chat = icon(
+        "chat",
+        "M5 3H19Q22 3 22 6V15Q22 18 19 18H9L3 22V18Q2 17 2 15V6Q2 3 5 3Z" +
+            "M5 5Q4 5 4 6V15Q4 16 5 16V18.3L8.4 16H19Q20 16 20 15V6Q20 5 19 5ZM7 8H17V10H7ZM7 12H14V14H7Z",
+    )
     val Picture = icon(
         "picture",
         "M5 3H19Q22 3 22 6V18Q22 21 19 21H5Q2 21 2 18V6Q2 3 5 3ZM5 5Q4 5 4 6V18Q4 19 5 19H19Q20 19 20 18V6Q20 5 19 5ZM5 17L9 12L12 15L16 10L20 17ZM8 7a1.75 1.75 0 1 0 .01 0Z",

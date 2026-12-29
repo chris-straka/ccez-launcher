@@ -85,6 +85,7 @@ import uk.ccez.keys.core.WordStatus
 internal class ReviewTaps {
     var dismiss: (() -> Unit)? = null
     var pictureVisible by mutableStateOf(false)
+    var chatting = false
     private var hit = false
 
     val inside = Modifier.pointerInput(this) {
@@ -131,10 +132,14 @@ private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == ot
 
     // Keep the live word and its turn in place while browsing. Register
     // before ReviewWord so Back still closes an open answer first.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+    fun forgetHistory() {
         steps = 0
         history = emptyList()
     }
+    // A microphone permission prompt pauses Home. Keep the selected
+    // card until the chat actually leaves the screen.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (!taps.chatting) forgetHistory() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { forgetHistory() }
     BackHandler(enabled = history.isNotEmpty()) {
         if (steps < history.size) steps++
     }
@@ -147,6 +152,7 @@ private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == ot
             return@LaunchedEffect
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (taps.chatting && word != null) return@repeatOnLifecycle
             WordSync.maybe(app)
             while (true) {
                 val turn = Words.homeTurn
@@ -241,6 +247,7 @@ private fun gradeClick(): Boolean = runCatching {
         correction = withContext(Dispatchers.IO) { runCatching { tools.correction(w) }.getOrNull() }
     }
     var open by remember(w, closeKey) { mutableStateOf(false) }
+    var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
     val illustration = if (open) rememberIllustration(w, tools) else null
     val hint = illustration?.hint
     val picture = hint?.picture?.let { rememberPicture(it, tools) }
@@ -271,7 +278,18 @@ private fun gradeClick(): Boolean = runCatching {
         onStatus(value)
     }
     BackHandler(enabled = open) { open = false }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { open = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (chat == null) open = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        open = false
+        chat = null
+    }
+    chat?.let { topic ->
+        DisposableEffect(taps) {
+            taps.chatting = true
+            onDispose { taps.chatting = false }
+        }
+        WordChat(topic) { chat = null }
+    }
     if (open) DisposableEffect(taps, w, closeKey) {
         taps.dismiss = { open = false }
         onDispose { taps.dismiss = null }
@@ -292,7 +310,9 @@ private fun gradeClick(): Boolean = runCatching {
             Box(Modifier.height(48.dp)) {
                 if (illustration != null) ReviewToolbar(w, entry, taps) {
                     ReviewMenu(w, tools, illustration, meaning, correction != null,
-                        entry.card?.status == WordStatus.KNOWN, ::status, taps.inside) { correction = it }
+                        entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
+                        onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
+                    ) { correction = it }
                 }
             }
             val hasExample = illustration != null && (illustration.hint.line.isNotBlank() ||

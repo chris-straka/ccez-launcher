@@ -180,6 +180,13 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — **Chat about this word** in the review menu opens a
+separate Ask thread. The first question includes the card's language,
+displayed form, reading, meaning and example when available. Opening
+chat alone sends nothing. The learner can check a translation, ask for
+usage, type or dictate. Back returns to the same review and preserves
+its grade, any picture and the Home Ask draft. LLM keeps answered chats.
+
 2026-12-28 — Back on plain home steps through the last three words
 graded or skipped on this visit, most recent first. Browsing leaves grades
 intact. The original grade is highlighted. A sideways swipe or tapping that

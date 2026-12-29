@@ -65,12 +65,14 @@ data class AskTurn(val user: Boolean, val text: String, val cited: List<String> 
 /** The thread's pure rules, tested on the JVM. */
 object AskThread {
     /** What ccez-llm is sent: every finished turn, failed answers left out. */
-    fun messages(turns: List<AskTurn>): String {
+    fun messages(turns: List<AskTurn>, topic: String = ""): String {
         val a = JSONArray()
         for (t in turns) {
             if (t.text.isBlank() || t.failed.isNotEmpty()) continue
             if (!t.user && !t.done) continue
-            a.put(JSONObject().put("role", if (t.user) "user" else "assistant").put("content", t.text))
+            // Keep the card with the first question in LLM history, even on retry.
+            val content = if (t.user && a.length() == 0 && topic.isNotEmpty()) "$topic\n\n${t.text}" else t.text
+            a.put(JSONObject().put("role", if (t.user) "user" else "assistant").put("content", content))
         }
         return a.toString()
     }
@@ -116,13 +118,18 @@ object AskThread {
     fun newId(): String = java.util.UUID.randomUUID().toString()
 }
 
-object Ask {
-    private const val ASK = 1
-    private const val DELTA = 2
-    private const val DONE = 3
-    private const val FAILED = 4
-    /** ccez-llm's service: the release, else a debug build (`.debug`, the emulator's). */
-    private val SERVICES = listOf("studio.ccez.app", "studio.ccez.app.debug").map { ComponentName(it, "studio.ccez.app.AskService") }
+/** Home has one long-lived session. Each word chat owns a separate binding and thread. */
+internal val Ask = AskSession()
+
+internal class AskSession(private val topic: String = "") {
+    private companion object {
+        const val ASK = 1
+        const val DELTA = 2
+        const val DONE = 3
+        const val FAILED = 4
+        /** ccez-llm's service: the release, else a debug build (`.debug`, the emulator's). */
+        val SERVICES = listOf("studio.ccez.app", "studio.ccez.app.debug").map { ComponentName(it, "studio.ccez.app.AskService") }
+    }
 
     val turns = MutableStateFlow<List<AskTurn>>(emptyList())
     /** The thread's id while there is one. */
@@ -225,7 +232,7 @@ object Ask {
         m.data = Bundle().apply {
             putLong("id", asking)
             putString("chat", chat)
-            putString("messages", AskThread.messages(turns.value.dropLast(1)))
+            putString("messages", AskThread.messages(turns.value.dropLast(1), topic))
         }
         runCatching { s.send(m) }.onFailure {
             update { t -> t.copy(failed = "LLM didn't take the question.", done = true) }
@@ -303,8 +310,6 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
         ctx.registerReceiver(off, IntentFilter(Intent.ACTION_SCREEN_OFF))
         onDispose { runCatching { ctx.unregisterReceiver(off) } }
     }
-    val scroll = rememberScrollState()
-    LaunchedEffect(turns.lastOrNull()?.text?.length, turns.size) { scroll.animateScrollTo(scroll.maxValue) }
     Column(
         Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = Look.margin, vertical = 4.dp)
             .clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
@@ -318,40 +323,7 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
             }
             .testTag("ask-panel"),
     ) {
-        Column(
-            // As tall as the answer, up to what's left over the footer.
-            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll)
-                .padding(start = Look.inset, end = Look.inset, top = 12.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            for (t in turns) {
-                if (t.user) {
-                    Text(t.text, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
-                    continue
-                }
-                when {
-                    t.failed.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.failed, color = Palette.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "Retry", color = Palette.accent, fontSize = 15.sp,
-                            modifier = Modifier.clickable { Ask.retry() }.padding(8.dp).testTag("ask-retry"),
-                        )
-                    }
-                    t.text.isEmpty() -> Text("…", color = Palette.dim, fontSize = 16.sp)
-                    else -> Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.testTag("ask-answer"))
-                }
-                if (t.cited.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (u in t.cited.take(3)) {
-                        Text(
-                            AskThread.host(u), color = Palette.accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        AskMessages(turns, Modifier.fillMaxWidth().weight(1f, fill = false), Ask::retry)
         Row(
             Modifier.fillMaxWidth().padding(start = Look.inset - 8.dp, end = 4.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -362,6 +334,45 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             IconAction(LauncherIcons.Close, "Close", Modifier.testTag("ask-close"), tint = Palette.faint) { Ask.clear(ctx, "closed") }
+        }
+    }
+}
+
+@Composable internal fun AskMessages(turns: List<AskTurn>, modifier: Modifier, retry: () -> Unit) {
+    val ctx = LocalContext.current
+    val scroll = rememberScrollState()
+    LaunchedEffect(turns.lastOrNull()?.text?.length, turns.size) { scroll.animateScrollTo(scroll.maxValue) }
+    Column(
+        modifier.verticalScroll(scroll)
+            .padding(start = Look.inset, end = Look.inset, top = 12.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        for (t in turns) {
+            if (t.user) {
+                Text(t.text, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
+                continue
+            }
+            when {
+                t.failed.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.failed, color = Palette.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Retry", color = Palette.accent, fontSize = 15.sp,
+                        modifier = Modifier.clickable { retry() }.padding(8.dp).testTag("ask-retry"),
+                    )
+                }
+                t.text.isEmpty() -> Text("…", color = Palette.dim, fontSize = 16.sp)
+                else -> Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.testTag("ask-answer"))
+            }
+            if (t.cited.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (u in t.cited.take(3)) {
+                    Text(
+                        AskThread.host(u), color = Palette.accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable {
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        },
+                    )
+                }
+            }
         }
     }
 }

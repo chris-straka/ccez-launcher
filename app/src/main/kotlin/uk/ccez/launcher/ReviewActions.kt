@@ -130,7 +130,7 @@ internal class Illustration {
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
-    onEdit: (String?) -> Unit,
+    onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w) { mutableStateOf(false) }
@@ -156,6 +156,11 @@ internal class Illustration {
                 text = { Text("Edit translation", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },
                 onClick = { expanded = false; editing = true },
+            )
+            DropdownMenuItem(
+                text = { Text("Chat about this word", color = Palette.fg) },
+                leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
+                onClick = { expanded = false; onChat() },
             )
             if (w.lang != "en") DropdownMenuItem(
                 text = {

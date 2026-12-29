@@ -91,6 +91,22 @@ class ReviewWordTest {
 
     private var drawer = 0
 
+    @Test fun japaneseChatShowsTheReadingAndBackReturnsToTheSameAnswer() {
+        val word = ScreenWord("ja", "治療", "治療", "treatment", emptyList())
+        show(word, "ちりょう")
+        rule.onNodeWithTag("word:ja:治療").performClick()
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Chat about this word").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("word-chat").assertIsDisplayed()
+        rule.onNodeWithText("Is this translation right?").assertIsDisplayed()
+        capture("word-chat", "review-chat.png")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.onNodeWithTag("word-chat").assertDoesNotExist()
+        rule.onNodeWithText("treatment").assertIsDisplayed()
+        assertTrue(grades.isEmpty() && statuses.isEmpty() && skips == 0)
+    }
+
     @Test fun wordStaysPutAndGrammarExplainsItselfWithoutBlockingOtherTaps() {
         val verb = Card("répercuter", "", "", "", "", listOf("verb"), listOf("to pass on"), "", WordStatus.LEARNING)
         show(ScreenWord("fr", "répercuter", "répercuter", "to pass on", listOf("v")), "", card = verb)

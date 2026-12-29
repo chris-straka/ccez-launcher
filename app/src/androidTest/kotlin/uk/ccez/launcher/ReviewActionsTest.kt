@@ -1,17 +1,28 @@
 package uk.ccez.launcher
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -24,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -31,6 +43,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -168,6 +181,38 @@ class ReviewActionsTest {
         assertEquals(1, posts.get())
     }
 
+    /** Exercise Ask's real Messenger protocol without installing LLM or sending anything off-device. */
+    private class TestLlm(base: Context) : ContextWrapper(base) {
+        val requests = mutableListOf<JSONArray>()
+        val chats = mutableSetOf<String>()
+        var bound = false
+        var available = true
+        private val service = Messenger(object : Handler(Looper.getMainLooper()) {
+            override fun handleMessage(msg: Message) {
+                requests.add(JSONArray(msg.data.getString("messages")))
+                chats.add(msg.data.getString("chat")!!)
+                val reply = Message.obtain(null, if (requests.size == 1) 4 else 3)
+                reply.data.putLong("id", msg.data.getLong("id"))
+                reply.data.putString("text", when (requests.size) {
+                    1 -> "Offline"
+                    2 -> "Yes, la lune means the moon."
+                    else -> "Lune is feminine."
+                })
+                msg.replyTo.send(reply)
+            }
+        })
+        override fun getApplicationContext(): Context = this
+        override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean {
+            if (!available) return false
+            bound = true
+            conn.onServiceConnected(service.component, this.service.binder)
+            return true
+        }
+        override fun unbindService(conn: ServiceConnection) { bound = false }
+    }
+
+    private lateinit var llm: TestLlm
+
     private fun homeWithExample(validPicture: Boolean = true): androidx.compose.runtime.State<Boolean> {
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
             when {
@@ -187,16 +232,73 @@ class ReviewActionsTest {
                 onOpenDrawer = {}, onOpenSettings = {}, onSetHome = {}, onShade = {},
                 onDoubleTap = {}, onLaunch = {}, onMenu = {},
             ) { taps ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (!graded.value) ReviewWord(
-                        w, ReviewEntry(w.meaning, null), taps, onRetry = {}, onSkip = { error("Skipped") },
-                        onGrade = { graded.value = true }, onStatus = { error("Changed status") },
-                        say = { _, _ -> }, tools = tools, clickMotor = { true },
-                    )
+                val base = LocalContext.current
+                llm = remember(base) { TestLlm(base) }
+                CompositionLocalProvider(LocalContext provides llm) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (!graded.value) ReviewWord(
+                            w, ReviewEntry(w.meaning, null), taps, onRetry = {}, onSkip = { error("Skipped") },
+                            onGrade = { graded.value = true }, onStatus = { error("Changed status") },
+                            say = { _, _ -> }, tools = tools, clickMotor = { true },
+                        )
+                    }
                 }
             }
         }
         return graded
+    }
+
+    @Test fun pictureChatKeepsItsContextOnRetryAndFollowUpAndReturnsWithoutGrading() {
+        val graded = homeWithExample()
+        val input = rule.onNodeWithTag("llm-ask")
+        input.performTextReplacement("Unrelated draft")
+        val homeChat = Ask.chat
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        shown("the moon")
+        action("Chat about this word")
+        input.assertIsDisplayed()
+        rule.runOnIdle { assertFalse(llm.bound) }
+        rule.onNodeWithText("Is this translation right?").performClick()
+        shown("Offline")
+        rule.onNodeWithText("Retry").performClick()
+        shown("Yes, la lune means the moon.")
+        input.performTextReplacement("Why la?")
+        input.performImeAction()
+        shown("Lune is feminine.")
+        capture("word-chat", "review-chat-reply.png")
+        rule.runOnIdle {
+            assertEquals(3, llm.requests.size)
+            assertEquals(1, llm.chats.size)
+            assertFalse(homeChat in llm.chats)
+            assertEquals(llm.requests[0].toString(), llm.requests[1].toString())
+            val thread = llm.requests.last()
+            assertEquals(3, thread.length())
+            val question = thread.getJSONObject(0).getString("content")
+            for (part in listOf("la lune", "the moon", "La lune brille.", "The moon shines.", "Is this translation right?")) {
+                assertTrue(question.contains(part))
+            }
+            assertEquals("Why la?", thread.getJSONObject(2).getString("content"))
+        }
+        rule.onNodeWithContentDescription("Back to word").performClick()
+        rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+        rule.runOnIdle { assertFalse(llm.bound) }
+        rule.onNodeWithTag("home").performTouchInput { click(Offset(4f, 4f)) }
+        input.assertTextEquals("Unrelated draft")
+        assertEquals(homeChat, Ask.chat)
+        assertFalse(graded.value)
+    }
+
+    @Test fun missingLlmLeavesTheQuestionEditable() {
+        homeWithExample()
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        shown("the moon")
+        rule.runOnIdle { llm.available = false }
+        action("Chat about this word")
+        val input = rule.onNodeWithTag("llm-ask")
+        input.performTextReplacement("Why la?")
+        rule.onNodeWithContentDescription("Send question").performClick()
+        rule.onNodeWithText("Can’t reach LLM", substring = true).assertIsDisplayed()
+        input.assertTextEquals("Why la?")
     }
 
     @Test fun invalidPictureLeavesTheHomeControlsAvailable() {
