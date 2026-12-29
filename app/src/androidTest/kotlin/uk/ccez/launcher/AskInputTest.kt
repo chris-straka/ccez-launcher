@@ -47,7 +47,8 @@ class AskInputTest {
                         override fun allowed() = true
                         override fun start() {
                             live = true
-                            state(VoiceState(heard = "How do I say", level = 0.65f))
+                            val quiet = listOf(.01f, .02f, .05f, .02f, 0f, .01f, .08f, .03f, .03f, .015f)
+                            state(quiet.fold(VoiceState(heard = "How do I say"), VoiceState::sample))
                         }
                         override fun stopListening() {
                             live = false
@@ -82,9 +83,11 @@ class AskInputTest {
         rule.onNodeWithTag("llm-ask").assertIsNotFocused()
         click("Dictate and send a question")
         rule.onNodeWithText("How do I say").assertIsDisplayed()
+        rule.onNodeWithTag("voice-meter").assertIsDisplayed()
         rule.onNodeWithTag("llm-ask").assertDoesNotExist()
         capture("ask-listening.png")
         click("Finish and send question")
+        rule.onNodeWithTag("voice-meter").assertDoesNotExist()
         rule.onNodeWithText("Transcribing…").assertIsDisplayed()
         assertTrue(sent.isEmpty())
         rule.runOnIdle { heard(question); heard(question); update(null) }

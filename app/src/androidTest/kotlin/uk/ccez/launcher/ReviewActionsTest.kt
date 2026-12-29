@@ -519,9 +519,12 @@ class ReviewActionsTest {
         val input = rule.onNodeWithTag("llm-ask")
         input.performTextReplacement("Unrelated draft")
         val homeChat = Ask.chat
+        val homeSize = rule.onNodeWithTag("home").fetchSemanticsNode().size
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
         action("Chat")
+        val chatSize = rule.onNodeWithTag("word-chat").fetchSemanticsNode().size
+        assertTrue(chatSize.width >= homeSize.width && chatSize.height >= homeSize.height)
         input.assertIsDisplayed()
         rule.onNodeWithText("Reset").assertDoesNotExist()
         rule.onNodeWithText("Want to go through", substring = true).assertDoesNotExist()

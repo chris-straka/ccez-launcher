@@ -14,6 +14,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WhisperAudioTest {
+    @Test fun meterShowsRepeatedQuietSamplesAndLeavesSilenceFlat() {
+        var voice = VoiceState().sample(0f).sample(.02f).sample(.02f)
+        assertEquals(0f, voice.levels.first())
+        assertTrue(voice.levels[1] in 0.2f..0.4f)
+        assertEquals(voice.levels[1], voice.levels[2])
+        assertEquals(voice.levels, voice.preview("words").levels)
+        repeat(50) { voice = voice.sample(2f) }
+        assertEquals(List(VoiceState.METER_BARS) { 1f }, voice.levels)
+        assertEquals(voice, voice.sample(Float.NaN))
+        val stopped = voice.copy(listening = false)
+        assertEquals(stopped, stopped.sample(0f))
+    }
+
     private val audio = WhisperAudio()
     private val quiet = ByteArray(3200)
     private val voiced = ByteArray(3200) { if (it % 2 == 0) 0 else 4 }

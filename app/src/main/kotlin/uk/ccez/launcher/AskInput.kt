@@ -35,7 +35,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -70,6 +72,8 @@ internal class AskDraft {
     send: (String) -> Boolean,
 ) {
     val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    fun tap() = haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -163,7 +167,7 @@ internal class AskDraft {
             if (live != null && (live.listening || live.heard.isNotBlank() || live.problem != null)) {
                 Column(Modifier.fillMaxWidth().background(Palette.cell, shape).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (active && live.listening) VoiceMeter(live.level)
+                    if (active && live.listening) VoiceMeter(live.levels)
                     val message = when (live.problem) {
                         "mic" -> "Allow microphone access in Launcher settings"
                         "none" -> "No speech heard"
@@ -178,14 +182,18 @@ internal class AskDraft {
             Row(Modifier.fillMaxWidth().heightIn(min = Look.field).background(Palette.cell, shape),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
-                    IconAction(LauncherIcons.Close, "Cancel dictation") { cancel() }
+                    IconAction(LauncherIcons.Close, "Cancel dictation") { tap(); cancel() }
                     Text(if (live.listening) "Listening…" else "Transcribing…", color = StopPink,
                         modifier = Modifier.weight(1f), fontSize = Look.bodySize, maxLines = 1)
                     if (live.listening) {
-                        IconAction(LauncherIcons.Send, "Finish and send question", buttonDisc(StopPink), Palette.bg) { mic.stopListening() }
+                        IconAction(LauncherIcons.Send, "Finish and send question", buttonDisc(StopPink), Palette.bg) {
+                            tap()
+                            mic.stopListening()
+                        }
                     }
                 } else {
                     if (dictated) IconAction(LauncherIcons.Close, "Discard draft") {
+                        tap()
                         text = ""
                         dictated = false
                         dismissKeyboard()
@@ -205,6 +213,7 @@ internal class AskDraft {
                     )
                     if (text.isBlank()) {
                         IconAction(LauncherIcons.Mic, "Dictate and send a question", tint = MicBlue) {
+                            tap()
                             dismissKeyboard()
                             if (mic.allowed()) {
                                 granted = true
@@ -237,18 +246,17 @@ private fun buttonDisc(color: Color) =
             .wrapContentHeight(align = Alignment.Bottom, unbounded = true))
 }
 
-@Composable private fun VoiceMeter(level: Float) {
-    val samples = remember { FloatArray(32) }
-    LaunchedEffect(level) {
-        samples.copyInto(samples, 0, 1)
-        samples[samples.lastIndex] = level
-    }
-    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
-        val step = size.width / samples.size
-        for (i in samples.indices) {
-            val x = step * (i + 0.5f)
-            val h = 2.dp.toPx() + (if (i == samples.lastIndex) level else samples[i]) * size.height * 0.36f
-            drawLine(MicBlue, Offset(x, center.y - h), Offset(x, center.y + h), 2.dp.toPx(), StrokeCap.Round)
+@Composable private fun VoiceMeter(levels: List<Float>) {
+    Canvas(Modifier.fillMaxWidth().height(42.dp).testTag("voice-meter")) {
+        // The first syllable appears in the middle and travels outwards.
+        val radius = VoiceState.METER_BARS - 1
+        val step = size.width / (radius * 2 + 1)
+        val stroke = minOf(3.5.dp.toPx(), step * .65f)
+        for (i in -radius..radius) {
+            val level = levels.getOrNull(levels.lastIndex - kotlin.math.abs(i)) ?: 0f
+            val x = center.x + step * i
+            val h = level * (center.y - stroke / 2)
+            drawLine(MicBlue, Offset(x, center.y - h), Offset(x, center.y + h), stroke, StrokeCap.Round)
         }
     }
 }

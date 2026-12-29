@@ -113,8 +113,10 @@ class ReviewWordTest {
         show(word, "ちりょう")
         rule.onNodeWithTag("word:ja:治療").performClick()
         rule.onNodeWithContentDescription("More options").performClick()
+        val beforeChat = ticks.size
         rule.onNodeWithText("Chat").assertIsDisplayed().performClick()
         rule.onNodeWithTag("word-chat").assertIsDisplayed()
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), ticks.drop(beforeChat))
         rule.onNodeWithText("Is this translation right?").assertIsDisplayed()
         capture("word-chat", "review-chat.png")
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()

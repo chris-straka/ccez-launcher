@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -69,20 +73,26 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
 
 @Composable internal fun WordChat(topic: WordTopic, dismiss: () -> Unit) {
     val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val session = remember(topic) { AskSession(topic.context) }
     DisposableEffect(session) { onDispose { session.clear(ctx, "word chat closed") } }
     val turns by session.turns.collectAsState()
     var unavailable by remember(topic) { mutableStateOf(false) }
     fun send(question: String): Boolean {
         val accepted = session.send(ctx, question)
+        if (!accepted) haptics.performHapticFeedback(HapticFeedbackType.Reject)
         unavailable = !accepted
         return accepted
     }
 
     var draftKey by remember(topic) { mutableStateOf(0) }
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight(.84f).padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(28.dp)).background(Color(0xFF151619)).testTag("word-chat")) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        // The dialog owns focus, including while the keyboard changes height.
+        AskFeedback(turns)
+        Column(Modifier.fillMaxSize().background(Palette.bg).testTag("word-chat")
+            .safeDrawingPadding().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 5.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -94,11 +104,15 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 IconAction(LauncherIcons.Refresh, "Reset chat", tint = Palette.accent, onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                     session.clear(ctx, "word chat reset")
                     unavailable = false
                     draftKey++
                 })
-                IconAction(LauncherIcons.Close, "Back to word", tint = Palette.label, onClick = dismiss)
+                IconAction(LauncherIcons.Close, "Back to word", tint = Palette.label) {
+                    haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                    dismiss()
+                }
             }
             Hairline()
             val scroll = rememberScrollState()

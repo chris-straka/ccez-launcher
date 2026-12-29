@@ -333,6 +333,10 @@ private fun gradeClick(): Boolean = runCatching {
         onDispose { taps.pictureVisible = false }
     }
     val haptics = LocalHapticFeedback.current
+    fun startChat(topic: WordTopic) {
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        chat = topic
+    }
     fun hear() {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
         say(prompt?.line ?: entry.spoken(w), w.lang)
@@ -361,7 +365,7 @@ private fun gradeClick(): Boolean = runCatching {
         val focus = examples?.current?.example?.focus.orEmpty().ifBlank { meaning }
         SentenceWordDialog(selected, sentenceActions, focus, dismiss = { lookup = null }) {
             lookup = null
-            chat = it
+            startChat(it)
         }
     }
     chat?.let { topic ->
@@ -417,7 +421,7 @@ private fun gradeClick(): Boolean = runCatching {
                                 open = false
                                 onCardsSaved(rows)
                             },
-                            onChat = { chat = WordTopic(displayed, entry.ruby, meaning, illustration.hint) },
+                            onChat = { startChat(WordTopic(displayed, entry.ruby, meaning, illustration.hint)) },
                         ) { cache.correction = it }
                     }
                 }

@@ -21,6 +21,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.ln1p
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,11 +31,21 @@ import uk.ccez.whisper.IWhisper
 internal data class VoiceState(
     val listening: Boolean = true,
     val heard: String = "",
-    val level: Float = 0f,
+    val levels: List<Float> = emptyList(),
     val problem: String? = null,
 ) {
     fun preview(words: String) =
         if (!listening || problem != null || words.isBlank()) this else copy(heard = words.trim())
+
+    // Sample at capture time, even when two buffers have the same volume.
+    // Log compression is display-only. Never change the audio sent to Whisper.
+    fun sample(level: Float): VoiceState {
+        if (!listening || problem != null || !level.isFinite()) return this
+        val height = ln1p(99f * level.coerceIn(0f, 1f)) / ln1p(99f)
+        return copy(levels = levels.takeLast(METER_BARS - 1) + height)
+    }
+
+    companion object { const val METER_BARS = 21 }
 }
 
 internal interface AskMic {
@@ -116,7 +127,7 @@ internal class AskVoice(
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() { speechStarted = true }
             override fun onRmsChanged(rms: Float) {
-                if (recognizer === r && !stopping) state?.let { set(it.copy(level = (rms / 10f).coerceIn(0f, 1f))) }
+                if (recognizer === r && !stopping) state?.let { set(it.sample(rms / 10f)) }
             }
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() {
@@ -206,7 +217,7 @@ internal class AskVoice(
                 if (!done) {
                     val peak = loudest(buf, n)
                     withContext(Dispatchers.Main) {
-                        if (recording === capture) state?.let { set(it.copy(level = (peak / 8000f).coerceAtMost(1f))) }
+                        if (recording === capture) state?.let { set(it.sample(peak / 8000f)) }
                     }
                 }
                 if (done) {

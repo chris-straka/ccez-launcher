@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Word chat fills the screen. Back returns to the same
+answer. Opening chat, resetting, closing, dictation controls and
+answers give tactile feedback. The meter shows quiet sounds on a
+logarithmic scale and keeps equal samples from consecutive buffers.
+
 2026-12-29 — Tap a word in a revealed sentence and choose Add to
 Learning. The shared core saves its headword and syncs it to Words
 with the sentence as a temporary hint for the first meaning. Words
