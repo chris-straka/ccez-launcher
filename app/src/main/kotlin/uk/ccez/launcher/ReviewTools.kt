@@ -124,7 +124,13 @@ internal class ReviewTools(
         for (batch in missing.chunked(96)) {
             val query = JSONArray()
             val wanted = batch.associateBy { it.lang to it.word }
-            for (w in batch) query.put(JSONObject().put("lang", w.lang).put("word", w.word))
+            for (w in batch) {
+                val item = JSONObject().put("lang", w.lang).put("word", w.word)
+                // Ask for the original server content during the one-time refresh.
+                // No saved sentences, local edits or grades leave the device.
+                if (engine.homeSenses(w.lang, w.word).isNotEmpty()) item.put("refresh", true)
+                query.put(item)
+            }
             val response = JSONArray(download("$server/review/cards", query).decodeToString())
             synchronized(cardWrites) {
                 val ready = JSONArray()
@@ -192,9 +198,11 @@ internal class ReviewTools(
             |Recommend ONE card for synonyms, even when English prefers different verbs for different objects.
             |For example, hindering progress and obstructing traffic can illustrate one sense.
             |Split only for genuinely different meanings that need separate recall. Skip speculative or obscure senses.
-            |Give each card 1 to 3 concise English synonyms without commas, and 2 to 3 different short, natural
-            |${w.lang} sentences using that sense. Show each synonym in context at least once.
-            |Each focus is copied exactly from synonyms. The form must appear verbatim in the line.
+            |Give each card 1 to 3 concise English synonyms without commas. Write just ONE short, natural
+            |${w.lang} sentence per distinct usage. Usually one per card. Interchangeable synonyms share an example.
+            |Add a sentence only for a different use or construction. A different scene or object alone is redundant.
+            |For couverture, teach blanket, book cover and coverage on separate cards with one example each.
+            |Copy each focus exactly from synonyms. Never repeat a focus. The form must appear verbatim in the line.
             |Translate idiomatically using that focus in the right grammatical form. No etymologies.
             |${if (onlyCurrent) "Only the supplied sense is wanted. Return one card for this meaning." else ""}
             |Return ONLY a JSON array, even for one card. Format each object as
@@ -215,15 +223,16 @@ internal class ReviewTools(
                 term
             }
             val notes = row.getJSONArray("examples")
-            require(notes.length() in 1..4)
+            require(notes.length() in 1..terms.size)
+            val used = mutableSetOf<String>()
             val examples = List(notes.length()) { j ->
                 val note = notes.getJSONObject(j)
                 fun field(name: String) = (note.opt(name) as? String)?.trim()?.takeIf { it.isNotBlank() } ?: throw IOException()
                 val example = HomeExample(field("line"), field("translation"), field("form"), field("focus"))
-                require(example.focus in terms && example.form in example.line && sentences.add(example.line.lowercase()))
+                require(example.focus in terms && used.add(example.focus) &&
+                    example.form in example.line && sentences.add(example.line.lowercase()))
                 example
             }
-            require(terms.all { term -> examples.any { it.focus == term } })
             HomeSense(0uL, terms.joinToString(", "), examples)
         }
     }

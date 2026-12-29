@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Generated cards and suggestions use one sentence per
+distinct usage. Interchangeable synonyms share an example. The first
+sync with the new sets refreshes old automatic cards once. Existing
+meanings keep their schedules and known flags. New splits get new
+local ids. Manual edits, corrections and restores remain local.
+
 2026-12-29 — Home shows Edit card for one saved meaning and the saved
 card count for several, including known meanings available to restore.
 Mark known and holding Easy retire the current meaning while others
@@ -209,7 +215,7 @@ The keyboard, dictation and wallpaper keep their own selection rules.
 
 2026-12-29 — Words prepares and independently checks groups of meanings
 and translated examples for all Learning entries. Launcher downloads
-missing cards after sync and keeps corrections, custom cards and explicit
+prepared cards after sync and keeps corrections, custom cards and explicit
 restores. The first card uses the existing word schedule. Later meanings
 open one at a time after a grade or Mark known. Saved cards open
 offline. Original cards retain Edit translation and editable suggestions.

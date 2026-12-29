@@ -320,6 +320,23 @@ class LauncherUiTest {
             tools.syncCards(engine) { _, _ -> data.toByteArray() }
             assertEquals(2, engine.homeSenses("fr", term).size)
             assertEquals("the sun", tools.correction(corrected))
+            // Old automatic cards refresh once, even after a restart. The
+            // server supplies the comparison copy without receiving local edits.
+            val beforeRefresh = engine.homeSenses("fr", term)
+            val upgrade = org.json.JSONArray(data)
+            val item = upgrade.getJSONObject(0)
+            val cards = item.getJSONArray("cards")
+            item.put("usageVersion", 1).put("previous", org.json.JSONArray(cards.toString()))
+            for (i in 0 until cards.length()) cards.getJSONObject(i).getJSONArray("examples").remove(1)
+            tools.syncCards(engine) { _, query ->
+                val request = query.getJSONObject(0)
+                check(request.getBoolean("refresh") && request.getString("word") == term)
+                check(request.length() == 3 && corrected.word !in query.toString())
+                upgrade.toString().toByteArray()
+            }
+            val refreshed = engine.homeSenses("fr", term)
+            assertEquals(beforeRefresh.map { it.id }, refreshed.map { it.id })
+            assertEquals(listOf(1, 1), refreshed.map { it.examples.size })
             tools.syncCards(engine) { _, query ->
                 check(term !in query.toString() && corrected.word !in query.toString())
                 "[]".toByteArray()
@@ -348,6 +365,8 @@ class LauncherUiTest {
             assertEquals(baseline, anchors())
             rule.onNodeWithText("Je loue un vélo.").assertIsDisplayed()
             rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
+            rule.onNodeWithTag("example-count").assertDoesNotExist()
+            rule.onNodeWithTag("example-next").assertDoesNotExist()
             capture("review-examples")
             rule.onNodeWithText("to rent").performClick()
             noExamples()

@@ -32,8 +32,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the same server configured. Local grades upload on the next direct sync.
 - Save a word or phrase to **Learning** in any synced app. Words prepares
   cards in the background, including for existing Learning entries.
-  Synonyms stay together. Separate everyday meanings get separate cards
-  with short examples and English translations. For French, Words checks
+  Synonyms stay together. Each everyday meaning gets a card with one
+  example per distinct usage. Interchangeable translations can share
+  the same sentence. For French, Words checks
   matching Larousse French–English search results when available. Only
   the headword or short phrase goes to DeepSeek Search. This also applies
   to previews in **Edit translation**. The first meaning keeps
@@ -54,7 +55,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   lets you correct it immediately or compare **Current** and **Suggested**
   cards. You can start typing while a suggestion loads. Use **Add examples**
   to write your own. **Use automatic translation** clears the correction.
-  Sync preserves local corrections and custom cards. A new download takes
+  Sync refreshes older automatic examples once while keeping review history,
+  retired meanings, local corrections and custom cards. A new download takes
   effect on a future review and leaves the open answer alone.
 - Words sends the saved entry and its language to DeepSeek Flash. A
   separate call checks meanings and examples. Matching existing art uses
