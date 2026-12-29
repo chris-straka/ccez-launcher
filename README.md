@@ -39,8 +39,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   through Command Code first, with a DeepSeek API key as fallback.
   If Words is unavailable, Launcher can use an already authorized
   DeepSeek key from Keys. Ordinary reviews need no AI request.
-- Tap the word, then **⋮ → Chat about this word**. Pick **Is this
-  translation right?**, type a question or tap the mic. LLM gets the
+- Tap the word, then **⋮ → Chat**. Choose a starter question, type
+  a message or tap the mic. **Reset** starts fresh on the same word.
+  LLM keeps previous conversations in its history. It gets the
   word, its reading, the meaning on the card and any example sentence
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft

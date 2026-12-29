@@ -96,7 +96,7 @@ class ReviewWordTest {
         show(word, "ちりょう")
         rule.onNodeWithTag("word:ja:治療").performClick()
         rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("Chat about this word").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Chat").assertIsDisplayed().performClick()
         rule.onNodeWithTag("word-chat").assertIsDisplayed()
         rule.onNodeWithText("Is this translation right?").assertIsDisplayed()
         capture("word-chat", "review-chat.png")

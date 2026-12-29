@@ -186,8 +186,9 @@ above the word when it fits. The sentence sits below the grades.
 Tapping the sentence plays the full line in the word's language.
 Holding it selects text without speaking, dismissing or grading.
 
-2026-12-28 — **Chat about this word** in the review menu opens a
-separate Ask thread. The first question includes the card's language,
+2026-12-28 — **Chat** opens a conversation with five starter questions.
+Reset starts a fresh thread and clears the word chat draft.
+The first question includes the card's language,
 displayed form, reading, meaning and example when available. Opening
 chat alone sends nothing. The learner can check a translation, ask for
 usage, type or dictate. Back returns to the same review and preserves

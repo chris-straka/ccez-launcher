@@ -65,6 +65,7 @@ internal class AskDraft {
     emptyThread: Boolean = true,
     tools: @Composable () -> Unit = {},
     draft: AskDraft = remember { AskDraft() },
+    placeholder: String = "Ask",
     newMic: (Context, (VoiceState?) -> Unit, (String) -> Unit) -> AskMic = ::AskVoice,
     send: (String) -> Boolean,
 ) {
@@ -196,7 +197,7 @@ internal class AskDraft {
                             if (it.isBlank()) dictated = false
                             if (voice != null) cancel()
                         },
-                        placeholder = "Ask",
+                        placeholder = placeholder,
                         modifier = Modifier.weight(1f).testTag("llm-ask"),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { submit() }),

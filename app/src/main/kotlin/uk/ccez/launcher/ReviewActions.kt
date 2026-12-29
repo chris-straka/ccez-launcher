@@ -161,7 +161,7 @@ internal class Illustration {
                 onClick = { expanded = false; editing = true },
             )
             DropdownMenuItem(
-                text = { Text("Chat about this word", color = Palette.fg) },
+                text = { Text("Chat", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
                 onClick = { expanded = false; onChat() },
             )

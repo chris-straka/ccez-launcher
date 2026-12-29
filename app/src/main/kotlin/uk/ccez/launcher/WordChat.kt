@@ -1,6 +1,22 @@
 package uk.ccez.launcher
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,8 +53,10 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
     val heading = if (ruby.isEmpty()) w.shown else ruby.joinToString("") { it.text }
     val reading = if (ruby.none { it.rt.isNotBlank() }) "" else
         ruby.joinToString(if (w.lang == "zh") " " else "") { it.rt.ifBlank { it.text } }
+    val hasExample = hint.line.isNotBlank()
     val context = buildString {
         val language = Locale.forLanguageTag(w.lang).getDisplayLanguage(Locale.ENGLISH).ifBlank { w.lang }
+        append("Be a friendly language tutor. Give short, conversational explanations with natural examples.\n")
         append("$language flashcard · $heading")
         if (reading.isNotBlank()) append(" ($reading)")
         if (heading != w.word) append("\nHeadword · ${w.word}")
@@ -62,38 +80,95 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
         return accepted
     }
 
-    Dialog(onDismissRequest = dismiss) {
-        Column(Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(22.dp)).testTag("word-chat")) {
-            Row(Modifier.fillMaxWidth().padding(start = Look.inset, end = 4.dp, top = 8.dp, bottom = 8.dp),
+    var draftKey by remember(topic) { mutableStateOf(0) }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight(.84f).padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(28.dp)).background(Color(0xFF151619)).testTag("word-chat")) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 5.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (topic.reading.isNotBlank()) Text(topic.reading, color = Palette.accent, fontSize = 14.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(topic.heading, color = Palette.fg, fontSize = 24.sp, fontWeight = FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (topic.meaning.isNotBlank()) Text(topic.meaning, color = Palette.label, fontSize = 16.sp,
+                    Text(topic.heading, color = Palette.fg, fontSize = 22.sp, fontWeight = FontWeight.Medium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (topic.meaning.isNotBlank()) Text(topic.meaning, color = Palette.label, fontSize = 15.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Row(Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) {
+                    session.clear(ctx, "word chat reset")
+                    unavailable = false
+                    draftKey++
+                }.heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(LauncherIcons.Refresh, null, Modifier.size(17.dp), tint = Palette.accent)
+                    Text("Reset", color = Palette.accent, fontSize = 14.sp)
                 }
                 IconAction(LauncherIcons.Close, "Back to word", tint = Palette.label, onClick = dismiss)
             }
             Hairline()
-            val body = Modifier.fillMaxWidth().weight(1f, fill = false)
-            if (turns.isEmpty()) {
-                Column(body.verticalScroll(rememberScrollState())) {
-                    val check = if (topic.meaning.isBlank()) "What does this mean?" else "Is this translation right?"
-                    for (question in listOf(check, "How would I use it?")) {
-                        Text(question, color = Palette.accent, fontSize = Look.bodySize,
-                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { send(question) }
-                                .heightIn(min = 48.dp).padding(horizontal = Look.inset, vertical = 14.dp))
-                    }
-                    if (unavailable) Text("Can’t reach LLM. Check that it’s installed and up to date.",
-                        color = Palette.label, modifier = Modifier.padding(horizontal = Look.inset, vertical = 8.dp))
-                }
-            } else {
-                AskMessages(turns, body, session::retry)
+            val scroll = rememberScrollState()
+            LaunchedEffect(turns.size, turns.lastOrNull()?.text, unavailable) {
+                if (turns.isEmpty() && !unavailable) scroll.scrollTo(0)
+                else scroll.animateScrollTo(scroll.maxValue)
             }
-            AskInput(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                sending = turns.any { !it.done }, emptyThread = turns.isEmpty(), send = ::send)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                .padding(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Reply {
+                    val greeting = if (topic.hasExample) "Want to go through the example together or try your own sentence?"
+                        else "Hi! Want to try “${topic.heading}” in a sentence?"
+                    Text(greeting, color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp)
+                }
+                if (turns.isEmpty()) {
+                    val starters = listOf(
+                        if (topic.meaning.isBlank()) "What does this mean?" else "Is this translation right?",
+                        if (topic.hasExample) "Walk me through the sentence." else "How would I use it?",
+                        "What other meanings does it have?",
+                        "Help me remember it.",
+                        "Quiz me on this word.",
+                    )
+                    Column(Modifier.align(Alignment.End).padding(start = 20.dp),
+                        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (question in starters) {
+                            val shape = RoundedCornerShape(18.dp)
+                            Text(question, color = Color(0xFFC8DBFF), fontSize = 15.sp, lineHeight = 20.sp,
+                                modifier = Modifier.clip(shape).background(Color(0xFF1B2535))
+                                    .border(1.dp, Color(0xFF344864), shape)
+                                    .clickable(role = Role.Button) { send(question) }
+                                    .heightIn(min = 48.dp).padding(horizontal = 15.dp, vertical = 14.dp))
+                        }
+                    }
+                    if (unavailable) Reply {
+                        Text("Can’t reach LLM. Check that it’s installed and up to date.", color = Palette.label)
+                    }
+                } else for (turn in turns) {
+                    if (turn.user) {
+                        Text(turn.text, fontSize = 16.sp, lineHeight = 22.sp, color = Color.White,
+                            modifier = Modifier.align(Alignment.End).padding(start = 40.dp)
+                                .background(Color(0xFF315A97), RoundedCornerShape(19.dp, 19.dp, 5.dp, 19.dp))
+                                .padding(horizontal = 15.dp, vertical = 11.dp))
+                    } else Reply { AskAnswer(turn, session::retry) }
+                }
+            }
+            key(draftKey) {
+                AskInput(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    sending = turns.any { !it.done }, emptyThread = turns.isEmpty(), placeholder = "Ask a question", send = ::send)
+            }
         }
+    }
+}
+
+@Composable private fun Reply(content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom) {
+        Canvas(Modifier.size(30.dp)) {
+            val d = size.width
+            val ink = Color(0xFF302152)
+            drawCircle(Color(0xFFC5ACFF))
+            for (x in listOf(.35f, .65f)) drawCircle(ink, .045f * d, Offset(d * x, d * .41f))
+            drawArc(ink, 22f, 136f, false, Offset(.30f * d, .35f * d), Size(.40f * d, .35f * d),
+                style = Stroke(width = d * .055f, cap = StrokeCap.Round))
+        }
+        Column(Modifier.background(Color(0xFF282A30), RoundedCornerShape(19.dp, 19.dp, 19.dp, 5.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { content() }
     }
 }

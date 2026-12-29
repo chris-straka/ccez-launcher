@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -318,7 +320,7 @@ class ReviewActionsTest {
         val homeChat = Ask.chat
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
-        action("Chat about this word")
+        action("Chat")
         input.assertIsDisplayed()
         rule.runOnIdle { assertFalse(llm.bound) }
         rule.onNodeWithText("Is this translation right?").performClick()
@@ -342,6 +344,18 @@ class ReviewActionsTest {
             }
             assertEquals("Why la?", thread.getJSONObject(2).getString("content"))
         }
+        input.performTextReplacement("Discard on reset")
+        rule.onNodeWithText("Reset").performClick()
+        rule.onNodeWithText("Lune is feminine.").assertDoesNotExist()
+        assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        rule.runOnIdle { assertFalse(llm.bound) }
+        rule.onNodeWithText("Help me remember it.").performScrollTo().performClick()
+        shown("Lune is feminine.")
+        rule.runOnIdle {
+            assertEquals(2, llm.chats.size)
+            assertEquals(1, llm.requests.last().length())
+            assertTrue(llm.requests.last().getJSONObject(0).getString("content").contains("La lune brille."))
+        }
         rule.onNodeWithContentDescription("Back to word").performClick()
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         rule.runOnIdle { assertFalse(llm.bound) }
@@ -356,7 +370,7 @@ class ReviewActionsTest {
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
         rule.runOnIdle { llm.available = false }
-        action("Chat about this word")
+        action("Chat")
         val input = rule.onNodeWithTag("llm-ask")
         input.performTextReplacement("Why la?")
         rule.onNodeWithContentDescription("Send question").performClick()

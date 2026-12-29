@@ -339,7 +339,6 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
 }
 
 @Composable internal fun AskMessages(turns: List<AskTurn>, modifier: Modifier, retry: () -> Unit) {
-    val ctx = LocalContext.current
     val scroll = rememberScrollState()
     LaunchedEffect(turns.lastOrNull()?.text?.length, turns.size) { scroll.animateScrollTo(scroll.maxValue) }
     Column(
@@ -352,27 +351,32 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
                 Text(t.text, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
                 continue
             }
-            when {
-                t.failed.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.failed, color = Palette.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text(
-                        "Retry", color = Palette.accent, fontSize = 15.sp,
-                        modifier = Modifier.clickable { retry() }.padding(8.dp).testTag("ask-retry"),
-                    )
-                }
-                t.text.isEmpty() -> Text("…", color = Palette.dim, fontSize = 16.sp)
-                else -> Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.testTag("ask-answer"))
-            }
-            if (t.cited.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (u in t.cited.take(3)) {
-                    Text(
-                        AskThread.host(u), color = Palette.accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable {
-                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        },
-                    )
-                }
-            }
+            AskAnswer(t, retry)
+        }
+    }
+}
+
+@Composable internal fun AskAnswer(t: AskTurn, retry: () -> Unit) {
+    val ctx = LocalContext.current
+    when {
+        t.failed.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t.failed, color = Palette.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(
+                "Retry", color = Palette.accent, fontSize = 15.sp,
+                modifier = Modifier.clickable { retry() }.padding(8.dp).testTag("ask-retry"),
+            )
+        }
+        t.text.isEmpty() -> Text("…", color = Palette.dim, fontSize = 16.sp)
+        else -> Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.testTag("ask-answer"))
+    }
+    if (t.cited.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (u in t.cited.take(3)) {
+            Text(
+                AskThread.host(u), color = Palette.accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+            )
         }
     }
 }
