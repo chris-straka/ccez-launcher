@@ -314,7 +314,10 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         Box(
             Modifier.weight(1f).fillMaxWidth().testTag("home-empty")
                 .onGloballyPositioned { at ->
-                    home[0]?.takeIf { it.isAttached }?.let { empty[0] = it.localBoundingBoxOf(at) }
+                    home[0]?.takeIf { it.isAttached }?.let {
+                        empty[0] = it.localBoundingBoxOf(at)
+                        if (!pictureVisible) reviewTaps.restingArea = empty[0]
+                    }
                 }
                 .drawsInk(canDraw, liveInk, origin = { empty[0].topLeft }, onDrawn = { lastDrawn[0] = SystemClock.uptimeMillis() })
                 .pointerInput(canDraw, locksOnDoubleTap) {

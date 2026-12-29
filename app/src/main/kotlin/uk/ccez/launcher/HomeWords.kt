@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,12 +45,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -70,6 +73,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,6 +89,7 @@ import uk.ccez.keys.core.WordStatus
 internal class ReviewTaps {
     var dismiss: (() -> Unit)? = null
     var pictureVisible by mutableStateOf(false)
+    var restingArea = Rect.Zero
     var chatting = false
     private var hit = false
 
@@ -294,79 +299,106 @@ private fun gradeClick(): Boolean = runCatching {
         taps.dismiss = { open = false }
         onDispose { taps.dismiss = null }
     }
-    BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val compact = maxHeight < 226.dp
-        val tight = maxHeight < 166.dp
-        Column(
-            Modifier.fillMaxWidth()
-                .skipOnSwipe(w, onSkip)
-                .semantics {
-                    customActions = listOf(CustomAccessibilityAction("Next word") { onSkip(); true })
-                }
-                .padding(horizontal = Look.margin),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Keep the same space above the word before and after a tap.
-            Box(Modifier.height(48.dp)) {
-                if (illustration != null) ReviewToolbar(w, entry, taps) {
-                    ReviewMenu(w, tools, illustration, meaning, correction != null,
-                        entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
-                        onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
-                    ) { correction = it }
-                }
-            }
-            val hasExample = illustration != null && (illustration.hint.line.isNotBlank() ||
-                illustration.hint.picture != null || illustration.notice != null ||
-                illustration.hint.making || illustration.busy)
+    // A picture borrows the clock and dock space. Keep the original
+    // word area as the reference for both centering and type size.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val viewport = constraints.maxHeight
+        val resting = taps.restingArea.takeIf {
+            taps.pictureVisible && !it.isEmpty && it.width.roundToInt() == constraints.maxWidth && it.bottom <= viewport
+        }
+        val height = resting?.height?.roundToInt() ?: viewport
+        val top = resting?.top?.roundToInt() ?: 0
+        val compact = height < with(LocalDensity.current) { 226.dp.roundToPx() }
+        val tight = height < with(LocalDensity.current) { 166.dp.roundToPx() }
+        val scroll = rememberScrollState()
+        LaunchedEffect(open) { if (!open) scroll.scrollTo(0) }
+        // Don't turn a slightly moving grade tap into a drag on a page that fits.
+        Layout(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0), content = {
             Column(
-                Modifier.weight(1f, fill = false)
-                    .then(if (hasExample || tight) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                Modifier.fillMaxWidth()
+                    .skipOnSwipe(w, onSkip)
+                    .semantics {
+                        customActions = listOf(CustomAccessibilityAction("Next word") { onSkip(); true })
+                    }
+                    .padding(horizontal = Look.margin),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Keep the same space above the word before and after a tap.
+                Box(Modifier.height(48.dp)) {
+                    if (illustration != null) ReviewToolbar(w, entry, taps) {
+                        ReviewMenu(w, tools, illustration, meaning, correction != null,
+                            entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
+                            onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
+                        ) { correction = it }
+                    }
+                }
                 Column(
-                    taps.inside.combinedClickable(
-                        role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and reveal meaning",
-                        onClick = {
-                            hear()
-                            open = true
-                            if (entry.retry) onRetry()
-                        },
-                        onLongClickLabel = "Copy word", onLongClick = ::copy,
-                    )
-                        .testTag("word:${w.lang}:${w.word}")
-                        .padding(vertical = if (compact) 2.dp else 12.dp),
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val size = when {
-                        tight -> 34
-                        compact -> 46
-                        w.showReadingOnHome -> 72
-                        else -> 48
-                    }
-                    if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
-                        ReadingHead(entry.ruby, size, w.lang)
-                    } else {
-                        ReviewHeading(w.shown, size)
-                    }
-                    if (meaning.isNotBlank()) {
-                        // Measure the same lines on both sides of the tap without
-                        // painting the answer or announcing it to TalkBack.
-                        val answer = if (open) Modifier.testTag("review-meaning")
+                    Column(
+                        taps.inside.combinedClickable(
+                            role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and reveal meaning",
+                            onClick = {
+                                hear()
+                                open = true
+                                if (entry.retry) onRetry()
+                            },
+                            onLongClickLabel = "Copy word", onLongClick = ::copy,
+                        )
+                            .testTag("word:${w.lang}:${w.word}")
+                            .padding(vertical = if (compact) 2.dp else 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val size = when {
+                            tight -> 34
+                            compact -> 46
+                            w.showReadingOnHome -> 72
+                            else -> 48
+                        }
+                        if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
+                            ReadingHead(entry.ruby, size, w.lang)
+                        } else {
+                            ReviewHeading(w.shown, size)
+                        }
+                        // Reserve the same space for a late or longer picture gloss.
+                        val lines = if (compact) 1 else 2
+                        val answer = if (open && meaning.isNotBlank()) Modifier.testTag("review-meaning")
                             else Modifier.clearAndSetSemantics {}.drawWithContent {}
                         Text(
                             meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
-                            textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp).then(answer),
+                            textAlign = TextAlign.Center, minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp).then(answer),
                         )
                     }
                 }
+                ReviewGrades({ grade(it) }, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin), contentAlignment = Alignment.BottomCenter) {
+                if (picture != null && taps.pictureVisible) ReviewPicture(picture)
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = Look.margin), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (open && entry.retry) {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (illustration != null) PictureExample(illustration, picture)
+                if (illustration != null) PictureExample(illustration, taps) { say(it, w.lang) }
             }
-            ReviewGrades({ grade(it) }, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
+        }) { children, limits ->
+            val prompt = children[0].measure(limits.copy(maxHeight = height))
+            val start = top + (height - prompt.height) / 2
+            val end = start + prompt.height
+            // In short windows a picture can still be reached by scrolling
+            // past the example. Never squeeze the word to fit the picture.
+            val above = start >= 108.dp.roundToPx()
+            val image = children[1].measure(if (above) limits.copy(maxHeight = start) else limits)
+            val example = children[2].measure(limits)
+            val bottom = end + example.height
+            layout(limits.maxWidth, maxOf(viewport, bottom + if (above) 0 else image.height)) {
+                prompt.placeRelative(0, start)
+                image.placeRelative(0, if (above) start - image.height else bottom)
+                example.placeRelative(0, end)
+            }
         }
     }
 }

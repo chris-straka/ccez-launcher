@@ -180,6 +180,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-28 — A review keeps the word and grades in their original
+positions as the example and picture load. The picture uses the space
+above the word when it fits. The sentence sits below the grades.
+Tapping the sentence plays the full line in the word's language.
+Holding it selects text without speaking, dismissing or grading.
+
 2026-12-28 — **Chat about this word** in the review menu opens a
 separate Ask thread. The first question includes the card's language,
 displayed form, reading, meaning and example when available. Opening

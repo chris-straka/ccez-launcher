@@ -46,8 +46,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
 - **Make a picture** asks the Words server for the same illustrated
-  example that Tube shows. While the picture is visible, the word,
-  example and grades have the whole home screen. Tap away or press Back
+  example that Tube shows. The word and grade buttons stay in place
+  as the picture and sentence appear. Tap the example sentence to hear
+  it in the language you're studying. Hold a word in the sentence to
+  select it, then drag the handles to select a phrase. While the picture
+  is visible, the review has the whole home screen. Tap away or press Back
   to return without grading. Your Ask draft stays put. **New picture**
   requests a replacement. Neither picture action grades the word.
 - With **Clock** off, two bubbles sit above **Ask**. The left shows the

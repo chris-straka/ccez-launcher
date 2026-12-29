@@ -28,7 +28,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -40,8 +42,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.junit.After
@@ -60,6 +65,7 @@ class ReviewActionsTest {
     private val w = ScreenWord("fr", "lune", "la lune", "moon", emptyList())
     private val posts = AtomicInteger()
     private val downloads = AtomicInteger()
+    private val spoken = mutableListOf<Pair<String, String>>()
     @Volatile private var saved: String? = null
 
     private fun picture(): ByteArray {
@@ -213,10 +219,13 @@ class ReviewActionsTest {
 
     private lateinit var llm: TestLlm
 
-    private fun homeWithExample(validPicture: Boolean = true): androidx.compose.runtime.State<Boolean> {
+    private fun homeWithExample(
+        validPicture: Boolean = true, waitForPicture: CountDownLatch? = null,
+    ): androidx.compose.runtime.State<Boolean> {
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
             when {
                 url.endsWith("/picture/8") -> {
+                    waitForPicture?.await(12, TimeUnit.SECONDS)
                     val bytes = if (validPicture) picture() else byteArrayOf(1, 2, 3)
                     downloads.incrementAndGet()
                     bytes
@@ -239,13 +248,67 @@ class ReviewActionsTest {
                         if (!graded.value) ReviewWord(
                             w, ReviewEntry(w.meaning, null), taps, onRetry = {}, onSkip = { error("Skipped") },
                             onGrade = { graded.value = true }, onStatus = { error("Changed status") },
-                            say = { _, _ -> }, tools = tools, clickMotor = { true },
+                            say = { text, lang -> spoken.add(text to lang) }, tools = tools, clickMotor = { true },
                         )
                     }
                 }
             }
         }
         return graded
+    }
+
+    @Test fun wordAndGradesStayPutThroughTheSentencePictureAndDismissal() {
+        val ready = CountDownLatch(1)
+        val graded = homeWithExample(waitForPicture = ready)
+        val home = rule.onNodeWithTag("home")
+        val word = rule.onNodeWithTag("word:fr:lune")
+        fun bounds() = listOf("word:fr:lune", "review-again", "review-good", "review-easy").map {
+            rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val start = bounds()
+        capture("home", "review-before.png")
+        try {
+            word.performTouchInput { click() }
+            shown("La lune brille.")
+            rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
+            assertEquals(start, bounds())
+            capture("home", "review-waiting.png")
+        } finally {
+            ready.countDown()
+        }
+        shown("the moon")
+        rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+        assertEquals(start, bounds())
+        capture("home", "review-loaded.png")
+        home.performTouchInput { click(Offset(4f, 4f)) }
+        rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
+        assertEquals(start, bounds())
+        assertFalse(graded.value)
+    }
+
+    @Test fun tapSpeaksTheExampleAndHoldingSelectsWithoutSpeakingOrDismissing() {
+        val graded = homeWithExample()
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        shown("the moon")
+        val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
+        sentence.performTouchInput { click() }
+        rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
+        // Replay after the double-tap window, then start a separate selection.
+        sentence.assertIsDisplayed().performTouchInput { advanceEventTime(600L); click() }
+        val expected = listOf("lune" to "fr", "La lune brille." to "fr", "La lune brille." to "fr")
+        rule.runOnIdle { assertEquals(expected, spoken) }
+        sentence.performTouchInput { advanceEventTime(600L); longClick() }
+        rule.waitForIdle()
+        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        App.instance.filesDir.resolve("review-selection.png").outputStream().use {
+            assertTrue(shot.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        rule.waitUntil(3_000) { rule.onAllNodes(isPopup()).fetchSemanticsNodes().size >= 2 }
+        sentence.assertIsDisplayed()
+        rule.runOnIdle {
+            assertEquals(expected, spoken)
+            assertFalse(graded.value)
+        }
     }
 
     @Test fun pictureChatKeepsItsContextOnRetryAndFollowUpAndReturnsWithoutGrading() {

@@ -3,6 +3,7 @@ package uk.ccez.launcher
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -255,21 +258,22 @@ internal class Illustration {
     }.value
 }
 
-@Composable internal fun PictureExample(state: Illustration, picture: Bitmap?) {
+@Composable internal fun ReviewPicture(picture: Bitmap) {
+    Image(picture.asImageBitmap(), "Word picture", contentScale = ContentScale.Fit,
+        modifier = Modifier.padding(vertical = 12.dp).heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
+}
+
+@Composable internal fun PictureExample(state: Illustration, taps: ReviewTaps, speak: (String) -> Unit) {
     val hint = state.hint
     val message = state.notice ?: if (state.busy || hint.making) "Making a picture…" else null
     if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
-    if (hint.line.isBlank() && picture == null) return
+    if (hint.line.isBlank() && hint.translation.isBlank() && hint.hook.isBlank()) return
     Column(
         Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(Palette.cell).padding(12.dp).testTag("picture-example"),
+            .background(Palette.cell).then(taps.inside).padding(12.dp).testTag("picture-example"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (picture != null) {
-            Image(picture.asImageBitmap(), "Word picture", contentScale = ContentScale.Fit,
-                modifier = Modifier.heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
-        }
         if (hint.line.isNotBlank()) {
             val example = buildAnnotatedString {
                 append(hint.line)
@@ -278,7 +282,14 @@ internal class Illustration {
                     addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + hint.form.length)
                 }
             }
-            Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+            key(hint.line) {
+                SelectionContainer {
+                    Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().testTag("example-sentence")
+                            .clickable(onClickLabel = "Hear sentence") { speak(hint.line) }
+                            .heightIn(min = 48.dp).wrapContentHeight())
+                }
+            }
         }
         if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 15.sp,
             lineHeight = 21.sp, textAlign = TextAlign.Center)
