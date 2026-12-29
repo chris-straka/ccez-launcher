@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -311,6 +312,7 @@ private fun gradeClick(): Boolean = runCatching {
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
     val picture = if (open) cache?.picture else null
+    val suggestPicture = sense?.suggestPicture == true && tools.connected && w.lang != "en"
     // Choose once per reveal, after local data is ready. An empty dictionary
     // result can still fill in. Saving or clearing an edit takes effect now.
     val automatic = sense?.meaning ?: cache?.hint?.pictureMeaning?.takeIf { cache.picture != null }
@@ -379,12 +381,12 @@ private fun gradeClick(): Boolean = runCatching {
         val scroll = rememberScrollState()
         val headingScroll = rememberScrollState()
         val exampleScroll = rememberScrollState()
+        val hintScroll = rememberScrollState()
         LaunchedEffect(open) { if (!open) scroll.scrollTo(0) }
         // Don't turn a slightly moving grade tap into a drag on a page that fits.
         Layout(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0), content = {
             Column(
                 Modifier.fillMaxWidth()
-                    .skipOnSwipe(w, onSkip)
                     .semantics {
                         customActions = listOf(CustomAccessibilityAction("Next word") { onSkip(); true })
                     }
@@ -396,6 +398,7 @@ private fun gradeClick(): Boolean = runCatching {
                     if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             known = known, thisMeaningOnly = onMeaningKnown != null,
+                            examples = examples, suggestPicture = suggestPicture,
                             onToggleKnown = { if (known) status(WordStatus.LEARNING) else markKnown() },
                             modifier = taps.inside, sense = sense,
                             onCardsSaved = { rows ->
@@ -411,7 +414,7 @@ private fun gradeClick(): Boolean = runCatching {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
-                        taps.inside.then(taps.heading).combinedClickable(
+                        taps.inside.then(taps.heading).skipOnSwipe(w, onSkip).combinedClickable(
                             role = Role.Button, onClickLabel = when {
                                 prompt != null -> if (open) "Hear sentence" else "Hear sentence and reveal meaning"
                                 open -> "Hear word"
@@ -425,7 +428,7 @@ private fun gradeClick(): Boolean = runCatching {
                             onLongClickLabel = "Copy word", onLongClick = ::copy,
                         )
                             .testTag("word:${w.lang}:${w.word}")
-                            .padding(vertical = if (compact) 2.dp else 12.dp),
+                            .padding(vertical = if (compact) 2.dp else 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val size = when {
@@ -434,15 +437,6 @@ private fun gradeClick(): Boolean = runCatching {
                             w.showReadingOnHome -> 72
                             else -> 48
                         }
-                        if (prompt != null) {
-                            SentencePrompt(prompt, open, compact, ::hear)
-                        } else if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
-                            ReadingHead(entry.ruby, size, w.lang)
-                        } else {
-                            ReviewHeading(displayed.shown, size)
-                        }
-                        // Reserve the same space for a late or longer picture gloss.
-                        val lines = if (compact && sense == null) 1 else 2
                         val answer = when {
                             !open || meaning.isBlank() -> Modifier.clearAndSetSemantics {}.drawWithContent {}
                             examples != null || illustration?.hint?.hasExample == true ->
@@ -452,16 +446,38 @@ private fun gradeClick(): Boolean = runCatching {
                                 ) { showExamples = !showExamples }
                             else -> Modifier.testTag("review-meaning")
                         }
-                        Text(
-                            highlightedMeaning(sense?.meaning ?: meaning,
-                                if (showExamples || picture != null) examples?.current?.example?.focus else null),
-                            color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
-                            textAlign = TextAlign.Center, minLines = lines, maxLines = if (sense == null) lines else 4, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp).then(answer),
-                        )
+                        val glossText = highlightedMeaning(sense?.meaning ?: meaning,
+                            if (showExamples || picture != null) examples?.current?.example?.focus else null)
+                        if (prompt != null) {
+                            SentencePrompt(prompt, open, compact, ::hear) {
+                                Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,
+                                    textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
+                            }
+                        } else {
+                            if (w.showReadingOnHome && entry.ruby.isNotEmpty()) ReadingHead(entry.ruby, size, w.lang)
+                            else ReviewHeading(displayed.shown, size)
+                            // A dictionary gloss can still arrive after the first tap.
+                            val lines = if (compact || sense != null) 1 else 2
+                            Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
+                                textAlign = TextAlign.Center, minLines = lines, maxLines = if (sense == null) lines else 4,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp).then(answer))
+                        }
+                    }
+                    if (examples != null) {
+                        ExamplePages(examples, taps, open && showExamples, showSource = prompt == null) { say(it, w.lang) }
+                    } else if (tools.connected) {
+                        // Older shared illustrations can arrive late and replace both lines.
+                        Box(Modifier.fillMaxWidth().height(112.dp)
+                            .verticalScroll(hintScroll, enabled = hintScroll.maxValue > 0)) {
+                            cache?.hint?.let { hint ->
+                                PictureExample(hint, taps, open && showExamples) { say(it, w.lang) }
+                            }
+                        }
                     }
                 }
-                ReviewGrades({ grade(it) }, markKnown, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
+                ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip)
+                    .padding(top = if (compact) 4.dp else 20.dp), previousGrade)
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
@@ -480,12 +496,12 @@ private fun gradeClick(): Boolean = runCatching {
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
                 if (open && showExamples) {
-                    val canIllustrate = w.lang != "en" && tools.connected
                     if (examples != null) {
-                        ExamplePages(examples, taps, canIllustrate, showSource = prompt == null) { say(it, w.lang) }
-                    } else if (illustration != null && illustration.hint.hasExample) {
-                        PictureExample(illustration.hint, taps) { say(it, w.lang) }
-                        if (canIllustrate) SharedPictureAction(illustration, meaning, taps)
+                        ExampleControls(examples, taps, suggestPicture)
+                    } else if (illustration != null) {
+                        val status = illustration.notice ?: if (illustration.busy || illustration.hint.making) "Making a picture…" else null
+                        if (status != null) Text(status, color = Palette.accent, fontSize = 14.sp,
+                            modifier = taps.inside.padding(top = 10.dp), textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -493,9 +509,7 @@ private fun gradeClick(): Boolean = runCatching {
             val prompt = children[0].measure(limits.copy(maxHeight = height))
             val start = top + (height - prompt.height) / 2
             val end = start + prompt.height
-            // Only the examples scroll when there's room below the grades.
-            // In very short windows keep the picture ahead of the examples
-            // and allow the whole review to scroll to reach them.
+            // Keep navigation and optional actions below the fixed grade row.
             val above = start >= 108.dp.roundToPx()
             val image = children[1].measure(if (above) limits.copy(maxHeight = start) else limits)
             val exampleTop = end + if (above) 0 else image.height
@@ -535,19 +549,46 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
     }
 }
 
-@Composable private fun SentencePrompt(prompt: ReviewHint, open: Boolean, compact: Boolean, hear: () -> Unit) {
+@Composable private fun SentencePrompt(
+    prompt: ReviewHint, open: Boolean, compact: Boolean, hear: () -> Unit, gloss: @Composable () -> Unit,
+) {
+    val sentence = remember(prompt.line, prompt.form) { highlightedSentence(prompt.line, prompt.form) }
+    val center = remember(sentence) { mutableStateOf<Float?>(null) }
     @Composable fun line(modifier: Modifier) {
         Text(
-            highlightedSentence(prompt.line, prompt.form),
+            sentence,
             modifier = modifier.fillMaxWidth().testTag("review-context"),
             autoSize = TextAutoSize.StepBased(16.sp, if (compact) 24.sp else 30.sp, 1.sp),
             lineHeight = 1.23.em, color = Palette.fg, fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { center.value = it.highlightCenter() },
         )
     }
-    if (open) key(prompt.line) {
-        SelectionContainer { line(Modifier.clickable(onClickLabel = "Hear sentence", onClick = hear)) }
-    } else line(Modifier)
+    Layout(content = {
+        Box {
+            if (open) key(prompt.line) {
+                SelectionContainer { line(Modifier.clickable(onClickLabel = "Hear sentence", onClick = hear)) }
+            } else line(Modifier)
+        }
+        gloss()
+    }) { children, limits ->
+        val source = children[0].measure(limits)
+        val label = children[1].measure(limits.copy(minWidth = 0))
+        layout(source.width, label.height + source.height) {
+            val x = (center.value ?: (source.width / 2f)) - label.width / 2f
+            // Text layout reports physical positions, including for RTL runs.
+            label.place(x.roundToInt().coerceIn(0, source.width - label.width), 0)
+            source.place(0, label.height)
+        }
+    }
+}
+
+private fun TextLayoutResult.highlightCenter(): Float? {
+    val match = layoutInput.text.spanStyles.firstOrNull() ?: return null
+    val line = getLineForOffset(match.start)
+    val end = minOf(match.end, getLineEnd(line, visibleEnd = true))
+    if (end <= match.start) return null
+    return getPathForRange(match.start, end).getBounds().center.x
 }
 
 @Composable internal fun ReviewHeading(text: String, maxSize: Int) {

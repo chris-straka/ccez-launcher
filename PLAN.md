@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — The short meaning sits above the highlighted word in
+a sentence prompt. English sentences appear as plain text above the
+grade buttons. Words supplies a picture suggestion per meaning from
+its forward review history. Other manual requests live in the menu.
+
 2026-12-29 — Home uses the highlighted Words sentence as the prompt
 for a word with several saved meanings, including retired siblings.
 The first tap reveals English and one example without repeating the
@@ -202,12 +207,12 @@ local ids. Plain translation overrides and restores remain local.
 card count for several, including known meanings available to restore.
 Mark known and holding Easy retire the current meaning while others
 remain. On the last one they mark the word known across synced apps.
-Make a picture appears under a revealed example and sends that sentence
+Make a picture sends the selected sentence
 and its matching gloss to `/stuck/example` once per tap. Swiping and
 reopening never order pictures.
 
 2026-12-29 — The English highlight uses color alone to keep line breaks. Longer
-examples scroll in the space below the grades when it fits. The picture
+examples scroll above the grade buttons. The picture
 can still be swiped on its own. Dismissing the answer or leaving the card
 closes the examples.
 
@@ -251,7 +256,7 @@ The shared word picture stays intact. Chat and sentence audio use the visible ex
 
 2026-12-28 — A review keeps the word and grades in their original
 positions as the example and picture load. The picture uses the space
-above the word when it fits. Requested examples sit below the grades.
+above the word when it fits.
 Tapping the sentence plays the full line in the word's language.
 Holding it selects text without speaking, dismissing or grading.
 
@@ -340,8 +345,8 @@ The ⋮ menu offers Mark known, editing and Chat.
 Local edits use the saved headword and language.
 Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
-caches its examples and pictures locally. New illustrated example under
-a shared example posts the headword and current meaning to `/stuck/ask`.
+caches its examples and pictures locally. The menu's New illustrated example
+posts the headword and current meaning to `/stuck/ask`.
 The previous picture stays visible during generation. Closing the tools
 stops polling. Neither editing nor requesting a picture grades a word.
 

@@ -187,21 +187,34 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ExamplePages(
-    examples: Examples, taps: ReviewTaps, canIllustrate: Boolean, showSource: Boolean, speak: (String) -> Unit,
+    examples: Examples, taps: ReviewTaps, visible: Boolean, showSource: Boolean, speak: (String) -> Unit,
+) {
+    fun hint(page: ExamplePage) = page.cache.hint.let { if (showSource) it else it.copy(line = "") }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // Hold the tallest page's space so a swipe never moves a grade target.
+        if (!visible || examples.pages.size > 1) for (page in examples.pages) {
+            PictureExample(hint(page), taps, false, speak)
+        }
+        if (visible) HorizontalPager(state = examples.pager,
+            modifier = Modifier.fillMaxWidth().then(taps.inside).testTag("example-pages"),
+            pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { i ->
+            PictureExample(hint(examples.pages[i]), taps, true, speak)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun ExampleControls(
+    examples: Examples, taps: ReviewTaps, suggestPicture: Boolean,
 ) {
     val pager = examples.pager
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().then(taps.inside), horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag("example-pages"),
-            pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { i ->
-            val hint = examples.pages[i].cache.hint
-            PictureExample(if (showSource) hint else hint.copy(line = ""), taps, speak)
-        }
         val page = examples.current
         val multiple = pager.pageCount > 1
-        val offerPicture = canIllustrate && examples.ready && page.cache.picture == null
+        val offerPicture = examples.ready && page.cache.picture == null &&
+            (suggestPicture || page.posting || page.request > 0)
         if (multiple || offerPicture) Row(
             Modifier.widthIn(max = 340.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         ) {

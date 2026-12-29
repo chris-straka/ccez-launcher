@@ -81,18 +81,22 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- The first tap reveals one example below the grades. If the sentence
-  is already the prompt, only its translation appears below. Tap the
-  English meaning to hide or show the example. The prompt and buttons stay in place.
+- When the sentence is the prompt, tap to reveal the short meaning
+  above the highlighted word. The full English sentence appears as
+  plain text between the prompt and the grade buttons. On a single-word
+  prompt, both example sentences appear there. Tap the short meaning to
+  hide or show the example. The prompt and buttons stay in place.
   Examples also close when you dismiss the answer or move to another card.
   Swipe a sentence or picture, or use the arrows to browse examples.
   Swiping a picture works even when the sentences are hidden.
   For *entraver*, one example can highlight *to obstruct* for traffic and
   another *to hinder* for a search. Swiping the word itself still skips it.
-- Under the visible example, **Make a picture** sends just that sentence
-  and its matching meaning to Words. This can use image credit. Each
+- Use **⋮ → Make a picture** for the current example. When Words flags
+  a meaning you repeatedly miss, the same action appears below the grades
+  instead. It sends just that sentence and its matching meaning to Words.
+  This can use image credit. Each
   example needs its own tap. Revealing the card or swiping costs nothing.
-  On an original card with a shared example, **New illustrated example**
+  On an original card with a shared example, **⋮ → New illustrated example**
   requests a replacement sentence and picture for both Launcher and Tube.
 - The word and grade buttons stay in place as a picture appears. Tap a
   visible example sentence to hear it in the language you're studying.

@@ -2,7 +2,6 @@ package uk.ccez.launcher
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,10 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -148,6 +149,7 @@ internal class Illustration(private val cache: ReviewCache) {
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, thisMeaningOnly: Boolean, onToggleKnown: () -> Unit, modifier: Modifier,
+    examples: Examples?, suggestPicture: Boolean,
     sense: HomeSense?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
@@ -198,6 +200,21 @@ internal class Illustration(private val cache: ReviewCache) {
                 leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
                 onClick = { expanded = false; onChat() },
             )
+            // Keep an explicit request available even on a brand new card.
+            val page = examples?.current
+            val manual = if (examples == null) illustration.hint.hasExample && !illustration.hint.making
+                else !suggestPicture && examples.ready && page?.cache?.picture == null
+            if (tools.connected && w.lang != "en" && manual) {
+                DropdownMenuItem(
+                    text = { Text(if (page == null) "New illustrated example" else "Make a picture", color = Palette.fg) },
+                    leadingIcon = { Icon(LauncherIcons.Picture, null, Modifier.size(20.dp), tint = Palette.accent) },
+                    enabled = !illustration.busy && page?.pending != true && examples?.pager?.isScrollInProgress != true,
+                    onClick = {
+                        expanded = false
+                        if (page != null) page.make() else illustration.make(meaning)
+                    },
+                )
+            }
         }
     }
     if (editing) TranslationEditor(w, sense, checkNotNull(cards), tools, meaning, illustration.hint, corrected,
@@ -228,41 +245,35 @@ internal fun highlightedSentence(line: String, form: String) = buildAnnotatedStr
     }
 }
 
-@Composable internal fun SharedPictureAction(state: Illustration, meaning: String, taps: ReviewTaps) {
-    Column(taps.inside, horizontalAlignment = Alignment.CenterHorizontally) {
-        val notice = state.notice
-        if (notice != null) Text(notice, color = Palette.accent, fontSize = 14.sp,
-            modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
-        // Words replaces the sentence as well as its picture on the original card.
-        if (notice == null || !state.hint.making) {
-            PictureButton("New illustrated example", state.busy || state.hint.making) { state.make(meaning) }
-        }
-    }
-}
-
 internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNotBlank() || hook.isNotBlank()
 
-@Composable internal fun PictureExample(hint: ReviewHint, taps: ReviewTaps, speak: (String) -> Unit) {
+@Composable internal fun PictureExample(
+    hint: ReviewHint, taps: ReviewTaps, visible: Boolean, speak: (String) -> Unit,
+) {
     if (!hint.hasExample) return
+    // Measure the saved lines on both sides. A hidden answer has no text
+    // semantics, selection handles, tap target or painted background.
+    val label = if (visible) Modifier else Modifier.clearAndSetSemantics {}.drawWithContent {}
     Column(
-        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(Palette.cell).then(taps.inside).padding(12.dp).testTag("picture-example"),
+        Modifier.fillMaxWidth().then(if (visible) taps.inside.testTag("picture-example") else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (hint.line.isNotBlank()) {
             val example = highlightedSentence(hint.line, hint.form)
-            key(hint.line) {
-                SelectionContainer {
-                    Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().testTag("example-sentence")
-                            .clickable(onClickLabel = "Hear sentence") { speak(hint.line) }
-                            .heightIn(min = 48.dp).wrapContentHeight())
-                }
+            @Composable fun sentence(modifier: Modifier) {
+                Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
+                    modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight())
             }
+            if (visible) key(hint.line) {
+                SelectionContainer {
+                    sentence(Modifier.testTag("example-sentence").clickable(onClickLabel = "Hear sentence") { speak(hint.line) })
+                }
+            } else sentence(label)
         }
-        if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 15.sp,
-            lineHeight = 21.sp, textAlign = TextAlign.Center)
-        if (hint.hook.isNotBlank()) Text(hint.hook, color = Palette.dim, fontSize = 14.sp,
+        if (hint.translation.isNotBlank()) Text(hint.translation,
+            modifier = if (visible) Modifier.testTag("example-translation") else label,
+            color = Palette.label, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+        if (hint.hook.isNotBlank()) Text(hint.hook, modifier = label, color = Palette.dim, fontSize = 14.sp,
             lineHeight = 19.sp, textAlign = TextAlign.Center)
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -42,6 +43,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import uk.ccez.keys.core.Engine
@@ -51,6 +53,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -194,7 +197,8 @@ class ReviewActionsTest {
         shown("the moon")
         assertEquals(0, posts.get())
         shown("La lune se lève.")
-        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
+        rule.onNodeWithText("New illustrated example").assertDoesNotExist()
+        action("New illustrated example")
         rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         shown("the moon")
@@ -204,7 +208,7 @@ class ReviewActionsTest {
         capture("example-home", "review-picture.png")
         assertEquals("the moon", saved)
         assertEquals(1, posts.get())
-        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
+        action("New illustrated example")
         rule.waitUntil(8_000) { posts.get() == 2 }
         action("Edit translation")
         shown("Keep one card")
@@ -221,7 +225,7 @@ class ReviewActionsTest {
 
     @Test fun quotaDoesNotResubmitAndKeepsTheMenuUsable() {
         show(limited = true)
-        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
+        action("New illustrated example")
         shown("Daily picture limit reached. Queued for tomorrow.")
         rule.onNodeWithText("New illustrated example").assertDoesNotExist()
         rule.onNodeWithContentDescription("More options").performClick()
@@ -655,6 +659,53 @@ class ReviewActionsTest {
         engine.close()
     }
 
+    @Test fun glossTracksTheInflectedWordAndTranslationStaysAboveGrades() {
+        val word = ScreenWord("fr", "prêter", "prêter", "to lend", emptyList())
+        val line = "Je te prête mon vélo."
+        val translation = "I'll lend you my bike."
+        val example = HomeExample(line, translation, "prête", word.meaning)
+        val sense = HomeSense(0uL, word.meaning, listOf(example))
+        val engine = Engine(dir.resolve("manual").path)
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, _ ->
+            error("Opening a menu must not generate anything")
+        }, senseEngine = { engine })
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("alignment").then(taps.watch)) {
+                ReviewWord(word, ReviewEntry(word.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
+                    tools, sense = sense, promptPage = 0)
+            }
+        }
+        val wordNode = rule.onNodeWithTag("word:fr:prêter")
+        val source = rule.onNodeWithTag("review-context", useUnmergedTree = true)
+        val grades = rule.onNodeWithTag("review-good")
+        fun anchors() = listOf(source, grades).map { it.fetchSemanticsNode().boundsInRoot }
+        val before = anchors()
+        rule.onNodeWithText(translation, useUnmergedTree = true).assertDoesNotExist()
+        wordNode.performClick()
+        shown(translation)
+        assertEquals(before, anchors())
+        val layouts = mutableListOf<TextLayoutResult>()
+        source.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val i = line.indexOf(example.form)
+        val x = before[0].left + (layout.getBoundingBox(i).left + layout.getBoundingBox(i + example.form.lastIndex).right) / 2
+        val gloss = rule.onNodeWithTag("review-meaning").fetchSemanticsNode().boundsInRoot
+        val english = rule.onNodeWithTag("example-translation").fetchSemanticsNode().boundsInRoot
+        assertTrue(kotlin.math.abs(x - before[0].center.x) > 5f)
+        assertEquals(x, gloss.center.x, 2f)
+        assertTrue(gloss.bottom <= before[0].top && before[0].bottom <= english.top && english.bottom < before[1].top)
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        capture("alignment", "review-aligned.png")
+        tapTranslation()
+        examplesHidden()
+        assertEquals(before, anchors())
+        tapTranslation()
+        rule.onNodeWithContentDescription("More options").performClick()
+        shown("Make a picture")
+        engine.close()
+    }
+
     @Test fun swipeExamplesTogetherWithoutGradingSkippingOrBuyingMorePictures() {
         val term = ScreenWord("fr", "entraver", "entraver", "to hinder", emptyList())
         val engine = Engine(dir.resolve("local").path)
@@ -692,7 +743,7 @@ class ReviewActionsTest {
                 androidx.compose.runtime.key(current.value) {
                     ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
                         {}, { text, lang -> spoken.add(text to lang) }, tools, sense = current.value,
-                        onCardsSaved = { current.value = it.firstOrNull() })
+                        onCardsSaved = { current.value = it.firstOrNull()?.copy(suggestPicture = true) })
                 }
             }
         }
