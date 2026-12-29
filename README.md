@@ -36,7 +36,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the same server configured. Local grades upload on the next direct sync.
 - Save a word or phrase to **Learning** in any synced app. Words prepares
   cards in the background, including for existing Learning entries.
-  Synonyms stay together. Each everyday meaning gets a card with one
+  A review shows just the translation that fits its sentence. Swipe to
+  change the example and its answer together. Synonyms stay available
+  in the editor. Each everyday meaning gets a card with one
   example per distinct usage. Interchangeable translations can share
   the same sentence. For French, Words checks
   matching Larousse French–English search results when available. Only

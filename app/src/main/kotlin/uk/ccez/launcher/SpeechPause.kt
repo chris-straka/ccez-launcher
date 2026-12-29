@@ -9,7 +9,9 @@ package uk.ccez.launcher
 internal class SpeechPause {
     private companion object {
         const val SAMPLES_PER_FRAME = 320
-        const val MIN_RMS = 320L
+        const val NORMAL_RMS = 320L
+        const val SOFT_RMS = 60L
+        const val WINDOW = 15
         const val PAUSE_FRAMES = 1100 / 20
         const val TIMEOUT_FRAMES = 7000 / 20
     }
@@ -18,6 +20,7 @@ internal class SpeechPause {
     private var energy = 0L
     private var frames = 0
     private var recent = 0
+    private val energies = LongArray(WINDOW)
     private var quiet = 0
     var heard = false
         private set
@@ -28,17 +31,27 @@ internal class SpeechPause {
             val sample = (pcm[i].toInt() and 255) or (pcm[i + 1].toInt() shl 8)
             energy += sample * sample
             if (++samples < SAMPLES_PER_FRAME) continue
-            // RMS above roughly -40 dBFS. Five frames within 300 ms to start.
-            val voiced = energy >= MIN_RMS * MIN_RMS * SAMPLES_PER_FRAME
+            // Five frames in 300 ms. Below normal volume also require a
+            // change in loudness, so a quiet steady hum won't start a send.
+            val loud = energy >= NORMAL_RMS * NORMAL_RMS * SAMPLES_PER_FRAME
+            val soft = energy >= SOFT_RMS * SOFT_RMS * SAMPLES_PER_FRAME
+            energies[frames % WINDOW] = if (soft && !loud) energy else 0L
             energy = 0
             samples = 0
             frames++
-            recent = ((recent shl 1) or (if (voiced) 1 else 0)) and 0x7fff
-            if (recent.countOneBits() >= 5) heard = true
-            quiet = if (voiced) 0 else quiet + 1
+            recent = ((recent shl 1) or (if (loud) 1 else 0)) and ((1 shl WINDOW) - 1)
+            val softSpeech = soft && !loud && varies()
+            if (recent.countOneBits() >= 5 || softSpeech) heard = true
+            quiet = if (loud || softSpeech) 0 else quiet + 1
             if (heard && quiet >= PAUSE_FRAMES) return true
             if (!heard && frames >= TIMEOUT_FRAMES) return true
         }
         return false
+    }
+
+    private fun varies(): Boolean {
+        // Ignore a single spike or dip, e.g. tapping the mic in a quiet room.
+        val levels = energies.filter { it > 0 }.sorted()
+        return levels.size >= 5 && levels[levels.lastIndex - 1] >= levels[1] * 3
     }
 }

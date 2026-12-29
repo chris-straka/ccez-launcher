@@ -87,6 +87,7 @@ import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.homeCardWithSenses
 import uk.ccez.keys.core.homeReviewForm
+import uk.ccez.keys.core.homeSenseAnswer
 import uk.ccez.keys.core.WordStatus
 
 /** Observe, never consume. The word and its actions mark their own touches
@@ -321,6 +322,12 @@ private fun gradeClick(): Boolean = runCatching {
     val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
         remember(illustration) { automatic }
     } else ""
+    // Keep the complete list for the editor. A page answers just its own
+    // question, including when the learner hides the example.
+    val focus = examples?.current?.example?.focus
+    val answerText = if (sense == null) meaning else remember(sense.meaning, focus) {
+        homeSenseAnswer(sense.meaning, focus.orEmpty())
+    }
     // Prepare the same heading before the reveal and keep it paired with
     // the frozen answer. Review identity and grading use the original word.
     val gloss = meaning.ifBlank { automatic }
@@ -362,8 +369,7 @@ private fun gradeClick(): Boolean = runCatching {
         chat = null
     }
     lookup?.let { selected ->
-        val focus = examples?.current?.example?.focus.orEmpty().ifBlank { meaning }
-        SentenceWordDialog(selected, sentenceActions, focus, dismiss = { lookup = null }) {
+        SentenceWordDialog(selected, sentenceActions, answerText, dismiss = { lookup = null }) {
             lookup = null
             startChat(it)
         }
@@ -421,7 +427,7 @@ private fun gradeClick(): Boolean = runCatching {
                                 open = false
                                 onCardsSaved(rows)
                             },
-                            onChat = { startChat(WordTopic(displayed, entry.ruby, meaning, illustration.hint)) },
+                            onChat = { startChat(WordTopic(displayed, entry.ruby, answerText, illustration.hint)) },
                         ) { cache.correction = it }
                     }
                 }
@@ -462,8 +468,8 @@ private fun gradeClick(): Boolean = runCatching {
                                 ) { showExamples = !showExamples }
                             else -> Modifier.testTag("review-meaning")
                         }
-                        val glossText = highlightedMeaning(sense?.meaning ?: meaning,
-                            if (showExamples || picture != null) examples?.current?.example?.focus else null)
+                        val glossText = highlightedMeaning(answerText,
+                            if (showExamples || picture != null) focus else null)
                         if (prompt != null) {
                             SentencePrompt(prompt, open, compact, sentenceActions) {
                                 Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,

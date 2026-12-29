@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home and word chat use one answer per example. Synonyms
+remain in the editor. Cards with multiple meanings use a sentence
+prompt in every source language, including English. Whisper listens
+for changes in quiet speech while ignoring steady low-level noise.
+
 2026-12-29 — Word chat fills the screen. Back returns to the same
 answer. Opening chat, resetting, closing, dictation controls and
 answers give tactile feedback. The meter shows quiet sounds on a

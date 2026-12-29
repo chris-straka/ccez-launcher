@@ -395,9 +395,11 @@ class ReviewActionsTest {
             .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
         prompt.performClick()
         val initial = anchors()
+        rule.onNodeWithTag("review-meaning").assertTextEquals(label)
         shown(line)
         tapTranslation()
         examplesHidden()
+        rule.onNodeWithTag("review-meaning").assertTextEquals(label)
         capture("wrapped-review", "review-wrapped.png")
         tapTranslation()
         shown(line)
@@ -742,6 +744,35 @@ class ReviewActionsTest {
         engine.close()
     }
 
+    @Test fun contextualReviewRevealsOnlyTheAnswerForThisExample() {
+        val word = ScreenWord("fr", "remettre", "remettre", "to submit, to hand in", emptyList())
+        val line = "Il faut remettre ce dossier demain."
+        val example = HomeExample(line, "We have to hand in this file tomorrow.", "remettre", "to hand in")
+        val rows = listOf(
+            HomeSense(0uL, word.meaning, listOf(example)),
+            HomeSense(7uL, "to postpone", listOf(
+                HomeExample("On peut remettre la réunion.", "We can postpone the meeting.", "remettre", "to postpone")
+            )),
+        )
+        val card = uk.ccez.keys.core.homeCardWithSenses(word, 0uL, rows)
+        val taps = ReviewTaps()
+        val tools = ReviewTools(dir, dir, "")
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("single-answer").then(taps.watch)) {
+                ReviewWord(word, ReviewEntry(word.meaning), taps, {}, { error("Skipped") }, { error("Graded") }, {},
+                    { text, lang -> spoken.add(text to lang) }, tools, sense = card.sense,
+                    promptPage = card.promptPage?.toInt())
+            }
+        }
+        val prompt = rule.onNodeWithTag("review-context", useUnmergedTree = true)
+        val before = prompt.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("review-meaning").assertDoesNotExist()
+        rule.onNodeWithTag("word:fr:remettre").performClick()
+        rule.onNodeWithTag("review-meaning").assertTextEquals("to hand in")
+        assertEquals(before, prompt.fetchSemanticsNode().boundsInRoot)
+        capture("single-answer", "review-single-answer.png")
+    }
+
     @Test fun glossTracksTheInflectedWordAndTranslationStaysAboveGrades() {
         val word = ScreenWord("fr", "prêter", "prêter", "to lend", emptyList())
         val line = "Je te prête mon vélo."
@@ -863,6 +894,7 @@ class ReviewActionsTest {
         fun highlight(expected: String) {
             val text = rule.onNodeWithTag("review-meaning", useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsProperties.Text].single()
+            assertEquals(expected, text.text)
             val span = text.spanStyles.single()
             assertEquals(expected, text.text.substring(span.start, span.end))
         }
@@ -893,7 +925,7 @@ class ReviewActionsTest {
         examplesHidden()
         assertEquals(0uL, engine.homeSenses("fr", term.word).single().id)
         word.performClick()
-        shown("to obstruct, to hinder")
+        shown("to obstruct")
         shown(first)
         tapTranslation()
         examplesHidden()
@@ -1026,7 +1058,7 @@ class ReviewActionsTest {
         rule.onNodeWithText("to decide, to resolve", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("We decide to go.", useUnmergedTree = true).assertDoesNotExist()
         word.performClick()
-        shown("to decide, to resolve")
+        shown("to decide")
         shown("We decide to go.")
         rule.runOnIdle { current.value = rows[1] }
         examplesHidden()
