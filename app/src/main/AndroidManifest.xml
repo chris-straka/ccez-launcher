@@ -68,6 +68,22 @@
             </intent-filter>
         </activity>
 
+        <!-- Optional system lock-screen shortcut. Normal unlocks stay silent. -->
+        <activity
+            android:name=".HearWordActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_hear_word"
+            android:label="@string/hear_word"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Apps asking the launcher to pin a shortcut or a widget. -->
         <activity
             android:name=".PinItemActivity"

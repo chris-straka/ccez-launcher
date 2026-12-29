@@ -6,6 +6,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LockCycleTest {
+    @Test fun shortcutSpeaksJustTheVisibleWordOnceAndExpiresWithoutChangingTheTurn() {
+        val audio = LockPronunciation()
+        val cycle = LockCycle()
+        val first = cycle.locked()
+        audio.shown(first)
+        cycle.unlocked()
+        audio.unlocked(100)
+        assertEquals(SpokenWord(first.word, "ar"), audio.take(120))
+        assertEquals(null, audio.take(121))
+        assertEquals(0L, cycle.turn)
+        val japanese = LetterExamples.japanese.first()
+        audio.shown(japanese)
+        assertEquals(SpokenWord(japanese.reading, "ja"), audio.take(200))
+        audio.shown(LetterExamples.chinese.first())
+        assertEquals(SpokenWord("火山", "zh"), audio.take(300))
+        audio.shown(first)
+        audio.unlocked(400)
+        audio.unlocked(20_000)
+        assertEquals(null, audio.take(20_001))
+        audio.shown(first)
+        audio.clear()
+        assertEquals(null, audio.take(30_000))
+    }
+
     @Test fun redrawsAndRepeatedWakesWaitForUnlock() {
         val cycle = LockCycle()
         val first = cycle.locked()

@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import android.widget.Toast
@@ -75,6 +76,7 @@ class LetterWallpaper : WallpaperService() {
 
     private fun unlocked() {
         if (!cycle.ready) {
+            lockPronunciation.unlocked(SystemClock.elapsedRealtime())
             cycle.unlocked()
             WordSync.maybe(App.instance)
             prefs.edit().putBoolean("ready", true).apply()
@@ -102,7 +104,9 @@ class LetterWallpaper : WallpaperService() {
         private val changes = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (!listening) return
-                if (intent.action == Intent.ACTION_USER_PRESENT) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    lockPronunciation.clear()
+                } else if (intent.action == Intent.ACTION_USER_PRESENT) {
                     unlocked()
                     if (isVisible) render(clear = true)
                 } else if (isVisible) render()
@@ -123,7 +127,10 @@ class LetterWallpaper : WallpaperService() {
             if (isPreview || targetsLock == listening) return
             if (targetsLock) {
                 active.add(this)
-                val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
+                val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                }
                 ContextCompat.registerReceiver(this@LetterWallpaper, changes, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 listening = true
                 startWatching()
@@ -140,6 +147,7 @@ class LetterWallpaper : WallpaperService() {
                 watch?.cancel()
                 watch = null
                 decks = null
+                lockPronunciation.clear()
                 LockVocabulary.detached()
             }
         }
@@ -184,6 +192,7 @@ class LetterWallpaper : WallpaperService() {
                     else -> locked() ?: return
                 }
                 LetterArt.draw(canvas, example)
+                if (!isPreview) lockPronunciation.shown(example)
             } finally {
                 holder.unlockCanvasAndPost(canvas)
             }
