@@ -41,6 +41,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
+import uk.ccez.keys.core.Engine
+import uk.ccez.keys.core.HomeSense
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,6 +53,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -461,6 +464,67 @@ class ReviewActionsTest {
         rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
         shown("moonlight")
         assertEquals(0, posts.get())
+    }
+
+    @Test fun splitPreviewIsEditableAndEverySenseHasItsOwnSentenceAndAnswer() {
+        val term = ScreenWord("de", "beschließen", "beschließen", "to decide, to resolve; to end", emptyList())
+        val engine = Engine(dir.resolve("local").path)
+        val suggestions = JSONArray()
+            .put(JSONObject().put("meaning", "to decide").put("line", "Wir beschließen zu gehen.").put("translation", "We decide to go."))
+            .put(JSONObject().put("meaning", "to end").put("line", "Wir beschließen den Abend mit Musik.").put("translation", "We end the evening with music."))
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, _ ->
+            posts.incrementAndGet()
+            val message = JSONObject().put("content", suggestions.toString())
+            JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
+        }, senseEngine = { engine })
+        val current = mutableStateOf<HomeSense?>(null)
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("split-home").then(taps.watch)) {
+                androidx.compose.runtime.key(current.value) {
+                    ReviewWord(term, ReviewEntry(term.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
+                        tools, sense = current.value, onCardsSaved = { current.value = it.firstOrNull() })
+                }
+            }
+        }
+        val word = rule.onNodeWithTag("word:de:beschließen")
+        word.performClick()
+        shown(term.meaning)
+        action("Split card")
+        val first = rule.onNodeWithTag("sense-0-Meaning")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
+        first.assertTextEquals("Meaning", "to decide, to resolve")
+        rule.onNodeWithText("Suggest cards").performClick()
+        shown("Wir beschließen zu gehen.")
+        assertTrue(engine.homeSenses("de", term.word).isEmpty())
+        first.performTextReplacement("to decide, to resolve")
+        capture("sense-editor", "review-split.png")
+        rule.onNodeWithText("Save cards").performClick()
+        rule.waitUntil(5_000) { current.value != null }
+        val rows = engine.homeSenses("de", term.word)
+        assertEquals(2, rows.size)
+        assertNotEquals(rows[0].id, rows[1].id)
+        shown(rows[0].line)
+        rule.onNodeWithText("to decide, to resolve", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("We decide to go.", useUnmergedTree = true).assertDoesNotExist()
+        word.performClick()
+        shown("to decide, to resolve")
+        shown("We decide to go.")
+        rule.runOnIdle { current.value = rows[1] }
+        shown(rows[1].line)
+        word.performClick()
+        shown("to end")
+        shown("We end the evening with music.")
+        capture("split-home", "review-sense.png")
+        action("Edit cards")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Restore original card").performScrollTo().performClick()
+        rule.onNodeWithText("Restore").performClick()
+        rule.waitUntil(5_000) { current.value == null }
+        assertTrue(engine.homeSenses("de", term.word).isEmpty())
+        word.performClick()
+        shown(term.meaning)
+        engine.close()
     }
 
     @After fun clean() { dir.deleteRecursively() }

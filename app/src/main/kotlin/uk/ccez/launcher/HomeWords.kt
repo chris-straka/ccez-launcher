@@ -81,6 +81,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Grade
+import uk.ccez.keys.core.HomeCard
+import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
 
@@ -121,16 +123,19 @@ internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
 }
 
 private const val BACK_STEPS = 3
-private class PreviousWord(val word: ScreenWord, val answer: Deferred<Words.SavedGrade?>?)
+private class PreviousWord(val word: HomeCard, val answer: Deferred<Words.SavedGrade?>?)
 
-private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == other.lang && word == other.word
+private fun HomeCard.sameWord(other: HomeCard?) =
+    other != null && face.lang == other.face.lang && face.word == other.face.word
+
+private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id == other?.sense?.id
 
 @Composable internal fun HomeWordLayer(taps: ReviewTaps, modifier: Modifier = Modifier, closeKey: Int = 0) {
     val app = App.instance
     val settings by app.settings.version.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var word by remember { mutableStateOf<ScreenWord?>(null) }
-    var skip by remember { mutableStateOf<ScreenWord?>(null) }
+    var word by remember { mutableStateOf<HomeCard?>(null) }
+    var skip by remember { mutableStateOf<HomeCard?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
     var history by remember(settings, closeKey) { mutableStateOf(emptyList<PreviousWord>()) }
@@ -177,7 +182,8 @@ private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == ot
     Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
         val index = history.size - steps
         val previous = history.getOrNull(index)
-        val w = previous?.word ?: word ?: return@Box
+        val current = previous?.word ?: word ?: return@Box
+        val w = current.face
         var original by remember(previous) { mutableStateOf<Words.SavedGrade?>(null) }
         var ready by remember(previous) { mutableStateOf(previous?.answer == null) }
         if (!ready) {
@@ -189,35 +195,45 @@ private fun ScreenWord.matches(other: ScreenWord?) = other != null && lang == ot
         }
         fun advance(grade: Grade? = null, status: WordStatus? = null) {
             if (history.getOrNull(history.size - steps) !== previous) return
-            if (previous == null && word != w) return
+            if (previous == null && word != current) return
             if (previous != null) {
                 steps = 0
                 // Swiping out or confirming the highlighted answer writes nothing.
                 if (status == null && (grade == null || grade == original?.grade)) return
             }
-            val answer = grade?.let { Words.grade(app, w, it, app.scope, original) }
+            val answer = grade?.let { Words.grade(app, w, it, app.scope, original, current.sense?.id) }
             val write = answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
             history = when {
                 status != null -> emptyList()
-                previous != null -> history.toMutableList().apply { set(index, PreviousWord(w, answer)) }
-                else -> history.takeLast(BACK_STEPS - 1).filterNot { it.word.matches(w) } + PreviousWord(w, answer)
+                previous != null -> history.toMutableList().apply { set(index, PreviousWord(current, answer)) }
+                else -> history.takeLast(BACK_STEPS - 1).filterNot { it.word.matches(current) } + PreviousWord(current, answer)
             }
             // A skipped word may already have come around again.
-            if (previous != null && word != null && !w.matches(word)) return
+            if (previous != null && word != null) {
+                val affectsLive = if (status == null) current.matches(word) else current.sameWord(word)
+                if (!affectsLive) return
+            }
             word = null
-            skip = w
+            skip = current
             saving = write
             next++
         }
         // A refresh can swap the live word without an empty frame. Rebind
         // every gesture and grade button to the word and visit on screen.
-        key(settings, closeKey, w, previous) {
+        key(settings, closeKey, current, previous) {
             var attempt by remember(w) { mutableIntStateOf(0) }
             val entry = rememberReviewEntry(w, attempt)
             ReviewWord(
                 w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
                 onGrade = { advance(grade = it) }, previousGrade = original?.grade,
                 onStatus = { advance(status = it) },
+                sense = current.sense,
+                onCardsSaved = { rows ->
+                    // Show the edited card immediately. Drop only stale visits to this headword.
+                    history = history.filterNot { it.word.sameWord(current) }
+                    steps = 0
+                    word = HomeCard(w, rows.find { it.id == current.sense?.id } ?: rows.firstOrNull())
+                },
                 say = { text, lang -> Speaker.say(app, text, lang) },
             )
         }
@@ -247,19 +263,26 @@ private fun gradeClick(): Boolean = runCatching {
     tools: ReviewTools = rememberReviewTools(), closeKey: Int = 0,
     previousGrade: Grade? = null,
     clickMotor: () -> Boolean = ::gradeClick,
+    sense: HomeSense? = null, onCardsSaved: (List<HomeSense>) -> Unit = {},
 ) {
-    val cache = rememberReviewCache(w, tools)
+    val cache = rememberReviewCache(w, tools, sense)
     var open by remember(w, closeKey) { mutableStateOf(false) }
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    val illustration = if (open && cache != null) rememberIllustration(w, tools, cache) else null
+    var cards by remember(w, closeKey) { mutableStateOf(false) }
+    val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
     val picture = if (open) cache?.picture else null
     // Choose once per reveal, after local data is ready. An empty dictionary
     // result can still fill in. Saving or clearing an edit takes effect now.
-    val automatic = cache?.hint?.pictureMeaning?.takeIf { picture != null }
+    val automatic = sense?.meaning ?: cache?.hint?.pictureMeaning?.takeIf { picture != null }
         ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
     val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
         remember(illustration) { automatic }
     } else ""
+    if (cards) SenseEditor(w, sense, tools, meaning, dismiss = { cards = false }) { rows ->
+        cards = false
+        open = false
+        onCardsSaved(rows)
+    }
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
     if (picture != null) DisposableEffect(taps) {
@@ -329,6 +352,7 @@ private fun gradeClick(): Boolean = runCatching {
                     if (illustration != null && cache != null) ReviewToolbar(w, entry, taps) {
                         ReviewMenu(w, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
+                            sense = sense, onCards = { cards = true },
                             onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
                         ) { cache.correction = it }
                     }
@@ -384,7 +408,8 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (illustration != null) PictureExample(illustration.hint, illustration, taps) { say(it, w.lang) }
+                val hint = illustration?.hint ?: if (sense != null) cache?.hint?.copy(translation = "") else null
+                if (hint != null) PictureExample(hint, illustration, taps) { say(it, w.lang) }
             }
         }) { children, limits ->
             val prompt = children[0].measure(limits.copy(maxHeight = height))

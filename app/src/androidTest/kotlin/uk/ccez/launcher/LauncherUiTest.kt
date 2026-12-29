@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uk.ccez.keys.core.HomeSense
 
 /** Home, drawer, search and settings, through the real screens. */
 @RunWith(AndroidJUnit4::class)
@@ -261,6 +262,51 @@ class LauncherUiTest {
             e.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
             app.settings.set("home.clock", clock.toString())
             app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
+    @Test fun twoMeaningsOfOneWordHaveSeparateGradesAndBackHistory() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val word = "voler"
+        val cards = listOf(
+            HomeSense(0uL, "to fly", "Cet oiseau aime voler.", "This bird likes to fly."),
+            HomeSense(0uL, "to steal", "Il a essayé de voler ma montre.", "He tried to steal my watch."),
+        )
+        fun visible(s: HomeSense) = rule.onAllNodesWithText(s.line).fetchSemanticsNodes().isNotEmpty()
+        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        val before = Today.reviewed.value
+        try {
+            check(engine.saveHomeSenses("fr", word, cards))
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settingsChanged()
+            rule.waitUntil(15_000) { cards.any(::visible) }
+            val first = cards.single(::visible)
+            val second = cards.single { it != first }
+            rule.onNodeWithTag("review-easy").performClick()
+            rule.waitUntil(10_000) { visible(second) && Today.reviewed.value == before + 1 }
+            rule.onNodeWithTag("review-good").performClick()
+            rule.waitUntil(10_000) { cards.none(::visible) && Today.reviewed.value == before + 2 }
+            back()
+            rule.waitUntil(10_000) { visible(second) }
+            rule.onNodeWithTag("review-good").assertIsSelected()
+            back()
+            rule.waitUntil(10_000) { visible(first) }
+            rule.onNodeWithTag("review-easy").assertIsSelected()
+            rule.onNodeWithTag("review-again").performClick()
+            rule.waitUntil(10_000) { cards.none(::visible) }
+            back()
+            rule.waitUntil(10_000) { visible(second) }
+            rule.onNodeWithTag("review-good").assertIsSelected()
+            back()
+            rule.waitUntil(10_000) { visible(first) }
+            rule.onNodeWithTag("review-again").assertIsSelected()
+            assertEquals(before + 2, Today.reviewed.value)
+        } finally {
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
+            engine.saveHomeSenses("fr", word, emptyList())
             app.settingsChanged()
         }
     }

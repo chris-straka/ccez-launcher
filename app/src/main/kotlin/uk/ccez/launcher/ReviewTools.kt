@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
+import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 
 /** The review heading and its dictionary gloss are in English. The identity
@@ -94,6 +95,7 @@ internal class ReviewTools(
     private val files: File, private val cache: File, private val server: String,
     private val fetch: (String, JSONObject?) -> ByteArray = ::request,
     private val ai: (ScreenWord) -> String? = ::suggestWithKeys,
+    val senseEngine: () -> uk.ccez.keys.core.Engine = { Words.engine(App.instance) },
 ) {
     val connected get() = server.isNotBlank()
     private val folder by lazy { cache.resolve("review/" + fileId(server)) }
@@ -108,22 +110,44 @@ internal class ReviewTools(
 
     fun correction(w: ScreenWord) = editFile(w).takeIf(File::exists)?.readText()
 
+    private fun complete(instructions: String, term: String): String {
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", instructions))
+            .put(JSONObject().put("role", "user").put("content", term))
+        val body = JSONObject().put("model", "deepseek-flash").put("messages", messages)
+            .put("stream", false).put("thinking", JSONObject().put("type", "disabled"))
+        val data = fetch("$server/ai/deepseek/chat/completions", body)
+        val message = JSONObject(data.decodeToString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+        return (message.opt("content") as? String).orEmpty().trim()
+    }
+
     fun suggest(w: ScreenWord): String? {
         // Words tries the Command Code plan, then its own DeepSeek key.
         // The phone's key never travels to the configured Words server.
         if (connected) runCatching {
-            val messages = JSONArray()
-                .put(JSONObject().put("role", "system").put("content",
-                    "Translate the supplied ${w.lang} term into English for a flashcard. " +
-                        "Give one short translation only. Preserve the article and grammatical form."))
-                .put(JSONObject().put("role", "user").put("content", w.shown))
-            val body = JSONObject().put("model", "deepseek-flash").put("messages", messages)
-                .put("stream", false).put("thinking", JSONObject().put("type", "disabled"))
-            val data = fetch("$server/ai/deepseek/chat/completions", body)
-            val message = JSONObject(data.decodeToString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-            (message.opt("content") as? String)?.trim()?.trim('"')?.takeIf { it.isNotBlank() }
+            complete("Translate the supplied ${w.lang} term into English for a flashcard. " +
+                "Give one short translation only. Preserve the article and grammatical form.", w.shown)
+                .trim('"').takeIf { it.isNotBlank() }
         }.getOrNull()?.let { return it }
         return runCatching { ai(w) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /** A draft only, requested explicitly. Never send the editor's unsaved text. */
+    fun suggestSenses(w: ScreenWord, meaning: String): List<HomeSense> {
+        val answer = complete(
+            "Return only a JSON array for distinct senses of this ${w.lang} vocabulary item. " +
+                "Each object has meaning (short English gloss), line (one natural ${w.lang} sentence using the term " +
+                "in that sense) and translation (English translation of that sentence). " +
+                "Group synonyms together, use different sentences and omit invented senses. " +
+                "Return [] if there are fewer than two senses.",
+            "${w.shown}\n$meaning",
+        )
+        val data = JSONArray(answer.removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+        return List(data.length()) { i ->
+            val row = data.getJSONObject(i)
+            fun field(key: String) = (row.opt(key) as? String)?.trim()?.takeIf { it.isNotBlank() } ?: throw IOException()
+            HomeSense(0uL, field("meaning"), field("line"), field("translation"))
+        }
     }
 
     fun cached(w: ScreenWord) = runCatching { reviewHint(JSONObject(snapshot.readText()), w.lang, w.word) }.getOrNull()

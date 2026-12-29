@@ -56,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
 
@@ -72,9 +73,11 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
     var picture by mutableStateOf(image)
 }
 
-@Composable internal fun rememberReviewCache(w: ScreenWord, tools: ReviewTools) =
-    key(w, tools) {
-        produceState<ReviewCache?>(null) {
+@Composable internal fun rememberReviewCache(w: ScreenWord, tools: ReviewTools, sense: HomeSense?) =
+    key(w, tools, sense) {
+        if (sense != null) remember {
+            ReviewCache(null, ReviewHint(line = sense.line, translation = sense.translation, form = w.word), null)
+        } else produceState<ReviewCache?>(null) {
             value = withContext(Dispatchers.IO) {
                 val edit = runCatching { tools.correction(w) }.getOrNull()
                 val hint = if (tools.connected) tools.cached(w) ?: ReviewHint() else ReviewHint()
@@ -108,9 +111,10 @@ internal class Illustration(private val cache: ReviewCache) {
 /** Poll only while word tools are open. The server owns the job and retains
  * the previous example until a replacement is ready. */
 @Composable internal fun rememberIllustration(
-    w: ScreenWord, tools: ReviewTools, cache: ReviewCache,
+    w: ScreenWord, tools: ReviewTools, cache: ReviewCache, local: Boolean,
 ): Illustration {
     val state = remember(cache) { Illustration(cache) }
+    if (local) return state
     LaunchedEffect(state, cache.hint.picture) {
         val id = cache.hint.picture ?: return@LaunchedEffect
         if (cache.picture == null) {
@@ -162,7 +166,7 @@ internal class Illustration(private val cache: ReviewCache) {
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
-    onChat: () -> Unit, onEdit: (String?) -> Unit,
+    sense: HomeSense?, onCards: () -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w) { mutableStateOf(false) }
@@ -174,7 +178,7 @@ internal class Illustration(private val cache: ReviewCache) {
             containerColor = Color(0xFF242424), shape = RoundedCornerShape(18.dp),
         ) {
             DropdownMenuItem(
-                text = { Text(if (known) "Return to learning" else "Mark known", color = Palette.fg) },
+                text = { Text(if (known) "Return to learning" else if (sense != null) "Mark word known" else "Mark known", color = Palette.fg) },
                 leadingIcon = {
                     Icon(painterResource(R.drawable.ic_word_brain), null, Modifier.size(21.dp),
                         tint = if (known) Palette.accent else Color(0xFFFFAEC1))
@@ -184,7 +188,7 @@ internal class Illustration(private val cache: ReviewCache) {
                     onStatus(if (known) WordStatus.LEARNING else WordStatus.KNOWN)
                 },
             )
-            DropdownMenuItem(
+            if (sense == null) DropdownMenuItem(
                 text = { Text("Edit translation", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },
                 onClick = { expanded = false; editing = true },
@@ -194,7 +198,12 @@ internal class Illustration(private val cache: ReviewCache) {
                 leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
                 onClick = { expanded = false; onChat() },
             )
-            if (w.lang != "en") DropdownMenuItem(
+            DropdownMenuItem(
+                text = { Text(if (sense == null) "Split card" else "Edit cards", color = Palette.fg) },
+                leadingIcon = { Icon(LauncherIcons.Copy, null, Modifier.size(20.dp), tint = Color(0xFFFFD48E)) },
+                onClick = { expanded = false; onCards() },
+            )
+            if (w.lang != "en" && sense == null) DropdownMenuItem(
                 text = {
                     Text(when {
                         pending -> "Making a picture…"

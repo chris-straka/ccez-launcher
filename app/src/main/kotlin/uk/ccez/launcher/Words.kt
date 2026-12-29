@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.Grade
+import uk.ccez.keys.core.HomeCard
 import uk.ccez.keys.core.HomeGrade
 import uk.ccez.keys.core.LearningWord
 import uk.ccez.keys.core.ScreenWord
@@ -67,12 +68,12 @@ object Words {
      * sync share the schedule, but don't advance the home language rotation. */
     var homeTurn = 0uL
 
-    fun review(turn: ULong, skip: ScreenWord?): ScreenWord? {
+    fun review(turn: ULong, skip: HomeCard?): HomeCard? {
         val e = engineOrNull() ?: return null
         return runCatching {
             val now = ZonedDateTime.now()
             val midnight = now.toLocalDate().atStartOfDay(now.zone)
-            e.homeReview(turn, skip?.let { LearningWord(it.lang, it.word) }, midnight.toEpochSecond().toULong())
+            e.homeCard(turn, skip, midnight.toEpochSecond().toULong())
         }.onFailure { failed("review-failed", it) }.getOrNull()
     }
 
@@ -91,11 +92,12 @@ object Words {
 
     /** The write survives leaving home. Back can arrive before it finishes. */
     internal fun grade(
-        ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope, original: SavedGrade? = null,
+        ctx: Context, word: ScreenWord, grade: Grade, scope: CoroutineScope, original: SavedGrade? = null, senseId: ULong? = null,
     ): Deferred<SavedGrade?> =
         scope.async(Dispatchers.IO) {
             val answer = runCatching {
-                if (original == null) engine(ctx).gradeHomeWord(word.lang, word.word, grade)
+                if (senseId != null) engine(ctx).gradeHomeSense(word.lang, word.word, senseId, grade, original?.answer)
+                else if (original == null) engine(ctx).gradeHomeWord(word.lang, word.word, grade)
                 else engine(ctx).correctHomeGrade(original.answer, grade)
             }.onFailure { failed("grade-failed", it) }.getOrNull()
             if (answer == null) {
@@ -103,7 +105,7 @@ object Words {
                 return@async original
             }
             if (original == null) Today.bump(ctx)
-            WordSync.soon(ctx)
+            if (senseId == null) WordSync.soon(ctx)
             SavedGrade(answer, grade)
         }
 

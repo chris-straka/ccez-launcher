@@ -47,6 +47,14 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
+- **⋮ → Split card** makes a separate card for each meaning. Write a
+  different sentence for each one and optionally translate it. With a
+  Words server configured, **Suggest cards** sends the term and current
+  meaning for an editable draft. Check the examples and tap **Save cards**.
+  The sentence shows before you answer so you can tell the meanings apart.
+  Each card has its own schedule on this device. **⋮ → Edit cards** lets
+  you revise the set or restore the original card and its shared schedule.
+  Marking the word Known takes all its meanings out of review.
 - **Make a picture** asks the Words server for the same illustrated
   example that Tube shows. The word and grade buttons stay in place
   as the picture and sentence appear. Tap the example sentence to hear

@@ -107,4 +107,24 @@ class ReviewToolsTest {
         }
         assertEquals(4, calls)
     }
+
+    @Test fun senseSuggestionsAreUnsavedDraftsAndInvalidResponsesAreRejected() {
+        val rows = """[{"meaning":"school","line":"Je suis à l’école.","translation":"I'm at school."},
+            {"meaning":"school of thought","line":"Il appartient à cette école.","translation":"He belongs to that school of thought."}]"""
+        var response = rows
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
+            assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
+            val messages = checkNotNull(body).getJSONArray("messages")
+            assertEquals("l’école\nschool", messages.getJSONObject(1).getString("content"))
+            val message = JSONObject().put("content", response)
+            JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
+        })
+        tools.edit(word, "my edit")
+        val drafts = tools.suggestSenses(word, "school")
+        assertEquals(listOf("school", "school of thought"), drafts.map { it.meaning })
+        assertTrue(drafts.all { it.id == 0uL })
+        assertEquals("my edit", tools.correction(word))
+        response = """[{"meaning":"school","line":null,"translation":""}]"""
+        assertTrue(runCatching { tools.suggestSenses(word, "school") }.isFailure)
+    }
 }
