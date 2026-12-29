@@ -196,7 +196,7 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
                         Modifier.weight(1f), primary = !learned, enabled = !learned && !saving) {
                         saving = true
                         failed = false
-                        val result = Words.learnSelection(lang, token.text, actions.tools.senseEngine)
+                        val result = Words.learnSelection(lang, token.text, hint.line, actions.tools.senseEngine)
                         scope.launch {
                             if (result.await()) status = WordStatus.LEARNING else failed = true
                             saving = false

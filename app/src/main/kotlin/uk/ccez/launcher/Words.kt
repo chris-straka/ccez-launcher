@@ -83,10 +83,10 @@ object Words {
     }
 
     /** A lookup can close immediately. Keep the write alive without advancing the review. */
-    internal fun learnSelection(lang: String, word: String, source: () -> Engine): Deferred<Boolean> {
+    internal fun learnSelection(lang: String, word: String, sentence: String, source: () -> Engine): Deferred<Boolean> {
         val app = App.instance
         return app.scope.async(Dispatchers.IO) {
-            val saved = runCatching { source().learnSelection(lang, word) }
+            val saved = runCatching { source().learnSentenceWord(lang, word, sentence) }
                 .onFailure { failed("learn-selection-failed", it) }.getOrDefault(false)
             if (saved) statusChanged(app)
             saved

@@ -179,7 +179,8 @@ isn't installed there.
 
 2026-12-29 — Tap a word in a revealed sentence and choose Add to
 Learning. The shared core saves its headword and syncs it to Words
-without grading or advancing the review. Opening the lookup again
+with the sentence as a temporary hint for the first meaning. Words
+writes a new example. Saving leaves the current review untouched. Opening the lookup again
 checks its current status. Known words can return to learning.
 
 2026-12-29 — Edit card opens only the meaning under review. Save card
