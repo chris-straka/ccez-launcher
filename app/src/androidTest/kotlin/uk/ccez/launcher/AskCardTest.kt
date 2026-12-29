@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,7 +12,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -27,7 +28,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AskCardTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private var drawers = 0
     private var dismissed = 0
     private var continued = 0
@@ -59,6 +60,8 @@ class AskCardTest {
     }
 
     @Test fun pendingAndStreamingHapticsFireOnlyAtTheBoundaries() {
+        // AskFeedback intentionally suppresses ticks in a background window.
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
         show()
         rule.onNodeWithTag("ask-waiting").assertIsDisplayed()
         capture("ask-wave")
