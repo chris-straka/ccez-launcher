@@ -53,6 +53,8 @@ for _ in $(seq 1 180); do
   [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
   sleep 2
 done
+"$ADB" -s "$SERIAL" shell cmd uimode night yes
+"$ADB" -s "$SERIAL" shell cmd uimode night | grep -q 'Night mode: yes'
 "$ADB" -s "$SERIAL" shell settings put global window_animation_scale 0
 "$ADB" -s "$SERIAL" shell settings put global transition_animation_scale 0
 "$ADB" -s "$SERIAL" shell settings put global animator_duration_scale 0

@@ -9,6 +9,8 @@ SERIAL="${LAUNCHER_SERIAL:?set LAUNCHER_SERIAL}"
 # never the owner's phone (its layout goes with an uninstall).
 case "$SERIAL" in emulator-*) ;; *) echo "$SERIAL isn't an emulator: refusing" >&2; exit 1 ;; esac
 export ANDROID_SERIAL="$SERIAL"
+adb -s "$SERIAL" shell cmd uimode night yes
+adb -s "$SERIAL" shell cmd uimode night | grep -q 'Night mode: yes'
 ./gradlew --console=plain :app:testDebugUnitTest
 ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
 # Debug and release sign differently: an installed release would make the
