@@ -177,11 +177,16 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home exchanges saved cards and newer split schedules with
+Words at `/deck/study`. Stable server IDs map to existing on-device
+schedules. A response cannot overwrite an edit made while it was in
+flight. Linked picture IDs include exact examples and word illustrations.
+
 2026-12-29 — Generated cards and suggestions use one sentence per
 distinct usage. Interchangeable synonyms share an example. The first
 sync with the new sets refreshes old automatic cards once. Existing
 meanings keep their schedules and known flags. New splits get new
-local ids. Manual edits, corrections and restores remain local.
+local ids. Plain translation overrides and restores remain local.
 
 2026-12-29 — Home shows Edit card for one saved meaning and the saved
 card count for several, including known meanings available to restore.
@@ -231,7 +236,7 @@ by Lock screen letters after a normal system unlock. No second prompt or
 Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 
 2026-12-28 — Saving one group keeps the shared grade.
-Split cards keep separate local schedules and can be restored to the
+Split cards keep separate schedules and can be restored to the
 original. Each example has a sentence, optional English translation and
 matching gloss. Swipe the sentence or picture to page through them.
 The shared word picture stays intact. Chat and sentence audio use the visible example.

@@ -341,6 +341,20 @@ class LauncherUiTest {
                 check(term !in query.toString() && corrected.word !in query.toString())
                 "[]".toByteArray()
             }
+            // The hub assigns identity independently of the local scheduler.
+            item.put("rev", 1).put("status", "learning").put("token", "first")
+            cards.getJSONObject(0).put("sid", 31).put("primary", true)
+            cards.getJSONObject(1).put("sid", 32).put("primary", false)
+            check(tools.syncStudy(engine) { url, body ->
+                assertEquals("https://words.invalid/deck/study", url)
+                check(term in body.toString() && corrected.word !in body.toString())
+                upgrade.toString().toByteArray()
+            })
+            assertEquals(refreshed.map { it.id }, engine.homeSenses("fr", term).map { it.id })
+            tools.syncStudy(engine) { _, body ->
+                check("first" in body.toString() && corrected.word !in body.toString())
+                "[]".toByteArray()
+            }
             engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
             app.settings.set("words.count", "12")
             Words.applyWordSettings(app, engine)

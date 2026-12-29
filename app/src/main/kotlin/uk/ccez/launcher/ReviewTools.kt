@@ -112,6 +112,33 @@ internal class ReviewTools(
     private fun editFile(lang: String, word: String) = files.resolve("translations/" + fileId("$TARGET\t$lang\t$word"))
     private fun editFile(w: ScreenWord) = editFile(w.lang, w.word)
 
+    /** The core owns IDs, edit revisions and schedule reconciliation. Only
+     * saved cards go to the configured Words server. Keep device overrides. */
+    fun syncStudy(engine: uk.ccez.keys.core.Engine, post: (String, JSONObject) -> ByteArray =
+        { url, body -> request(url, body) }): Boolean {
+        if (!connected) return false
+        fun eligible(rows: JSONArray): JSONArray {
+            val result = JSONArray()
+            for (i in 0 until rows.length()) {
+                val item = rows.getJSONObject(i)
+                if (!editFile(item.getString("lang"), item.getString("word")).exists()) result.put(item)
+            }
+            return result
+        }
+        val query = eligible(JSONArray(engine.homeStudyRequest()))
+        if (query.length() == 0) return false
+        val bytes = try {
+            post("$server/deck/study", JSONObject().put("words", query))
+        } catch (e: ReviewHttpError) {
+            if (e.code == 404) return syncCards(engine)
+            throw e
+        }
+        val changed = synchronized(cardWrites) {
+            engine.mergeHomeStudy(query.toString(), eligible(JSONArray(bytes.decodeToString())).toString())
+        }
+        return changed || engine.missingHomeSenses().any { !editFile(it.lang, it.word).exists() }
+    }
+
     /** Download ready sets in the background. Empty responses just mean the worker
      * is still preparing those words. Recheck corrections after the round trip. */
     fun syncCards(

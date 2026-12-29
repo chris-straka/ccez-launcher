@@ -85,7 +85,7 @@ internal class Examples(val pages: List<ExamplePage>, val pager: PagerState) {
         if (tools.connected) {
             val old = withContext(Dispatchers.IO) { tools.cached(w) }
             for (page in examples.pages) {
-                val id = withContext(Dispatchers.IO) { tools.artId(w, sense.meaning, page.example) }
+                val id = page.example.art?.toLong() ?: withContext(Dispatchers.IO) { tools.artId(w, sense.meaning, page.example) }
                 val shared = page.example.picture?.toLong() ?: old?.takeIf { it.line == page.example.line }?.picture
                 page.shared = id == null && shared != null
                 page.id = id ?: shared

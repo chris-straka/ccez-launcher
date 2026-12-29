@@ -92,7 +92,7 @@ object Words {
         scope.launch(Dispatchers.IO) {
             val saved = runCatching { engine(ctx).markHomeMeaningKnown(w.lang, w.word, id) }
                 .onFailure { failed("meaning-known-failed", it) }.getOrDefault(false)
-            if (!saved) notify(ctx, "Couldn’t save this meaning")
+            if (!saved) notify(ctx, "Couldn’t save this meaning") else WordSync.soon(ctx)
         }
 
     internal class SavedGrade(val answer: HomeGrade, val grade: Grade)
@@ -112,7 +112,7 @@ object Words {
                 return@async original
             }
             if (original == null) Today.bump(ctx)
-            if (senseId == null || senseId == 0uL) WordSync.soon(ctx)
+            WordSync.soon(ctx)
             SavedGrade(answer, grade)
         }
 

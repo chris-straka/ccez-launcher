@@ -197,7 +197,7 @@ object WordSync {
                 // Later regular syncs cover offline devices and longer retries.
                 for (wait in listOf(0L, 15_000L, 45_000L)) {
                     kotlinx.coroutines.delay(wait)
-                    if (!runCatching { tools.syncCards(e) }.getOrDefault(false)) break
+                    if (!runCatching { tools.syncStudy(e) }.getOrDefault(false)) break
                 }
             }
             dictionaries(ctx, e)

@@ -127,7 +127,10 @@ import uk.ccez.keys.core.senseTerms
                 if (engine.saveHomeSenses(w.lang, w.word, next)) engine.homeSenses(w.lang, w.word) else null
             }
             saving = false
-            if (result != null) saved(result)
+            if (result != null) {
+                WordSync.soon(App.instance)
+                saved(result)
+            }
             else error = "Couldn’t save. Check for repeated meanings or sentences."
         }
     }

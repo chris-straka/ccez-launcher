@@ -39,7 +39,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the headword or short phrase goes to DeepSeek Search. This also applies
   to previews in **Edit translation**. The first meaning keeps
   the original review history. After you grade it, the next meaning can
-  appear the following day. Extra meanings have their own local schedules.
+  appear the following day. Extra meanings keep independent review schedules.
+  Words syncs saved cards, examples, picture references, known meanings
+  and grades. A device without a connection keeps its copy and retries
+  later. On a conflict the server keeps the newer revision and archives
+  the competing edit.
 - Tap the word, then **⋮ → Mark known**, or hold **Easy**. If more
   meanings remain, this retires the current meaning and unlocks the next
   one immediately. On the last meaning, it marks the word known across
