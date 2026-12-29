@@ -396,7 +396,7 @@ class LauncherUiTest {
             rule.onNodeWithText("Mark meaning known").assertDoesNotExist()
             rule.onNodeWithText("Mark known").assertIsDisplayed()
             rule.onNodeWithText("This meaning").assertIsDisplayed()
-            rule.onNodeWithText("Edit 2 cards").assertIsDisplayed()
+            rule.onNodeWithText("Edit card").assertIsDisplayed()
             rule.onNodeWithText("Make a picture").assertDoesNotExist()
             capture("review-meaning-known")
             rule.onNodeWithText("Mark known").performClick()
@@ -413,7 +413,7 @@ class LauncherUiTest {
             rule.onNodeWithText("She praises his courage.").assertIsDisplayed()
             rule.onNodeWithContentDescription("More options").performClick()
             // The editor can also restore the known card.
-            rule.onNodeWithText("Edit 2 cards").assertIsDisplayed()
+            rule.onNodeWithText("Edit card").assertIsDisplayed()
             rule.onNodeWithText("Whole word").assertIsDisplayed()
             rule.onNodeWithText("Mark known").performClick()
             rule.waitUntil(10_000) { engine.wordStatus("fr", term) == uk.ccez.keys.core.WordStatus.KNOWN }

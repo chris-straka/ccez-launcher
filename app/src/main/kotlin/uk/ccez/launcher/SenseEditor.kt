@@ -64,6 +64,10 @@ import uk.ccez.keys.core.senseTerms
     val scope = rememberCoroutineScope()
     var translation by remember { mutableStateOf(TextFieldValue(meaning, TextRange(0, meaning.length))) }
     var current by remember { mutableStateOf(cards) }
+    // Freeze the identity and text we opened. The group can change on sync.
+    val original = remember { cards.firstOrNull { it.id == sense?.id } ?: sense }
+    var single by remember { mutableStateOf(original) }
+    var overview by remember { mutableStateOf(false) }
     var proposals by remember { mutableStateOf(emptyList<HomeSense>()) }
     var recommendation by remember { mutableStateOf<String?>(null) }
     var showProposal by remember { mutableStateOf(false) }
@@ -124,14 +128,16 @@ import uk.ccez.keys.core.senseTerms
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 val engine = tools.senseEngine()
-                if (engine.saveHomeSenses(w.lang, w.word, next)) engine.homeSenses(w.lang, w.word) else null
+                val ok = if (original != null && !overview) engine.saveHomeSense(w.lang, w.word, original, next.single())
+                    else engine.saveHomeSenses(w.lang, w.word, next)
+                if (ok) engine.homeSenses(w.lang, w.word) else null
             }
             saving = false
             if (result != null) {
                 WordSync.soon(App.instance)
                 saved(result)
             }
-            else error = "Couldn’t save. Check for repeated meanings or sentences."
+            else error = "Couldn’t save. Check for duplicates or reopen the card if it changed."
         }
     }
 
@@ -150,17 +156,23 @@ import uk.ccez.keys.core.senseTerms
     }
     fun back() {
         if (saving) return
-        if (draft == null) dismiss() else {
-            draft = null
-            error = null
+        error = null
+        when {
+            draft != null -> draft = null
+            overview -> overview = false
+            else -> dismiss()
         }
     }
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val working = draft
+        val card = single?.takeUnless { overview }
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp)
             .clip(RoundedCornerShape(28.dp)).background(Palette.raised).testTag("sense-editor")) {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                if (overview && working == null) {
+                    IconAction(LauncherIcons.Back, "Back to this card", onClick = if (saving) null else ::back)
+                }
                 Text(w.shown, color = Palette.fg,
                     fontSize = if (working == null) 32.sp else 24.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -173,9 +185,17 @@ import uk.ccez.keys.core.senseTerms
                     }) { Text(if (showProposal) "Current" else "Suggested", color = Palette.accent) }
                 }
                 IconAction(LauncherIcons.Close, if (working == null) "Cancel" else "Cancel edits",
-                    tint = Palette.label, onClick = if (saving) null else ::back)
+                    tint = Palette.label, onClick = if (saving) null else if (working != null) ::back else dismiss)
             }
-            if (working == null) {
+            if (card != null) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 8.dp)) {
+                    SenseFields(0, card, false, Modifier, remove = {}, change = {
+                        single = it
+                        error = null
+                    })
+                }
+            } else if (working == null) {
                 if (showProposal) recommendation?.let { SenseRecommendation(it) }
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(previewScroll)
                     .padding(top = if (showProposal) 14.dp else 6.dp, bottom = 6.dp)) {
@@ -245,7 +265,18 @@ import uk.ccez.keys.core.senseTerms
                 modifier = Modifier.padding(horizontal = Look.margin, vertical = 4.dp)) }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (working != null) {
+                if (card != null) {
+                    val link = if (cards.size > 1) "View all ${cards.size} meanings" else "Manage cards"
+                    TextButton(enabled = !saving, modifier = Modifier.weight(1.3f), onClick = {
+                        current = cards.map { if (it.id == card.id) card else it }
+                        error = null
+                        overview = true
+                    }) { Text(link, color = Palette.accent) }
+                    SenseButton(if (saving) "Saving…" else "Save card", null, Modifier.weight(1f), true, !saving) {
+                        error = problem(listOf(card))
+                        if (error == null) save(listOf(card))
+                    }
+                } else if (working != null) {
                     SenseButton("Add card", LauncherIcons.Add, Modifier.weight(1f), false, true) {
                         draft = working + HomeSense(0uL, "", listOf(blankExample()))
                         scope.launch {
@@ -277,7 +308,10 @@ import uk.ccez.keys.core.senseTerms
                         edit(rows.indexOfFirst { it.id == sense?.id }.coerceAtLeast(0))
                     }
                     val label = if (saving) "Saving…" else if (rows.size == 1) "Save card" else "Save cards"
-                    SenseButton(label, null, Modifier.weight(1.55f), true, !saving) { save(rows) }
+                    SenseButton(label, null, Modifier.weight(1.55f), true, !saving) {
+                        error = problem(rows)
+                        if (error == null) save(rows)
+                    }
                 }
             }
         }

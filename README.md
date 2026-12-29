@@ -52,13 +52,14 @@ An Android home screen built around learning languages (see `PLAN.md`).
   meanings remain, this retires the current meaning and unlocks the next
   one immediately. On the last meaning, it marks the word known across
   synced apps. Your grades stay intact.
-- **⋮ → Edit card** opens a saved card offline. For several cards the
-  menu shows the total, such as **Edit 2 cards**. That includes known
-  meanings you can restore. Tap a card or **Edit**
-  to change meanings, examples and highlights or return a known meaning
-  to learning. Separate synonyms with commas. Tap **Preview**, then
-  **Save card** or **Save cards**. **Restore original card** returns
-  to the shared word and keeps automatic imports off for that entry.
+- **⋮ → Edit card** opens the meaning you're reviewing, even offline.
+  Change the meaning, examples or highlights, then tap **Save card**.
+  Separate synonyms with commas. Use **View all 4 meanings** (the number
+  varies) to see the other cards, including known ones. For a single
+  meaning, use **Manage cards**. From there, **Edit** lets you add,
+  remove or restore meanings. Tap **Preview** and save the set.
+  **Restore original card** returns to the shared word and keeps
+  automatic imports off for that entry.
 - Until a set is ready, the original word still works. **Edit translation**
   lets you correct it immediately or compare **Current** and **Suggested**
   cards. You can start typing while a suggestion loads. Use **Add examples**

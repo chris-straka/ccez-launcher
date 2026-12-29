@@ -154,7 +154,7 @@ internal class Illustration(private val cache: ReviewCache) {
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w.lang, w.word) { mutableStateOf(false) }
-    // Count the same saved set the editor opens, including meanings it can restore.
+    // Include known meanings in the editor's overview.
     val cards by produceState<List<HomeSense>?>(null, w, sense, tools) {
         value = if (sense == null) emptyList() else withContext(Dispatchers.IO) {
             tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOf(sense) }
@@ -183,14 +183,7 @@ internal class Illustration(private val cache: ReviewCache) {
                 onClick = { expanded = false; onToggleKnown() },
             )
             DropdownMenuItem(
-                text = {
-                    Text(when (val count = cards?.size) {
-                        null -> "Loading cards…"
-                        0 -> "Edit translation"
-                        1 -> "Edit card"
-                        else -> "Edit $count cards"
-                    }, color = Palette.fg)
-                },
+                text = { Text(if (sense == null) "Edit translation" else "Edit card", color = Palette.fg) },
                 enabled = cards != null,
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },
                 onClick = { expanded = false; editing = true },
@@ -218,7 +211,7 @@ internal class Illustration(private val cache: ReviewCache) {
         }
     }
     if (editing) TranslationEditor(w, sense, checkNotNull(cards), tools, meaning, illustration.hint, corrected,
-        dismiss = { editing = false }, onEdit = onEdit, saved = onCardsSaved)
+        dismiss = { editing = false }, onEdit = onEdit, saved = { editing = false; onCardsSaved(it) })
 }
 
 @Composable internal fun ReviewPicture(picture: Bitmap) {

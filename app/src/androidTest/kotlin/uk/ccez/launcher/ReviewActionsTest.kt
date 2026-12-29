@@ -791,6 +791,8 @@ class ReviewActionsTest {
         captureMenu("review-single-card.png")
         rule.onNodeWithText("Edit card").performClick()
         shown("Save card")
+        rule.onNodeWithText("View all 1 meanings").assertDoesNotExist()
+        rule.onNodeWithTag("sense-0-Meaning").assertIsDisplayed()
         shown(first)
         shown(second)
         rule.onNodeWithContentDescription("Cancel").performClick()
@@ -872,7 +874,9 @@ class ReviewActionsTest {
             Box(Modifier.fillMaxSize().background(Palette.bg).testTag("split-home").then(taps.watch)) {
                 androidx.compose.runtime.key(current.value) {
                     ReviewWord(term, ReviewEntry(term.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
-                        tools, sense = current.value, promptPage = current.value?.let { 0 }, onCardsSaved = { current.value = it.firstOrNull() })
+                        tools, sense = current.value, promptPage = current.value?.let { 0 }, onCardsSaved = { saved ->
+                            current.value = saved.firstOrNull { it.id == current.value?.id } ?: saved.firstOrNull()
+                        })
                 }
             }
         }
@@ -917,14 +921,37 @@ class ReviewActionsTest {
         shown("to end")
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
-        action("Edit 2 cards")
+        action("Edit card")
+        first.assertTextEquals("Meaning", "to end")
+        rule.onNodeWithTag("sense-1-Meaning").assertDoesNotExist()
+        rule.onNodeWithText("Wir beschließen zu gehen.").assertDoesNotExist()
+        rule.onNodeWithText("Restore original card").assertDoesNotExist()
+        rule.onNodeWithText("Save cards").assertDoesNotExist()
+        capture("sense-editor", "review-single-edit.png")
+        first.performTextReplacement("to conclude")
+        rule.onNodeWithText("View all 2 meanings").performClick()
         shown("Wir beschließen zu gehen.")
+        shown("to conclude")
+        capture("sense-editor", "review-all-meanings.png")
+        rule.onNodeWithContentDescription("Back to this card").performClick()
+        first.assertTextEquals("Meaning", "to conclude")
+        assertEquals(rows, engine.homeSenses("de", term.word))
+        rule.onNodeWithText("Save card").performClick()
+        rule.waitUntil(5_000) { current.value?.meaning == "to conclude" }
+        val updated = engine.homeSenses("de", term.word)
+        assertEquals(rows.first(), updated.first())
+        assertEquals(rows.last().id, updated.last().id)
+        assertEquals(2, updated.size)
+        word.performClick()
+        shown("to conclude")
+        action("Edit card")
+        rule.onNodeWithText("View all 2 meanings").performClick()
         rule.onNode(hasText("Wir beschließen den Abend mit Musik.") and
             hasAnyAncestor(hasTestTag("sense-editor"))).assertIsDisplayed()
         rule.onNodeWithText("Suggesting cards…").assertDoesNotExist()
         rule.onNodeWithText("Current").assertDoesNotExist()
         assertEquals(1, posts.get())
-        assertEquals(rows, engine.homeSenses("de", term.word))
+        assertEquals(updated, engine.homeSenses("de", term.word))
         rule.onNodeWithText("Edit").performClick()
         rule.onNodeWithText("Restore original card").performScrollTo().performClick()
         rule.onNodeWithText("Restore").performClick()
