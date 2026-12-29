@@ -309,7 +309,7 @@ private fun gradeClick(): Boolean = runCatching {
     val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    var lookup by remember(w, closeKey, open) { mutableStateOf<SentenceWord?>(null) }
+    var lookup by remember(w, closeKey, open) { mutableStateOf<SentenceLookup?>(null) }
     val sentenceActions = SentenceActions(w.lang, tools, say) { lookup = it }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
     val picture = if (open) cache?.picture else null

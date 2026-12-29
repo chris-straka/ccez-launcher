@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -49,11 +50,30 @@ import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int)
+internal data class SentenceLookup(
+    val word: SentenceWord, val status: WordStatus, val card: Card?, val needsDictionary: Boolean,
+)
 
 internal class SentenceActions(
     val lang: String, val tools: ReviewTools, val say: (String, String) -> Unit,
-    val select: (SentenceWord) -> Unit,
-)
+    private val show: (SentenceLookup) -> Unit,
+) {
+    // The tokens survive closing the dialog. Read the current list and
+    // installed dictionary together before showing a fresh lookup.
+    suspend fun select(word: SentenceWord) {
+        val token = word.token
+        val lookup = withContext(Dispatchers.IO) {
+            runCatching {
+                val engine = tools.senseEngine()
+                val status = engine.wordStatus(lang, token.text)
+                val card = engine.wordCard(lang, token.text, token.lemma)
+                val missing = card == null && !engine.dictionaryReady(lang) && engine === Words.engineOrNull()
+                SentenceLookup(word, status, card, missing)
+            }.getOrElse { SentenceLookup(word, token.status, null, false) }
+        }
+        show(lookup)
+    }
+}
 
 // TextLayoutResult returns an insertion point. On the right half of the last
 // letter that can be the space after the word. Use the glyph under the finger.
@@ -104,43 +124,36 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
         }
     }.semantics {
         customActions = words.map { item ->
-            CustomAccessibilityAction("Look up ${item.token.text}") { actions.select(item); true }
+            CustomAccessibilityAction("Look up ${item.token.text}") { scope.launch { actions.select(item) }; true }
         }
     }
     SelectionContainer { content(taps) { layout = it } }
 }
 
 @Composable internal fun SentenceWordDialog(
-    selected: SentenceWord, actions: SentenceActions, meaning: String, dismiss: () -> Unit, chat: (WordTopic) -> Unit,
+    selected: SentenceLookup, actions: SentenceActions, meaning: String, dismiss: () -> Unit, chat: (WordTopic) -> Unit,
 ) {
-    val (token, hint, start) = selected
+    val (token, hint, start) = selected.word
     val lang = actions.lang
-    val scope = rememberCoroutineScope()
-    var status by remember(selected) { mutableStateOf<WordStatus?>(null) }
-    var saving by remember(selected) { mutableStateOf(false) }
-    var failed by remember(selected) { mutableStateOf(false) }
     val here = meaning.takeIf {
         token.text.equals(hint.form, ignoreCase = true) && hint.line.indexOf(hint.form, ignoreCase = true) == start
     }.orEmpty()
-    var loading by remember(selected) { mutableStateOf(true) }
-    val card by produceState<Card?>(null, selected, lang) {
-        // The sentence tokens survive closing the dialog. Recheck the list
-        // on each open, independently of any dictionary download.
-        status = withContext(Dispatchers.IO) {
-            runCatching { actions.tools.senseEngine().wordStatus(lang, token.text) }.getOrDefault(token.status)
-        }
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val engine = actions.tools.senseEngine()
-                if (!engine.dictionaryReady(lang) && engine === Words.engine(App.instance)) {
-                    Dictionaries.ensure(App.instance, lang)
-                }
-                engine.wordCard(lang, token.text, token.lemma)
-            }.getOrNull()
-        }
-        loading = false
-    }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val scope = rememberCoroutineScope()
+        var status by remember(selected) { mutableStateOf(selected.status) }
+        var saving by remember(selected) { mutableStateOf(false) }
+        var failed by remember(selected) { mutableStateOf(false) }
+        var loading by remember(selected) { mutableStateOf(selected.needsDictionary) }
+        var card by remember(selected) { mutableStateOf(selected.card) }
+        if (loading) LaunchedEffect(selected) {
+            card = withContext(Dispatchers.IO) {
+                runCatching {
+                    Dictionaries.ensure(App.instance, lang)
+                    actions.tools.senseEngine().wordCard(lang, token.text, token.lemma)
+                }.getOrNull()
+            }
+            loading = false
+        }
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp)
             .clip(RoundedCornerShape(26.dp)).background(Palette.raised).testTag("sentence-word")) {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 12.dp, end = 8.dp),
@@ -174,14 +187,13 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
                 if (canLearn) {
                     val learned = status == WordStatus.LEARNING
                     val label = when {
-                        status == null -> "…"
                         saving -> "Adding…"
                         learned -> "In Learning"
                         status == WordStatus.KNOWN -> "Return to learning"
                         else -> "Add to Learning"
                     }
                     SenseButton(label, if (learned) LauncherIcons.Check else LauncherIcons.Add,
-                        Modifier.weight(1f), primary = !learned, enabled = status != null && !learned && !saving) {
+                        Modifier.weight(1f), primary = !learned, enabled = !learned && !saving) {
                         saving = true
                         failed = false
                         val result = Words.learnSelection(lang, token.text, actions.tools.senseEngine)
