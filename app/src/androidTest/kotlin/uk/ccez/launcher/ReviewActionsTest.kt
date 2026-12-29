@@ -419,7 +419,11 @@ class ReviewActionsTest {
         val layouts = mutableListOf<TextLayoutResult>()
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val letter = layouts.single().getBoundingBox(index)
-        text.performTouchInput { click(Offset(letter.right - 1f, letter.center.y)) }
+        text.performTouchInput {
+            // Reopening the same word is a separate tap, outside text selection's double-tap window.
+            advanceEventTime(600L)
+            click(Offset(letter.right - 1f, letter.center.y))
+        }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("lookup-word").fetchSemanticsNodes().isNotEmpty() }
     }
 
