@@ -49,15 +49,18 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- **⋮ → Cards & examples** lets you group synonyms and give a card
-  several sentences. **Suggest cards** sends the term and displayed
-  meaning to your Words server. It suggests keeping synonyms together
-  or splitting distinct meanings. Read the examples and their translations
-  together. Tap **Save card** or **Save cards** to accept the suggestion.
-  **Edit** lets you change the wording, choose the highlight for a sentence,
-  and add or remove examples or cards. Separate synonyms with commas.
-  Tap **Preview** to check your changes before saving. You can also write
-  cards offline.
+- **⋮ → Suggest cards** sends the term and displayed meaning to the
+  configured Words server right away. Compare the proposed examples
+  and translations. Tap **Save card** or **Save cards** to accept,
+  or **Edit** to adjust the suggestion. On a split word the suggestion
+  updates only the meaning you're reviewing.
+- **⋮ → Edit translation** lets you save a quick correction or choose
+  **Add examples** (or **Edit examples** if a sentence is available).
+  Your typed translation carries over. For cards with saved examples,
+  **Edit translation** goes straight to the meanings and sentences.
+  Separate synonyms with commas and choose the highlight for each
+  sentence. Tap **Preview** to check changes before saving.
+  You can write cards offline.
 - Swipe the sentence or picture, or use the arrows to browse examples.
   Tap the word to reveal the translation that fits this sentence.
   For *entraver*, one example can highlight *to obstruct* for traffic and
@@ -66,7 +69,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   examples on this card. Each request sends the saved sentence and meaning
   to Words and can spend image credits. Swiping never requests new art.
 - A single group uses the original review history. Split meanings have
-  separate schedules on this device. **⋮ → Edit cards → Edit** lets you
+  separate schedules on this device. **⋮ → Edit translation** lets you
   revise examples or restore the original card and its shared schedule.
   Marking the word Known takes all its meanings out of review.
 - On an unedited card, **Make a picture** asks the Words server for the same illustrated

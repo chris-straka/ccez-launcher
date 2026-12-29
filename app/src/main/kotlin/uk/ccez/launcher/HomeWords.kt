@@ -270,7 +270,6 @@ private fun gradeClick(): Boolean = runCatching {
     val examples = sense?.let { rememberExamples(w, it, tools, open) }
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    var cards by remember(w, closeKey) { mutableStateOf(false) }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
     val picture = if (open) cache?.picture else null
     // Choose once per reveal, after local data is ready. An empty dictionary
@@ -285,11 +284,6 @@ private fun gradeClick(): Boolean = runCatching {
     val gloss = meaning.ifBlank { automatic }
     val form = remember(w, entry.card, gloss) { homeReviewForm(w, entry.card, gloss) }
     val displayed = if (w.shown == form.shown) w else w.copy(shown = form.shown)
-    if (cards) SenseEditor(displayed, sense, tools, meaning, cache?.hint ?: ReviewHint(), dismiss = { cards = false }) { rows ->
-        cards = false
-        open = false
-        onCardsSaved(rows)
-    }
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
     if (open && (picture != null || examples?.hasPicture == true)) DisposableEffect(taps) {
@@ -359,7 +353,11 @@ private fun gradeClick(): Boolean = runCatching {
                     if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
-                            sense = sense, examples = examples, onCards = { cards = true },
+                            sense = sense, examples = examples,
+                            onCardsSaved = { rows ->
+                                open = false
+                                onCardsSaved(rows)
+                            },
                             onChat = { chat = WordTopic(displayed, entry.ruby, meaning, illustration.hint) },
                         ) { cache.correction = it }
                     }

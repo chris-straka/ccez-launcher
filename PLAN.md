@@ -188,11 +188,11 @@ The optional **Hear word** shortcut speaks the last word actually drawn
 by Lock screen letters after a normal system unlock. No second prompt or
 Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 
-2026-12-28 — Cards & examples shows a suggested grouping of synonyms
-or a split for distinct meanings. Read all examples with their translations
-and save directly. Edit opens a separate draft. Preview returns to the
-comparison and cancel restores the previous wording. Saving one group
-keeps the shared grade.
+2026-12-28 — Suggest cards in the word menu requests a grouping of
+synonyms or a split immediately. The preview allows editing before saving.
+Edit translation keeps quick corrections and can carry the current text
+into a manual card draft. It opens saved meanings and examples directly.
+Saving one group keeps the shared grade.
 Split cards keep separate local schedules and can be restored to the
 original. Each example has a sentence, optional English translation and
 matching gloss. Swipe the sentence or picture to page through them.
@@ -286,7 +286,7 @@ black. Home keeps one short meaning and one row of grades. No pop-up
 card or More list. Grammar symbols use the core's dictionary labels
 and screen tags, with Tube's artwork and a cube for nouns.
 
-The ⋮ menu offers Mark known (brain), Edit translation
+The ⋮ menu offers Mark known (brain), Edit translation, Chat, Suggest cards
 and Make a picture. Local edits use the saved headword and language.
 Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
