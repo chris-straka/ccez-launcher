@@ -237,7 +237,7 @@ internal class ReviewTools(
         return hint
     }
 
-    /** Only the explicit menu action can enqueue a picture. Never retry a POST in a poll. */
+    /** Only an explicit tap can enqueue a picture. Never retry a POST in a poll. */
     fun make(w: ScreenWord, meaning: String): Boolean {
         require(connected && w.lang != TARGET)
         val data = JSONObject().put("target", TARGET).put("lang", w.lang).put("word", w.word)

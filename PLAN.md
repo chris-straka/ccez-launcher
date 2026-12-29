@@ -177,6 +177,14 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home shows Edit card for one saved meaning and the saved
+card count for several, including known meanings available to restore.
+Mark known and holding Easy retire the current meaning while others
+remain. On the last one they mark the word known across synced apps.
+Make a picture appears under a revealed example and sends that sentence
+and its matching gloss to `/stuck/example` once per tap. Swiping and
+reopening never order pictures.
+
 2026-12-29 — Tap the word to reveal the answer and hear it. Tap the
 English meaning to show or hide examples below the grades. The highlight
 uses color alone so the translation keeps the same line breaks. Longer
@@ -203,9 +211,8 @@ The keyboard, dictation and wallpaper keep their own selection rules.
 and translated examples for all Learning entries. Launcher downloads
 missing cards after sync and keeps corrections, custom cards and explicit
 restores. The first card uses the existing word schedule. Later meanings
-open one at a time after a grade or Mark meaning known. Mark word known
-retires the full word. Edit cards opens the saved set offline. Original
-cards retain Edit translation and the editable suggestion fallback.
+open one at a time after a grade or Mark known. Saved cards open
+offline. Original cards retain Edit translation and editable suggestions.
 An existing illustration stays paired with its sentence and matching label.
 
 2026-12-28 — Home uses the reviewed sense for noun articles and grammar
@@ -221,8 +228,7 @@ Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 Split cards keep separate local schedules and can be restored to the
 original. Each example has a sentence, optional English translation and
 matching gloss. Swipe the sentence or picture to page through them.
-Pictures are requested explicitly for missing examples. The shared word
-picture stays intact. Chat and sentence audio use the visible example.
+The shared word picture stays intact. Chat and sentence audio use the visible example.
 
 2026-12-28 — A review keeps the word and grades in their original
 positions as the example and picture load. The picture uses the space
@@ -311,15 +317,14 @@ black. Home keeps one short meaning and one row of grades. No pop-up
 card or More list. Grammar symbols use the core's dictionary labels
 and screen tags, with Tube's artwork and a cube for nouns.
 
-The ⋮ menu offers Mark known (brain), Edit translation, Chat
-and Make a picture. Local edits use the saved headword and language.
+The ⋮ menu offers Mark known, editing and Chat.
+Local edits use the saved headword and language.
 Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
-caches its examples and pictures locally. Only Make a picture and New
-picture post to `/stuck/ask`. An explicit request includes the headword
-and current meaning. The server handles drawing. The previous picture
-stays up during generation. Closing
-the tools stops polling. Neither editing nor requesting a picture grades a word.
+caches its examples and pictures locally. New illustrated example under
+a shared example posts the headword and current meaning to `/stuck/ask`.
+The previous picture stays visible during generation. Closing the tools
+stops polling. Neither editing nor requesting a picture grades a word.
 
 2026-12-28 — The microphone inside Ask keeps the keyboard down. A pause
 or the arrow submits the final transcript once. A rejected question stays

@@ -39,12 +39,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to previews in **Edit translation**. The first meaning keeps
   the original review history. After you grade it, the next meaning can
   appear the following day. Extra meanings have their own local schedules.
-- Tap the word, then **⋮ → Mark meaning known** to skip that meaning and
-  unlock the next one immediately. Holding **Easy** does the same when
-  multiple meanings remain. **Mark word known** retires the whole word
-  across synced apps. Holding **Easy** on the last meaning marks the word
-  known. Both actions leave your grades intact.
-- **⋮ → Edit cards** opens your saved set offline. Tap a card or **Edit**
+- Tap the word, then **⋮ → Mark known**, or hold **Easy**. If more
+  meanings remain, this retires the current meaning and unlocks the next
+  one immediately. On the last meaning, it marks the word known across
+  synced apps. Your grades stay intact.
+- **⋮ → Edit card** opens a saved card offline. For several cards the
+  menu shows the total, such as **Edit 2 cards**. That includes known
+  meanings you can restore. Tap a card or **Edit**
   to change meanings, examples and highlights or return a known meaning
   to learning. Separate synonyms with commas. Tap **Preview**, then
   **Save card** or **Save cards**. **Restore original card** returns
@@ -76,17 +77,17 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Swiping a picture works even when the sentences are hidden.
   For *entraver*, one example can highlight *to obstruct* for traffic and
   another *to hinder* for a search. Swiping the word itself still skips it.
-  **Make 2 pictures** (the count varies) requests art for the missing
-  examples on this card. Each request sends the saved sentence and meaning
-  to Words and can spend image credits. Swiping never requests new art.
-- On an original card, **Make a picture** asks Words for the illustrated
-  example that Tube shows. The word and grade buttons stay in place
-  as the picture appears. Tap a visible example sentence to hear
-  it in the language you're studying. Hold a word in the sentence to
-  select it, then drag the handles to select a phrase. While the picture
-  is visible, the review has the whole home screen. Tap away or press Back
-  to return without grading. Your Ask draft stays put. **New picture**
-  requests a replacement. Neither picture action grades the word.
+- Under the visible example, **Make a picture** sends just that sentence
+  and its matching meaning to Words. This can use image credit. Each
+  example needs its own tap. Revealing the card or swiping costs nothing.
+  On an original card with a shared example, **New illustrated example**
+  requests a replacement sentence and picture for both Launcher and Tube.
+- The word and grade buttons stay in place as a picture appears. Tap a
+  visible example sentence to hear it in the language you're studying.
+  Hold a word in the sentence to select it, then drag the handles to
+  select a phrase. While the picture is visible, the review has the whole
+  home screen. Tap away or press Back to return without grading. Your Ask
+  draft stays put.
 - With **Clock** off, two bubbles sit above **Ask**. The left shows the
   weekday and date. Tap the right bubble with the app icon and name
   to reopen the last app.

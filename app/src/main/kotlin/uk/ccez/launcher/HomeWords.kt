@@ -324,6 +324,8 @@ private fun gradeClick(): Boolean = runCatching {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         onStatus(value)
     }
+    val markKnown = onMeaningKnown ?: { status(WordStatus.KNOWN) }
+    val known = entry.card?.status == WordStatus.KNOWN
     BackHandler(enabled = open) { open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (chat == null) open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -371,8 +373,9 @@ private fun gradeClick(): Boolean = runCatching {
                 Box(Modifier.height(48.dp)) {
                     if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
-                            entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
-                            sense = sense, examples = examples, onMeaningKnown = onMeaningKnown,
+                            known = known, thisMeaningOnly = onMeaningKnown != null,
+                            onToggleKnown = { if (known) status(WordStatus.LEARNING) else markKnown() },
+                            modifier = taps.inside, sense = sense,
                             onCardsSaved = { rows ->
                                 open = false
                                 onCardsSaved(rows)
@@ -430,7 +433,7 @@ private fun gradeClick(): Boolean = runCatching {
                         )
                     }
                 }
-                ReviewGrades({ grade(it) }, onMeaningKnown ?: { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
+                ReviewGrades({ grade(it) }, markKnown, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
@@ -448,12 +451,14 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (open && examples != null) {
-                    if (showExamples) ExamplePages(examples, taps) { say(it, w.lang) }
-                    ExamplePictureStatus(examples)
-                } else if (illustration != null) {
-                    PictureStatus(illustration)
-                    if (showExamples) PictureExample(illustration.hint, taps) { say(it, w.lang) }
+                if (open && showExamples) {
+                    val canIllustrate = w.lang != "en" && tools.connected
+                    if (examples != null) {
+                        ExamplePages(examples, taps, canIllustrate) { say(it, w.lang) }
+                    } else if (illustration != null && illustration.hint.hasExample) {
+                        PictureExample(illustration.hint, taps) { say(it, w.lang) }
+                        if (canIllustrate) SharedPictureAction(illustration, meaning, taps)
+                    }
                 }
             }
         }) { children, limits ->

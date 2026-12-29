@@ -113,13 +113,15 @@ class ReviewActionsTest {
                 }
                 url.endsWith("/picture/8") -> { downloads.incrementAndGet(); picture() }
                 url.endsWith("/stuck?target=en") -> {
-                    if (posts.get() == 0) """{"words":[]}""".toByteArray()
+                    if (posts.get() == 0) """{"words":[{"word":"lune","lang":"fr",
+                        "note":{"line":"La lune se lève.","form":"lune","translation":"The moon rises."}}]}""".toByteArray()
                     else """{"words":[{"word":"lune","lang":"fr","picture":8,"meaning":"crescent moon",
                         "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
                 }
                 else -> error("Unexpected request")
             }
         }, ai = { if (server.isEmpty()) null else moonProposal })
+        if (tools.connected) tools.refresh(w)
         val taps = ReviewTaps()
         rule.setContent {
             Box(Modifier.size(348.dp, 550.dp).background(Palette.bg).testTag("example-home").then(taps.watch)) {
@@ -135,6 +137,14 @@ class ReviewActionsTest {
     private fun action(text: String) {
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText(text).assertIsDisplayed().performClick()
+    }
+
+    private fun captureMenu(name: String) {
+        rule.waitForIdle()
+        val menu = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        App.instance.filesDir.resolve(name).outputStream().use {
+            assertTrue(menu.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
     }
 
     private fun shown(text: String) {
@@ -183,19 +193,20 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Cancel").performClick()
         shown("the moon")
         assertEquals(0, posts.get())
-        action("Make a picture")
+        examplesHidden()
+        tapTranslation()
+        shown("La lune se lève.")
+        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         shown("the moon")
         rule.onNodeWithText("crescent moon").assertDoesNotExist()
-        examplesHidden()
-        tapTranslation()
         shown("La lune brille.")
         shown("The moon shines.")
         capture("example-home", "review-picture.png")
         assertEquals("the moon", saved)
         assertEquals(1, posts.get())
-        action("New picture")
+        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
         rule.waitUntil(8_000) { posts.get() == 2 }
         action("Edit translation")
         shown("Keep one card")
@@ -212,10 +223,12 @@ class ReviewActionsTest {
 
     @Test fun quotaDoesNotResubmitAndKeepsTheMenuUsable() {
         show(limited = true)
-        action("Make a picture")
+        tapTranslation()
+        rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
         shown("Daily picture limit reached. Queued for tomorrow.")
+        rule.onNodeWithText("New illustrated example").assertDoesNotExist()
         rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("Making a picture…").assertIsDisplayed()
+        rule.onNodeWithText("Edit translation").assertIsDisplayed()
         assertEquals(1, posts.get())
     }
 
@@ -536,9 +549,9 @@ class ReviewActionsTest {
 
     @Test fun offlineEditingNeedsNoWordsServer() {
         show(server = "")
-        action("Make a picture")
-        shown("Set Words server in Settings")
-        action("Edit translation")
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        rule.onNodeWithText("Edit translation").performClick()
         rule.onNodeWithTag("translation-field").performTextReplacement("moonlight")
         rule.onNodeWithText("Save").performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
@@ -725,22 +738,49 @@ class ReviewActionsTest {
         word.performClick()
         shown("to obstruct, to hinder")
         examplesHidden()
+        rule.onNodeWithContentDescription("More options").performClick()
+        shown("Edit card")
+        rule.onNodeWithText("Make 2 pictures").assertDoesNotExist()
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        captureMenu("review-single-card.png")
+        rule.onNodeWithText("Edit card").performClick()
+        shown("Save card")
+        shown(first)
+        shown(second)
+        rule.onNodeWithContentDescription("Cancel").performClick()
         tapTranslation()
         shown(first)
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
         assertEquals(0, posts.get())
-        action("Make 2 pictures")
-        rule.waitUntil(8_000) { downloads.get() == 2 && taps.pictureVisible }
+        shown("Make a picture")
+        fun arrowBounds() = listOf("example-previous", "example-next").map {
+            rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val arrows = arrowBounds()
+        capture("group-home", "review-single-picture.png")
+        rule.onNodeWithText("Make a picture").performTouchInput { click() }
+        rule.waitUntil(8_000) { downloads.get() == 1 && taps.pictureVisible }
         rule.waitForIdle()
+        assertEquals(1, posts.get())
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        assertEquals(arrows, arrowBounds())
         capture("group-home", "review-group-first.png")
         val blue = sky()
         rule.onNodeWithTag("example-pages").performTouchInput { swipeLeft() }
         shown("Rain is hindering the search.")
         highlight("to hinder")
         rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
+        assertEquals(arrows, arrowBounds())
+        rule.onNodeWithTag("example-next").performTouchInput { click() }
         rule.onNodeWithText(second).performTouchInput { click() }
         rule.runOnIdle { assertEquals(second to "fr", spoken.last()) }
+        shown("Make a picture")
+        assertEquals(1, posts.get())
+        assertEquals(1, downloads.get())
+        rule.onNodeWithText("Make a picture").performTouchInput { click() }
+        rule.waitUntil(8_000) { downloads.get() == 2 && rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
         assertNotEquals(blue, sky())
         capture("group-home", "review-group-second.png")
         rule.onNodeWithTag("example-picture").performTouchInput { swipeRight() }
@@ -798,10 +838,8 @@ class ReviewActionsTest {
         rule.onNodeWithText("Suggest cards").assertDoesNotExist()
         rule.onNodeWithText("Edit translation").assertIsDisplayed()
         assertEquals(0, posts.get())
-        val menu = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        App.instance.filesDir.resolve("review-suggest.png").outputStream().use {
-            assertTrue(menu.compress(Bitmap.CompressFormat.PNG, 100, it))
-        }
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        captureMenu("review-suggest.png")
         rule.onNodeWithText("Edit translation").performClick()
         shown("Split into 2 cards")
         assertEquals(1, posts.get())
@@ -837,7 +875,7 @@ class ReviewActionsTest {
         tapTranslation()
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
-        action("Edit cards")
+        action("Edit 2 cards")
         shown("Wir beschließen zu gehen.")
         rule.onNode(hasText("Wir beschließen den Abend mit Musik.") and
             hasAnyAncestor(hasTestTag("sense-editor"))).assertIsDisplayed()

@@ -58,12 +58,12 @@ import uk.ccez.keys.core.senseTerms
 
 /** One visit owns the editable original and the AI draft. Saving is always explicit. */
 @Composable internal fun TranslationEditor(
-    w: ScreenWord, sense: HomeSense?, tools: ReviewTools, meaning: String, initial: ReviewHint,
+    w: ScreenWord, sense: HomeSense?, cards: List<HomeSense>, tools: ReviewTools, meaning: String, initial: ReviewHint,
     corrected: Boolean, dismiss: () -> Unit, onEdit: (String?) -> Unit, saved: (List<HomeSense>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var translation by remember { mutableStateOf(TextFieldValue(meaning, TextRange(0, meaning.length))) }
-    var current by remember { mutableStateOf(listOfNotNull(sense)) }
+    var current by remember { mutableStateOf(cards) }
     var proposals by remember { mutableStateOf(emptyList<HomeSense>()) }
     var recommendation by remember { mutableStateOf<String?>(null) }
     var showProposal by remember { mutableStateOf(false) }
@@ -83,14 +83,7 @@ import uk.ccez.keys.core.senseTerms
     // re-request when the picture loads, or replace a field the learner is using.
     val context = remember { initial }
     val gloss = remember { if (corrected) w.meaning else meaning }
-    var loaded by remember { mutableStateOf(sense == null) }
     LaunchedEffect(attempt) {
-        if (!loaded) {
-            current = withContext(Dispatchers.IO) {
-                tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOfNotNull(sense) }
-            }
-            loaded = true
-        }
         // A saved set is already prepared. Opening it is an offline read.
         if (sense != null) return@LaunchedEffect
         val result = withContext(Dispatchers.IO) {
@@ -126,7 +119,7 @@ import uk.ccez.keys.core.senseTerms
     }
 
     fun save(next: List<HomeSense>) {
-        if (saving || !loaded) return
+        if (saving) return
         saving = true
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -140,7 +133,7 @@ import uk.ccez.keys.core.senseTerms
     }
 
     fun edit(index: Int) {
-        if (!loaded || saving) return
+        if (saving) return
         interacted = true
         error = null
         scrollToCard = index
@@ -277,11 +270,11 @@ import uk.ccez.keys.core.senseTerms
                         correct(translation.text.trim())
                     }
                 } else {
-                    SenseButton("Edit", LauncherIcons.Sketchpad, Modifier.weight(1f), false, loaded && !saving) {
+                    SenseButton("Edit", LauncherIcons.Sketchpad, Modifier.weight(1f), false, !saving) {
                         edit(rows.indexOfFirst { it.id == sense?.id }.coerceAtLeast(0))
                     }
                     val label = if (saving) "Saving…" else if (rows.size == 1) "Save card" else "Save cards"
-                    SenseButton(label, null, Modifier.weight(1.55f), true, loaded && !saving) { save(rows) }
+                    SenseButton(label, null, Modifier.weight(1.55f), true, !saving) { save(rows) }
                 }
             }
         }

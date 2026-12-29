@@ -355,10 +355,14 @@ class LauncherUiTest {
             rule.onNodeWithContentDescription("More options").performClick()
             rule.onNodeWithText("Show examples").assertDoesNotExist()
             rule.onNodeWithText("Hide examples").assertDoesNotExist()
-            rule.onNodeWithText("Mark word known").assertIsDisplayed()
-            rule.onNodeWithText("Edit cards").assertIsDisplayed()
+            rule.onNodeWithText("Mark word known").assertDoesNotExist()
+            rule.onNodeWithText("Mark meaning known").assertDoesNotExist()
+            rule.onNodeWithText("Mark known").assertIsDisplayed()
+            rule.onNodeWithText("This meaning").assertIsDisplayed()
+            rule.onNodeWithText("Edit 2 cards").assertIsDisplayed()
+            rule.onNodeWithText("Make a picture").assertDoesNotExist()
             capture("review-meaning-known")
-            rule.onNodeWithText("Mark meaning known").performClick()
+            rule.onNodeWithText("Mark known").performClick()
             rule.waitUntil(10_000) {
                 engine.homeSenses("fr", term).first().known && !visible("to rent") &&
                     rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty()
@@ -371,8 +375,10 @@ class LauncherUiTest {
             rule.onNodeWithText("Elle loue son courage.").assertDoesNotExist()
             noExamples()
             rule.onNodeWithContentDescription("More options").performClick()
-            rule.onNodeWithText("Mark meaning known").assertDoesNotExist()
-            rule.onNodeWithText("Mark word known").performClick()
+            // The editor can also restore the known card.
+            rule.onNodeWithText("Edit 2 cards").assertIsDisplayed()
+            rule.onNodeWithText("Whole word").assertIsDisplayed()
+            rule.onNodeWithText("Mark known").performClick()
             rule.waitUntil(10_000) { engine.wordStatus("fr", term) == uk.ccez.keys.core.WordStatus.KNOWN }
             assertEquals(before, Today.reviewed.value)
         } finally {

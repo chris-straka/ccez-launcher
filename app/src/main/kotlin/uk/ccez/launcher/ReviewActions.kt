@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +47,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
-import uk.ccez.keys.core.WordStatus
 
 @Composable internal fun rememberReviewTools(): ReviewTools {
     val app = App.instance
@@ -108,11 +108,7 @@ internal class Illustration(private val cache: ReviewCache) {
         }
     }
     LaunchedEffect(state, state.request) {
-        if (!tools.connected) {
-            if (state.request > 0) state.notice = "Set Words server in Settings"
-            state.busy = false
-            return@LaunchedEffect
-        }
+        if (!tools.connected) return@LaunchedEffect
         if (state.request > 0) {
             state.notice = null
             val tomorrow = try {
@@ -151,37 +147,49 @@ internal class Illustration(private val cache: ReviewCache) {
 
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
-    known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
-    onMeaningKnown: (() -> Unit)?,
-    sense: HomeSense?, examples: Examples?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
+    known: Boolean, thisMeaningOnly: Boolean, onToggleKnown: () -> Unit, modifier: Modifier,
+    sense: HomeSense?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w.lang, w.word) { mutableStateOf(false) }
-    val pending = illustration.busy || illustration.hint.making
+    // Count the same saved set the editor opens, including meanings it can restore.
+    val cards by produceState<List<HomeSense>?>(null, w, sense, tools) {
+        value = if (sense == null) emptyList() else withContext(Dispatchers.IO) {
+            tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOf(sense) }
+        }
+    }
     Box {
         IconAction(LauncherIcons.Options, "More options", modifier = modifier, tint = Palette.label) { expanded = true }
         DropdownMenu(
             expanded = expanded, onDismissRequest = { expanded = false },
             containerColor = Color(0xFF242424), shape = RoundedCornerShape(18.dp),
         ) {
-            if (!known && onMeaningKnown != null) DropdownMenuItem(
-                text = { Text("Mark meaning known", color = Palette.fg) },
-                leadingIcon = { Icon(LauncherIcons.Check, null, Modifier.size(21.dp), tint = Color(0xFF8CE6BF)) },
-                onClick = { expanded = false; onMeaningKnown() },
-            )
             DropdownMenuItem(
-                text = { Text(if (known) "Return to learning" else if (sense != null) "Mark word known" else "Mark known", color = Palette.fg) },
+                text = {
+                    Column {
+                        Text(if (known) "Return to learning" else "Mark known", color = Palette.fg)
+                        if (!known && (cards?.size ?: 0) > 1) {
+                            Text(if (thisMeaningOnly) "This meaning" else "Whole word",
+                                color = Palette.label, fontSize = 12.sp, lineHeight = 16.sp)
+                        }
+                    }
+                },
                 leadingIcon = {
                     Icon(painterResource(R.drawable.ic_word_brain), null, Modifier.size(21.dp),
                         tint = if (known) Palette.accent else Color(0xFFFFAEC1))
                 },
-                onClick = {
-                    expanded = false
-                    onStatus(if (known) WordStatus.LEARNING else WordStatus.KNOWN)
-                },
+                onClick = { expanded = false; onToggleKnown() },
             )
             DropdownMenuItem(
-                text = { Text(if (sense == null) "Edit translation" else "Edit cards", color = Palette.fg) },
+                text = {
+                    Text(when (val count = cards?.size) {
+                        null -> "Loading cards…"
+                        0 -> "Edit translation"
+                        1 -> "Edit card"
+                        else -> "Edit $count cards"
+                    }, color = Palette.fg)
+                },
+                enabled = cards != null,
                 leadingIcon = { Icon(LauncherIcons.Sketchpad, null, Modifier.size(20.dp), tint = Palette.accent) },
                 onClick = { expanded = false; editing = true },
             )
@@ -190,32 +198,9 @@ internal class Illustration(private val cache: ReviewCache) {
                 leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
                 onClick = { expanded = false; onChat() },
             )
-            if (w.lang != "en" && examples != null && examples.missing > 0 && tools.connected) DropdownMenuItem(
-                text = { Text(when {
-                    !examples.ready -> "Loading pictures…"
-                    examples.busy -> "Making pictures…"
-                    examples.missing == 1 -> "Make a picture"
-                    else -> "Make ${examples.missing} pictures"
-                }, color = if (examples.busy) Palette.dim else Palette.fg) },
-                leadingIcon = { Icon(LauncherIcons.Picture, null, Modifier.size(20.dp), tint = Color(0xFF8CE6BF)) },
-                enabled = !examples.busy,
-                onClick = { expanded = false; examples.make() },
-            )
-            if (w.lang != "en" && sense == null) DropdownMenuItem(
-                text = {
-                    Text(when {
-                        pending -> "Making a picture…"
-                        illustration.hint.picture != null -> "New picture"
-                        else -> "Make a picture"
-                    }, color = if (pending) Palette.dim else Palette.fg)
-                },
-                leadingIcon = { Icon(LauncherIcons.Picture, null, Modifier.size(20.dp), tint = Color(0xFF8CE6BF)) },
-                enabled = !pending,
-                onClick = { expanded = false; illustration.make(meaning) },
-            )
         }
     }
-    if (editing) TranslationEditor(w, sense, tools, meaning, illustration.hint, corrected,
+    if (editing) TranslationEditor(w, sense, checkNotNull(cards), tools, meaning, illustration.hint, corrected,
         dismiss = { editing = false }, onEdit = onEdit, saved = onCardsSaved)
 }
 
@@ -232,10 +217,27 @@ internal fun highlightedSentence(line: String, form: String) = buildAnnotatedStr
     }
 }
 
-@Composable internal fun PictureStatus(state: Illustration) {
-    val message = state.notice ?: if (state.busy || state.hint.making) "Making a picture…" else null
-    if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
-        modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
+@Composable internal fun PictureButton(
+    label: String, pending: Boolean, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val color = if (pending) Palette.label else Palette.accent
+    TextButton(onClick = onClick, enabled = enabled && !pending) {
+        Icon(LauncherIcons.Picture, null, Modifier.size(18.dp), tint = color)
+        Text(if (pending) "Making a picture…" else label, color = color,
+            modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
+    }
+}
+
+@Composable internal fun SharedPictureAction(state: Illustration, meaning: String, taps: ReviewTaps) {
+    Column(taps.inside, horizontalAlignment = Alignment.CenterHorizontally) {
+        val notice = state.notice
+        if (notice != null) Text(notice, color = Palette.accent, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
+        // Words replaces the sentence as well as its picture on the original card.
+        if (notice == null || !state.hint.making) {
+            PictureButton("New illustrated example", state.busy || state.hint.making) { state.make(meaning) }
+        }
+    }
 }
 
 internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNotBlank() || hook.isNotBlank()

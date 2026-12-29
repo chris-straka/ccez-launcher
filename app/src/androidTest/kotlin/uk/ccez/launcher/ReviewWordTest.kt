@@ -265,7 +265,7 @@ class ReviewWordTest {
         noun.assertIsDisplayed()
         rule.onNodeWithContentDescription("More options").performTouchInput { click() }
         rule.onNodeWithText("Edit translation").assertIsDisplayed()
-        rule.onNodeWithText("Make a picture").assertIsDisplayed()
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
         rule.onNodeWithText("Mark known").assertIsDisplayed().performClick()
         assertEquals(listOf(WordStatus.KNOWN), statuses)
         assertTrue(grades.isEmpty())
