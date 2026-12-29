@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clip
@@ -94,15 +93,11 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
                     if (topic.meaning.isNotBlank()) Text(topic.meaning, color = Palette.label, fontSize = 15.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) {
+                IconAction(LauncherIcons.Refresh, "Reset chat", tint = Palette.accent, onClick = {
                     session.clear(ctx, "word chat reset")
                     unavailable = false
                     draftKey++
-                }.heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(LauncherIcons.Refresh, null, Modifier.size(17.dp), tint = Palette.accent)
-                    Text("Reset", color = Palette.accent, fontSize = 14.sp)
-                }
+                })
                 IconAction(LauncherIcons.Close, "Back to word", tint = Palette.label, onClick = dismiss)
             }
             Hairline()
@@ -113,11 +108,6 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Reply {
-                    val greeting = if (topic.hasExample) "Want to go through the example together or try your own sentence?"
-                        else "Hi! Want to try “${topic.heading}” in a sentence?"
-                    Text(greeting, color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp)
-                }
                 if (turns.isEmpty()) {
                     val starters = listOf(
                         if (topic.meaning.isBlank()) "What does this mean?" else "Is this translation right?",

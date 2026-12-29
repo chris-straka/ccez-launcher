@@ -76,7 +76,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   and illustrated sentence with an authorized key from Keys. Local
   corrections and drafts stay on the device. Reviewing needs no AI call.
 - Tap the word, then **⋮ → Chat**. Choose a starter question, type
-  a message or tap the mic. **Reset** starts fresh on the same word.
+  a message or tap the mic. The circular arrow starts fresh on the same word.
   LLM keeps previous conversations in its history. It gets the
   word, its reading, the meaning on the card and any example sentence
   with your first question. Follow-ups stay in the same conversation.

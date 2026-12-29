@@ -446,6 +446,9 @@ class ReviewActionsTest {
         shown("the moon")
         action("Chat")
         input.assertIsDisplayed()
+        rule.onNodeWithText("Reset").assertDoesNotExist()
+        rule.onNodeWithText("Want to go through", substring = true).assertDoesNotExist()
+        capture("word-chat", "review-chat-empty.png")
         rule.runOnIdle { assertFalse(llm.bound) }
         rule.onNodeWithText("Is this translation right?").performClick()
         shown("Offline")
@@ -469,7 +472,7 @@ class ReviewActionsTest {
             assertEquals("Why la?", thread.getJSONObject(2).getString("content"))
         }
         input.performTextReplacement("Discard on reset")
-        rule.onNodeWithText("Reset").performClick()
+        rule.onNodeWithContentDescription("Reset chat").performClick()
         rule.onNodeWithText("Lune is feminine.").assertDoesNotExist()
         assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         rule.runOnIdle { assertFalse(llm.bound) }
