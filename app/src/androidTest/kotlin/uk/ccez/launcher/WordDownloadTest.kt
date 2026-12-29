@@ -16,6 +16,33 @@ import uk.ccez.keys.core.WordStatus
 
 @RunWith(AndroidJUnit4::class)
 class WordDownloadTest {
+    @Test fun firstStudyDownloadCanAlreadyHaveAReviewOnTheSecondMeaning() {
+        val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "study").toFile()
+        val tools = ReviewTools(dir, dir, "https://words.invalid")
+        try {
+            Engine(dir.path).use { engine ->
+                engine.setWordStatus("fr", "voler", WordStatus.LEARNING)
+                val json = """[{"lang":"fr","word":"voler","status":"learning","rev":1,"token":"a","cards":[
+                    {"id":0,"sid":5,"primary":true,"meaning":"to fly","examples":[
+                    {"line":"Il vole.","translation":"He flies.","form":"vole","focus":"to fly"}]},
+                    {"id":0,"sid":9,"primary":false,"meaning":"to steal","schedule":{"at":10,"due":120,"step":1},
+                    "examples":[{"line":"Il vole un sac.","translation":"He steals a bag.","form":"vole","focus":"to steal"}]}]}]"""
+                assertTrue(tools.syncStudy(engine) { _, _ -> json.toByteArray() })
+            }
+            Engine(dir.path).use { engine ->
+                assertEquals(2, engine.homeSenses("fr", "voler").size)
+                assertFalse(tools.syncStudy(engine) { _, body ->
+                    val row = body.getJSONArray("words").getJSONObject(0)
+                    assertEquals("a", row.getString("token"))
+                    assertFalse(row.has("reviews"))
+                    "[]".toByteArray()
+                })
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun downloadBringsWordsAndScheduleWithoutAcknowledgingLocalEdits() {
         val data = JSONObject(
             """{"words":{"seq":7,"words":[{"lang":"fr","word":"maison","status":"learning","at":123}]},

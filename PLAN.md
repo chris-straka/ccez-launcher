@@ -177,6 +177,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — The first download can include grades on secondary
+meanings even with an empty profile. Retiring one meaning on a previous
+version keeps newer meanings added by Words.
+
 2026-12-29 — Home exchanges saved cards and newer split schedules with
 Words at `/deck/study`. Stable server IDs map to existing on-device
 schedules. A response cannot overwrite an edit made while it was in
