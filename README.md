@@ -32,9 +32,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   take it out of review. **Edit translation**
   changes the short meaning on home. You can type offline,
   tap a suggestion, or choose **Use automatic translation** to clear
-  a saved edit. Edits stay in Launcher and take priority. When a picture
-  is open, its saved meaning comes next. The dictionary fills in when
-  neither is available. Opening the editor asks for a
+  a saved edit. Edits stay in Launcher and take priority. A cached
+  picture's meaning comes next, followed by the dictionary. If a picture
+  downloads while you're reading, its meaning waits for the next reveal.
+  Opening the editor asks for a
   suggestion for the displayed term. The Words server tries DeepSeek
   through Command Code first, with a DeepSeek API key as fallback.
   If Words is unavailable, Launcher can use an already authorized

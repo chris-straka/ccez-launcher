@@ -203,10 +203,10 @@ time and checks for a newer answer before saving. Only the first grade on a
 skipped word adds to the daily count. An open answer, picture or menu closes first.
 When a settings refresh changes the word on screen, grade buttons follow it.
 
-2026-12-28 — The review heading uses a saved Launcher edit first, then
-the short meaning Words supplies for the picture on screen. The Keys
-dictionary is the fallback. The sentence translation stays with the
-example. Changing the displayed meaning leaves grades untouched.
+2026-12-28 — Home prepares the saved edit, example and cached picture
+off the UI thread before reveal. The edit wins, then the cached picture
+meaning, then the Keys dictionary. A late picture or server refresh cannot
+replace a visible meaning. Reopening the word uses the updated cache.
 
 2026-12-28 — The clock, widgets, strips and pins fade out together when
 a review picture appears and fade back together on dismissal.

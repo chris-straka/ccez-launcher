@@ -237,6 +237,10 @@ class ReviewActionsTest {
                 else -> error("Unexpected request")
             }
         })
+        if (waitForPicture == null && validPicture) {
+            tools.refresh(w)
+            checkNotNull(tools.picture(8))
+        }
         val graded = mutableStateOf(false)
         rule.setContent {
             HomeScreen(
@@ -274,17 +278,23 @@ class ReviewActionsTest {
             shown("La lune brille.")
             rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
             assertEquals(start, bounds())
+            rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
             capture("home", "review-waiting.png")
         } finally {
             ready.countDown()
         }
-        shown("the moon")
+        rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
+        rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
         assertEquals(start, bounds())
         capture("home", "review-loaded.png")
         home.performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         assertEquals(start, bounds())
+        word.performClick()
+        rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("the moon")
+        capture("home", "review-cached.png")
+        assertEquals(1, downloads.get())
         assertFalse(graded.value)
     }
 

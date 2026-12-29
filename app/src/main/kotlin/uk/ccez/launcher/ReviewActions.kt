@@ -65,8 +65,31 @@ import uk.ccez.keys.core.WordStatus
     return remember(server) { ReviewTools(app.filesDir, app.cacheDir, server) }
 }
 
-internal class Illustration {
-    var hint by mutableStateOf(ReviewHint())
+/** Keep the current card warm across dismissals. No network call until reveal. */
+internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
+    var correction by mutableStateOf(edit)
+    var hint by mutableStateOf(initial)
+    var picture by mutableStateOf(image)
+}
+
+@Composable internal fun rememberReviewCache(w: ScreenWord, tools: ReviewTools) =
+    key(w, tools) {
+        produceState<ReviewCache?>(null) {
+            value = withContext(Dispatchers.IO) {
+                val edit = runCatching { tools.correction(w) }.getOrNull()
+                val hint = if (tools.connected) tools.cached(w) ?: ReviewHint() else ReviewHint()
+                ReviewCache(edit, hint, hint.picture?.let(tools::cachedPicture))
+            }
+        }.value
+    }
+
+internal class Illustration(private val cache: ReviewCache) {
+    var hint: ReviewHint
+        get() = cache.hint
+        set(value) {
+            if (cache.hint.picture != value.picture) cache.picture = null
+            cache.hint = value
+        }
     var notice by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var request by mutableIntStateOf(0)
@@ -84,17 +107,23 @@ internal class Illustration {
 
 /** Poll only while word tools are open. The server owns the job and retains
  * the previous example until a replacement is ready. */
-@Composable internal fun rememberIllustration(w: ScreenWord, tools: ReviewTools): Illustration {
-    val state = remember(w, tools) { Illustration() }
+@Composable internal fun rememberIllustration(
+    w: ScreenWord, tools: ReviewTools, cache: ReviewCache,
+): Illustration {
+    val state = remember(cache) { Illustration(cache) }
+    LaunchedEffect(state, cache.hint.picture) {
+        val id = cache.hint.picture ?: return@LaunchedEffect
+        if (cache.picture == null) {
+            cache.picture = withContext(Dispatchers.IO) { runCatching { tools.picture(id) }.getOrNull() }
+        }
+    }
     LaunchedEffect(state, state.request) {
         if (!tools.connected) {
             if (state.request > 0) state.notice = "Set Words server in Settings"
             state.busy = false
             return@LaunchedEffect
         }
-        if (state.request == 0) {
-            state.hint = withContext(Dispatchers.IO) { tools.cached(w) } ?: ReviewHint()
-        } else {
+        if (state.request > 0) {
             state.notice = null
             val tomorrow = try {
                 withContext(Dispatchers.IO) { tools.make(w, state.meaning) }
@@ -252,20 +281,13 @@ internal class Illustration {
     )
 }
 
-@Composable internal fun rememberPicture(id: Long, tools: ReviewTools): Bitmap? = key(id, tools) {
-    produceState<Bitmap?>(null) {
-        value = withContext(Dispatchers.IO) { runCatching { tools.picture(id) }.getOrNull() }
-    }.value
-}
-
 @Composable internal fun ReviewPicture(picture: Bitmap) {
     Image(picture.asImageBitmap(), "Word picture", contentScale = ContentScale.Fit,
         modifier = Modifier.padding(vertical = 12.dp).heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
 }
 
-@Composable internal fun PictureExample(state: Illustration, taps: ReviewTaps, speak: (String) -> Unit) {
-    val hint = state.hint
-    val message = state.notice ?: if (state.busy || hint.making) "Making a picture…" else null
+@Composable internal fun PictureExample(hint: ReviewHint, state: Illustration?, taps: ReviewTaps, speak: (String) -> Unit) {
+    val message = state?.notice ?: if (state?.busy == true || hint.making) "Making a picture…" else null
     if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
     if (hint.line.isBlank() && hint.translation.isBlank() && hint.hook.isBlank()) return

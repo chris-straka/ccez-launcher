@@ -143,9 +143,13 @@ internal class ReviewTools(
         return JSONObject(fetch("$server/stuck/ask", data).decodeToString()).getBoolean("tomorrow")
     }
 
+    fun cachedPicture(id: Long): Bitmap? = runCatching {
+        folder.resolve("$id.jpg").takeIf(File::exists)?.let { decode(it.readBytes()) }
+    }.getOrNull()
+
     fun picture(id: Long): Bitmap? {
+        cachedPicture(id)?.let { return it }
         val file = folder.resolve("$id.jpg")
-        if (file.exists()) decode(file.readBytes())?.let { return it }
         val bytes = fetch("$server/stuck/picture/$id", null)
         val image = decode(bytes) ?: return null
         runCatching {

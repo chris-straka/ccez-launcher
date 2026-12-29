@@ -248,18 +248,18 @@ private fun gradeClick(): Boolean = runCatching {
     previousGrade: Grade? = null,
     clickMotor: () -> Boolean = ::gradeClick,
 ) {
-    var correction by remember(w, tools) { mutableStateOf<String?>(null) }
-    LaunchedEffect(w, tools) {
-        correction = withContext(Dispatchers.IO) { runCatching { tools.correction(w) }.getOrNull() }
-    }
+    val cache = rememberReviewCache(w, tools)
     var open by remember(w, closeKey) { mutableStateOf(false) }
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    val illustration = if (open) rememberIllustration(w, tools) else null
-    val hint = illustration?.hint
-    val picture = hint?.picture?.let { rememberPicture(it, tools) }
-    // The example's sense belongs to this image, not every use of the word.
-    val meaning = correction ?: hint?.pictureMeaning?.takeIf { picture != null }
+    val illustration = if (open && cache != null) rememberIllustration(w, tools, cache) else null
+    val picture = if (open) cache?.picture else null
+    // Choose once per reveal, after local data is ready. An empty dictionary
+    // result can still fill in. Saving or clearing an edit takes effect now.
+    val automatic = cache?.hint?.pictureMeaning?.takeIf { picture != null }
         ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
+    val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
+        remember(illustration) { automatic }
+    } else ""
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
     if (picture != null) DisposableEffect(taps) {
@@ -326,11 +326,11 @@ private fun gradeClick(): Boolean = runCatching {
             ) {
                 // Keep the same space above the word before and after a tap.
                 Box(Modifier.height(48.dp)) {
-                    if (illustration != null) ReviewToolbar(w, entry, taps) {
-                        ReviewMenu(w, tools, illustration, meaning, correction != null,
+                    if (illustration != null && cache != null) ReviewToolbar(w, entry, taps) {
+                        ReviewMenu(w, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
                             onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
-                        ) { correction = it }
+                        ) { cache.correction = it }
                     }
                 }
                 Column(
@@ -384,7 +384,7 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (illustration != null) PictureExample(illustration, taps) { say(it, w.lang) }
+                if (illustration != null) PictureExample(illustration.hint, illustration, taps) { say(it, w.lang) }
             }
         }) { children, limits ->
             val prompt = children[0].measure(limits.copy(maxHeight = height))
