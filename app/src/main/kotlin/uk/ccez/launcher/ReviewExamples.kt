@@ -151,26 +151,40 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
     }
 }
 
-@Composable internal fun ExamplePicture(examples: Examples, taps: ReviewTaps) {
+@Composable internal fun ExamplePicture(examples: Examples, showExamples: Boolean, taps: ReviewTaps) {
     val pager = examples.pager
-    Box(Modifier.fillMaxWidth().then(taps.inside).testTag("example-picture")
+    val modifier = Modifier.fillMaxWidth().then(taps.inside).testTag("example-picture")
+    // The sentence normally hosts the pager. A picture can still be swiped
+    // when the sentence is hidden, using the same page and matching gloss.
+    if (!showExamples) {
+        HorizontalPager(state = pager, modifier = modifier) { i ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PagePicture(examples.pages[i])
+            }
+        }
+        return
+    }
+    Box(modifier
         .scrollable(pager, Orientation.Horizontal, enabled = examples.pages.size > 1,
             reverseDirection = true, flingBehavior = PagerDefaults.flingBehavior(pager))
         .graphicsLayer {
             translationX = -size.width * pager.currentPageOffsetFraction
             alpha = (1f - 2 * abs(pager.currentPageOffsetFraction)).coerceIn(0f, 1f)
         }, contentAlignment = Alignment.Center) {
-        val page = examples.current
-        val picture = page.cache.picture
-        if (picture != null) ReviewPicture(picture)
-        else Box(Modifier.height(170.dp), contentAlignment = Alignment.Center) {
-            Text(if (page.loading || page.posting) "Making a picture…" else "No picture for this example", color = Palette.dim)
-        }
+        PagePicture(examples.current)
+    }
+}
+
+@Composable private fun PagePicture(page: ExamplePage) {
+    val picture = page.cache.picture
+    if (picture != null) ReviewPicture(picture)
+    else Box(Modifier.height(170.dp), contentAlignment = Alignment.Center) {
+        Text(if (page.loading || page.posting) "Making a picture…" else "No picture for this example", color = Palette.dim)
     }
 }
 
 @Composable internal fun ExamplePages(
-    examples: Examples, open: Boolean, taps: ReviewTaps, speak: (String) -> Unit,
+    examples: Examples, taps: ReviewTaps, speak: (String) -> Unit,
 ) {
     val pager = examples.pager
     val scope = rememberCoroutineScope()
@@ -178,7 +192,7 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
         HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag("example-pages"),
             pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { i ->
             val hint = examples.pages[i].cache.hint
-            PictureExample(if (open) hint else hint.copy(translation = ""), null, taps, speak)
+            PictureExample(hint, taps, speak)
         }
         if (pager.pageCount > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -197,9 +211,12 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
                 modifier = Modifier.testTag("example-count"))
             arrow(1, "Next example")
         }
-        if (open && examples.current.failed) Text("Picture unavailable. Retry from ⋮.", color = Palette.label, fontSize = 14.sp)
-        else if (open && examples.busy && examples.ready && !examples.hasPicture) {
-            Text("Making pictures…", color = Palette.accent, fontSize = 14.sp)
-        }
+    }
+}
+
+@Composable internal fun ExamplePictureStatus(examples: Examples) {
+    if (examples.current.failed) Text("Picture unavailable. Retry from ⋮.", color = Palette.label, fontSize = 14.sp)
+    else if (examples.busy && examples.ready && !examples.hasPicture) {
+        Text("Making pictures…", color = Palette.accent, fontSize = 14.sp)
     }
 }

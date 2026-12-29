@@ -140,6 +140,12 @@ class ReviewActionsTest {
         rule.onNodeWithText(text).assertIsDisplayed()
     }
 
+    private fun examplesHidden() {
+        for (tag in listOf("picture-example", "example-sentence", "example-pages", "example-count")) {
+            rule.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
     private fun capture(tag: String, name: String) {
         val bitmap = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
         App.instance.filesDir.resolve(name).outputStream().use {
@@ -176,6 +182,8 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         shown("the moon")
         rule.onNodeWithText("crescent moon").assertDoesNotExist()
+        examplesHidden()
+        action("Show examples")
         shown("La lune brille.")
         shown("The moon shines.")
         capture("example-home", "review-picture.png")
@@ -291,7 +299,8 @@ class ReviewActionsTest {
         capture("home", "review-before.png")
         try {
             word.performTouchInput { click() }
-            shown("La lune brille.")
+            shown("moon")
+            examplesHidden()
             rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
             assertEquals(start, bounds())
             rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
@@ -304,11 +313,16 @@ class ReviewActionsTest {
         rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
         assertEquals(start, bounds())
         capture("home", "review-loaded.png")
+        examplesHidden()
+        action("Show examples")
+        shown("La lune brille.")
+        assertEquals(start, bounds())
         home.performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         assertEquals(start, bounds())
         word.performClick()
         rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("the moon")
+        examplesHidden()
         capture("home", "review-cached.png")
         assertEquals(1, downloads.get())
         assertFalse(graded.value)
@@ -339,6 +353,8 @@ class ReviewActionsTest {
         val graded = homeWithExample()
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
+        examplesHidden()
+        action("Show examples")
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
         sentence.performTouchInput { click() }
         rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
@@ -429,6 +445,8 @@ class ReviewActionsTest {
         homeWithExample(validPicture = false)
         rule.onNodeWithTag("word:fr:lune").performClick()
         rule.waitUntil(8_000) { downloads.get() > 0 }
+        examplesHidden()
+        action("Show examples")
         shown("La lune brille.")
         shown("moon")
         rule.onNodeWithText("the moon").assertDoesNotExist()
@@ -652,9 +670,14 @@ class ReviewActionsTest {
         shown("These fit on one card")
         assertTrue(engine.homeSenses("fr", term.word).isEmpty())
         rule.onNodeWithText("Save card").performClick()
-        shown(first)
+        rule.waitUntil(8_000) { current.value != null }
+        examplesHidden()
         assertEquals(0uL, engine.homeSenses("fr", term.word).single().id)
         word.performClick()
+        shown("to obstruct, to hinder")
+        examplesHidden()
+        action("Show examples")
+        shown(first)
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
         assertEquals(0, posts.get())
@@ -675,6 +698,16 @@ class ReviewActionsTest {
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
         assertEquals(blue, sky())
+        action("Hide examples")
+        examplesHidden()
+        rule.onNodeWithTag("example-picture").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        highlight("to hinder")
+        examplesHidden()
+        assertNotEquals(blue, sky())
+        action("Show examples")
+        shown(second)
+        rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
         assertEquals(2, posts.get())
         assertEquals(2, downloads.get())
         engine.close()
@@ -736,16 +769,20 @@ class ReviewActionsTest {
         val rows = engine.homeSenses("de", term.word)
         assertEquals(2, rows.size)
         assertNotEquals(rows[0].id, rows[1].id)
-        shown(rows[0].examples.first().line)
+        examplesHidden()
         rule.onNodeWithText("to decide, to resolve", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("We decide to go.", useUnmergedTree = true).assertDoesNotExist()
         word.performClick()
         shown("to decide, to resolve")
+        examplesHidden()
+        action("Show examples")
         shown("We decide to go.")
         rule.runOnIdle { current.value = rows[1] }
-        shown(rows[1].examples.first().line)
+        examplesHidden()
         word.performClick()
         shown("to end")
+        examplesHidden()
+        action("Show examples")
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
         action("Edit cards")

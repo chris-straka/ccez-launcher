@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home keeps sentences and page controls hidden through the
+answer reveal. Choose ⋮ → Show examples for this visit. Hide examples,
+dismiss the answer or leave the card to close them. A picture can still
+be swiped on its own and the matching meaning follows it.
+
 2026-12-29 — Words looks for the matching Larousse French–English entry
 when preparing French cards and when previewing a suggestion in Edit
 translation. The writer and checker use the same search result. If no
@@ -219,7 +224,7 @@ picture stays intact. Chat and sentence audio use the visible example.
 
 2026-12-28 — A review keeps the word and grades in their original
 positions as the example and picture load. The picture uses the space
-above the word when it fits. The sentence sits below the grades.
+above the word when it fits. Requested examples sit below the grades.
 Tapping the sentence plays the full line in the word's language.
 Holding it selects text without speaking, dismissing or grading.
 

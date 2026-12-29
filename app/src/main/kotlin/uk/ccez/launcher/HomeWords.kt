@@ -282,6 +282,8 @@ private fun gradeClick(): Boolean = runCatching {
     sense: HomeSense? = null, onCardsSaved: (List<HomeSense>) -> Unit = {},
 ) {
     var open by remember(w, closeKey) { mutableStateOf(false) }
+    // Examples are opt-in for this reveal only, even when revisiting a card.
+    var showExamples by remember(w, sense, closeKey, open) { mutableStateOf(false) }
     val examples = sense?.let { rememberExamples(w, it, tools, open) }
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
@@ -370,6 +372,7 @@ private fun gradeClick(): Boolean = runCatching {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
                             sense = sense, examples = examples, onMeaningKnown = onMeaningKnown,
+                            showExamples = showExamples, onToggleExamples = { showExamples = !showExamples },
                             onCardsSaved = { rows ->
                                 open = false
                                 onCardsSaved(rows)
@@ -412,7 +415,8 @@ private fun gradeClick(): Boolean = runCatching {
                         val answer = if (open && meaning.isNotBlank()) Modifier.testTag("review-meaning")
                             else Modifier.clearAndSetSemantics {}.drawWithContent {}
                         Text(
-                            highlightedMeaning(sense?.meaning ?: meaning, examples?.current?.example?.focus),
+                            highlightedMeaning(sense?.meaning ?: meaning,
+                                if (showExamples || picture != null) examples?.current?.example?.focus else null),
                             color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
                             textAlign = TextAlign.Center, minLines = lines, maxLines = if (sense == null) lines else 4, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp).then(answer),
@@ -424,7 +428,7 @@ private fun gradeClick(): Boolean = runCatching {
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
                 if (open && taps.pictureVisible) {
-                    if (examples != null) ExamplePicture(examples, taps)
+                    if (examples != null) ExamplePicture(examples, showExamples, taps)
                     else if (picture != null) ReviewPicture(picture)
                 }
             }
@@ -433,8 +437,13 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (examples != null) ExamplePages(examples, open, taps) { say(it, w.lang) }
-                else if (illustration != null) PictureExample(illustration.hint, illustration, taps) { say(it, w.lang) }
+                if (open && examples != null) {
+                    if (showExamples) ExamplePages(examples, taps) { say(it, w.lang) }
+                    ExamplePictureStatus(examples)
+                } else if (illustration != null) {
+                    PictureStatus(illustration)
+                    if (showExamples) PictureExample(illustration.hint, taps) { say(it, w.lang) }
+                }
             }
         }) { children, limits ->
             val prompt = children[0].measure(limits.copy(maxHeight = height))

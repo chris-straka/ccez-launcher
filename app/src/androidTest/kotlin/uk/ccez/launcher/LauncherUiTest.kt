@@ -327,22 +327,41 @@ class LauncherUiTest {
             engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
             app.settings.set("words.count", "12")
             Words.applyWordSettings(app, engine)
-            rule.waitUntil(15_000) { visible("Je loue un vélo.") }
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty() }
             val word = rule.onNodeWithTag("word:fr:louer")
+            fun noExamples() {
+                rule.onNodeWithTag("example-pages").assertDoesNotExist()
+                rule.onNodeWithTag("example-count").assertDoesNotExist()
+                rule.onNodeWithText("Je loue un vélo.").assertDoesNotExist()
+                rule.onNodeWithText("I rent a bike.").assertDoesNotExist()
+            }
+            noExamples()
+            capture("review-closed")
             word.performClick()
             rule.onNodeWithText("to rent").assertIsDisplayed()
-            rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
+            noExamples()
             capture("review-auto")
+            rule.onNodeWithContentDescription("More options").performClick()
+            rule.onNodeWithText("Show examples").performClick()
+            rule.onNodeWithText("Je loue un vélo.").assertIsDisplayed()
+            rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
+            capture("review-examples")
             rule.onNodeWithContentDescription("More options").performClick()
             rule.onNodeWithText("Mark word known").assertIsDisplayed()
             rule.onNodeWithText("Edit cards").assertIsDisplayed()
             capture("review-meaning-known")
             rule.onNodeWithText("Mark meaning known").performClick()
-            rule.waitUntil(10_000) { visible("Elle loue son courage.") }
+            rule.waitUntil(10_000) {
+                engine.homeSenses("fr", term).first().known && !visible("to rent") &&
+                    rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty()
+            }
+            noExamples()
             assertEquals(learning, engine.wordStatus("fr", term))
             assertEquals(listOf(true, false), engine.homeSenses("fr", term).map { it.known })
             word.performClick()
             rule.onNodeWithText("to praise").assertIsDisplayed()
+            rule.onNodeWithText("Elle loue son courage.").assertDoesNotExist()
+            noExamples()
             rule.onNodeWithContentDescription("More options").performClick()
             rule.onNodeWithText("Mark meaning known").assertDoesNotExist()
             rule.onNodeWithText("Mark word known").performClick()
@@ -358,7 +377,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun swipeFromHomeWordOpensAppDrawerWithAnExampleBelow() {
+    @Test fun swipeFromHomeWordOpensAppDrawerWithExamplesHidden() {
         val app = App.instance
         val e = Words.engine(app)
         check(app.settings.get("words.server") == "")
@@ -371,7 +390,8 @@ class LauncherUiTest {
             e.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settings.set("words.count", "12")
             app.settingsChanged()
-            rule.waitUntil(15_000) { rule.onAllNodesWithText(example.line).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("word:fr:entraver").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(example.line).assertDoesNotExist()
             val travel = with(rule.density) { Offset(5.dp.toPx(), 70.dp.toPx()) }
             rule.onNodeWithTag("word:fr:entraver").performTouchInput {
                 swipe(center, center - travel, durationMillis = 270)
@@ -402,33 +422,43 @@ class LauncherUiTest {
             HomeSense(0uL, "to fly", listOf(HomeExample("Cet oiseau aime voler.", "This bird likes to fly.", "voler", "to fly"))),
             HomeSense(0uL, "to steal", listOf(HomeExample("Il a essayé de voler ma montre.", "He tried to steal my watch.", "voler", "to steal"))),
         )
-        fun visible(s: HomeSense) = rule.onAllNodesWithText(s.examples.first().line).fetchSemanticsNodes().isNotEmpty()
+        val tag = "word:fr:$word"
+        fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        fun checkCard(): HomeSense {
+            rule.waitUntil(15_000) { visible() }
+            rule.onNodeWithTag("example-sentence").assertDoesNotExist()
+            rule.onNodeWithTag(tag).performClick()
+            val card = cards.single { rule.onAllNodesWithText(it.meaning).fetchSemanticsNodes().isNotEmpty() }
+            back() // Hide the answer before navigating further.
+            rule.onNodeWithTag("review-meaning").assertDoesNotExist()
+            return card
+        }
         val before = Today.reviewed.value
         try {
             check(engine.saveHomeSenses("fr", word, cards))
             engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settingsChanged()
-            rule.waitUntil(15_000) { cards.any(::visible) }
-            val first = cards.single(::visible)
+            val first = checkCard()
             val second = cards.single { it != first }
             rule.onNodeWithTag("review-easy").performClick()
-            rule.waitUntil(10_000) { visible(second) && Today.reviewed.value == before + 1 }
+            rule.waitUntil(10_000) { Today.reviewed.value == before + 1 }
+            assertEquals(second, checkCard())
             rule.onNodeWithTag("review-good").performClick()
-            rule.waitUntil(10_000) { cards.none(::visible) && Today.reviewed.value == before + 2 }
+            rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 2 }
             back()
-            rule.waitUntil(10_000) { visible(second) }
+            assertEquals(second, checkCard())
             rule.onNodeWithTag("review-good").assertIsSelected()
             back()
-            rule.waitUntil(10_000) { visible(first) }
+            assertEquals(first, checkCard())
             rule.onNodeWithTag("review-easy").assertIsSelected()
             rule.onNodeWithTag("review-again").performClick()
-            rule.waitUntil(10_000) { cards.none(::visible) }
+            rule.waitUntil(10_000) { !visible() }
             back()
-            rule.waitUntil(10_000) { visible(second) }
+            assertEquals(second, checkCard())
             rule.onNodeWithTag("review-good").assertIsSelected()
             back()
-            rule.waitUntil(10_000) { visible(first) }
+            assertEquals(first, checkCard())
             rule.onNodeWithTag("review-again").assertIsSelected()
             assertEquals(before + 2, Today.reviewed.value)
         } finally {

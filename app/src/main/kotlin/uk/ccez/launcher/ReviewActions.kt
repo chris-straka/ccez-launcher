@@ -153,6 +153,7 @@ internal class Illustration(private val cache: ReviewCache) {
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
     onMeaningKnown: (() -> Unit)?,
+    showExamples: Boolean, onToggleExamples: () -> Unit,
     sense: HomeSense?, examples: Examples?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
@@ -179,6 +180,11 @@ internal class Illustration(private val cache: ReviewCache) {
                     expanded = false
                     onStatus(if (known) WordStatus.LEARNING else WordStatus.KNOWN)
                 },
+            )
+            if (examples != null || illustration.hint.hasExample) DropdownMenuItem(
+                text = { Text(if (showExamples) "Hide examples" else "Show examples", color = Palette.fg) },
+                leadingIcon = { Icon(LauncherIcons.Note, null, Modifier.size(20.dp), tint = Palette.accent) },
+                onClick = { expanded = false; onToggleExamples() },
             )
             DropdownMenuItem(
                 text = { Text(if (sense == null) "Edit translation" else "Edit cards", color = Palette.fg) },
@@ -232,11 +238,16 @@ internal fun highlightedSentence(line: String, form: String) = buildAnnotatedStr
     }
 }
 
-@Composable internal fun PictureExample(hint: ReviewHint, state: Illustration?, taps: ReviewTaps, speak: (String) -> Unit) {
-    val message = state?.notice ?: if (state?.busy == true || hint.making) "Making a picture…" else null
+@Composable internal fun PictureStatus(state: Illustration) {
+    val message = state.notice ?: if (state.busy || state.hint.making) "Making a picture…" else null
     if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 10.dp), textAlign = TextAlign.Center)
-    if (hint.line.isBlank() && hint.translation.isBlank() && hint.hook.isBlank()) return
+}
+
+private val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNotBlank() || hook.isNotBlank()
+
+@Composable internal fun PictureExample(hint: ReviewHint, taps: ReviewTaps, speak: (String) -> Unit) {
+    if (!hint.hasExample) return
     Column(
         Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(Palette.cell).then(taps.inside).padding(12.dp).testTag("picture-example"),

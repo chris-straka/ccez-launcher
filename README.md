@@ -69,8 +69,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- Swipe the sentence or picture, or use the arrows to browse examples.
-  Tap the word to reveal the translation that fits this sentence.
+- To see sentences, tap the word and choose **⋮ → Show examples**.
+  Choose **Hide examples** in the same menu to close them. They also
+  close when you dismiss the answer or move to another card.
+  Swipe a sentence or picture, or use the arrows to browse examples.
+  Swiping a picture works even when the sentences are hidden.
   For *entraver*, one example can highlight *to obstruct* for traffic and
   another *to hinder* for a search. Swiping the word itself still skips it.
   **Make 2 pictures** (the count varies) requests art for the missing
@@ -78,7 +81,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to Words and can spend image credits. Swiping never requests new art.
 - On an original card, **Make a picture** asks Words for the illustrated
   example that Tube shows. The word and grade buttons stay in place
-  as the picture and sentence appear. Tap the example sentence to hear
+  as the picture appears. Tap a visible example sentence to hear
   it in the language you're studying. Hold a word in the sentence to
   select it, then drag the handles to select a phrase. While the picture
   is visible, the review has the whole home screen. Tap away or press Back
