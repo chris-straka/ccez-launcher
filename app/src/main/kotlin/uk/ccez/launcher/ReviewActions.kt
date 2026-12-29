@@ -73,15 +73,13 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
     var picture by mutableStateOf(image)
 }
 
-@Composable internal fun rememberReviewCache(w: ScreenWord, tools: ReviewTools, sense: HomeSense?) =
-    key(w, tools, sense) {
-        if (sense != null) remember {
-            ReviewCache(null, ReviewHint(line = sense.line, translation = sense.translation, form = w.word), null)
-        } else produceState<ReviewCache?>(null) {
+@Composable internal fun rememberReviewCache(w: ScreenWord, tools: ReviewTools) =
+    key(w, tools) {
+        produceState<ReviewCache?>(null) {
             value = withContext(Dispatchers.IO) {
                 val edit = runCatching { tools.correction(w) }.getOrNull()
                 val hint = if (tools.connected) tools.cached(w) ?: ReviewHint() else ReviewHint()
-                ReviewCache(edit, hint, hint.picture?.let(tools::cachedPicture))
+                ReviewCache(edit, hint, hint.picture?.let { tools.cachedPicture(it) })
             }
         }.value
     }
@@ -166,7 +164,7 @@ internal class Illustration(private val cache: ReviewCache) {
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
     known: Boolean, onStatus: (WordStatus) -> Unit, modifier: Modifier,
-    sense: HomeSense?, onCards: () -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
+    sense: HomeSense?, examples: Examples?, onCards: () -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
     var editing by remember(w) { mutableStateOf(false) }
@@ -199,9 +197,20 @@ internal class Illustration(private val cache: ReviewCache) {
                 onClick = { expanded = false; onChat() },
             )
             DropdownMenuItem(
-                text = { Text(if (sense == null) "Split card" else "Edit cards", color = Palette.fg) },
+                text = { Text(if (sense == null) "Cards & examples" else "Edit cards", color = Palette.fg) },
                 leadingIcon = { Icon(LauncherIcons.Copy, null, Modifier.size(20.dp), tint = Color(0xFFFFD48E)) },
                 onClick = { expanded = false; onCards() },
+            )
+            if (w.lang != "en" && examples != null && examples.missing > 0 && tools.connected) DropdownMenuItem(
+                text = { Text(when {
+                    !examples.ready -> "Loading pictures…"
+                    examples.busy -> "Making pictures…"
+                    examples.missing == 1 -> "Make a picture"
+                    else -> "Make ${examples.missing} pictures"
+                }, color = if (examples.busy) Palette.dim else Palette.fg) },
+                leadingIcon = { Icon(LauncherIcons.Picture, null, Modifier.size(20.dp), tint = Color(0xFF8CE6BF)) },
+                enabled = !examples.busy,
+                onClick = { expanded = false; examples.make() },
             )
             if (w.lang != "en" && sense == null) DropdownMenuItem(
                 text = {

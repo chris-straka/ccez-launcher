@@ -180,11 +180,13 @@ isn't installed there.
 
 ## Status
 
-2026-12-28 — Split card opens editable meanings with a distinct sentence
-for each. Suggest cards asks Words for a draft only when tapped. Home shows
-the context before the answer. Keys schedules each sense separately on this
-device. Edit cards can add, change or remove examples and restore the
-original word with its shared review history. Known applies to the word.
+2026-12-28 — Cards & examples previews a suggested grouping of synonyms
+or a split for distinct meanings. Saving one group keeps the shared grade.
+Split cards keep separate local schedules and can be restored to the
+original. Each example has a sentence, optional English translation and
+matching gloss. Swipe the sentence or picture to page through them.
+Pictures are requested explicitly for missing examples. The shared word
+picture stays intact. Chat and sentence audio use the visible example.
 
 2026-12-28 — A review keeps the word and grades in their original
 positions as the example and picture load. The picture uses the space

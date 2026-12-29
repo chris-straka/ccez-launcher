@@ -265,8 +265,9 @@ private fun gradeClick(): Boolean = runCatching {
     clickMotor: () -> Boolean = ::gradeClick,
     sense: HomeSense? = null, onCardsSaved: (List<HomeSense>) -> Unit = {},
 ) {
-    val cache = rememberReviewCache(w, tools, sense)
     var open by remember(w, closeKey) { mutableStateOf(false) }
+    val examples = sense?.let { rememberExamples(w, it, tools, open) }
+    val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
     var cards by remember(w, closeKey) { mutableStateOf(false) }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
@@ -278,14 +279,14 @@ private fun gradeClick(): Boolean = runCatching {
     val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
         remember(illustration) { automatic }
     } else ""
-    if (cards) SenseEditor(w, sense, tools, meaning, dismiss = { cards = false }) { rows ->
+    if (cards) SenseEditor(w, sense, tools, meaning, cache?.hint ?: ReviewHint(), dismiss = { cards = false }) { rows ->
         cards = false
         open = false
         onCardsSaved(rows)
     }
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
-    if (picture != null) DisposableEffect(taps) {
+    if (open && (picture != null || examples?.hasPicture == true)) DisposableEffect(taps) {
         taps.pictureVisible = true
         onDispose { taps.pictureVisible = false }
     }
@@ -352,7 +353,7 @@ private fun gradeClick(): Boolean = runCatching {
                     if (illustration != null && cache != null) ReviewToolbar(w, entry, taps) {
                         ReviewMenu(w, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
-                            sense = sense, onCards = { cards = true },
+                            sense = sense, examples = examples, onCards = { cards = true },
                             onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
                         ) { cache.correction = it }
                     }
@@ -387,12 +388,13 @@ private fun gradeClick(): Boolean = runCatching {
                             ReviewHeading(w.shown, size)
                         }
                         // Reserve the same space for a late or longer picture gloss.
-                        val lines = if (compact) 1 else 2
+                        val lines = if (compact && sense == null) 1 else 2
                         val answer = if (open && meaning.isNotBlank()) Modifier.testTag("review-meaning")
                             else Modifier.clearAndSetSemantics {}.drawWithContent {}
                         Text(
-                            meaning, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
-                            textAlign = TextAlign.Center, minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis,
+                            highlightedMeaning(sense?.meaning ?: meaning, examples?.current?.example?.focus),
+                            color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
+                            textAlign = TextAlign.Center, minLines = lines, maxLines = if (sense == null) lines else 4, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp).then(answer),
                         )
                     }
@@ -401,15 +403,18 @@ private fun gradeClick(): Boolean = runCatching {
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
-                if (picture != null && taps.pictureVisible) ReviewPicture(picture)
+                if (open && taps.pictureVisible) {
+                    if (examples != null) ExamplePicture(examples, taps)
+                    else if (picture != null) ReviewPicture(picture)
+                }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Look.margin), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (open && entry.retry) {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                val hint = illustration?.hint ?: if (sense != null) cache?.hint?.copy(translation = "") else null
-                if (hint != null) PictureExample(hint, illustration, taps) { say(it, w.lang) }
+                if (examples != null) ExamplePages(examples, open, taps) { say(it, w.lang) }
+                else if (illustration != null) PictureExample(illustration.hint, illustration, taps) { say(it, w.lang) }
             }
         }) { children, limits ->
             val prompt = children[0].measure(limits.copy(maxHeight = height))

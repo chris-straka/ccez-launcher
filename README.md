@@ -47,15 +47,24 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- **⋮ → Split card** makes a separate card for each meaning. Write a
-  different sentence for each one and optionally translate it. With a
-  Words server configured, **Suggest cards** sends the term and current
-  meaning for an editable draft. Check the examples and tap **Save cards**.
-  The sentence shows before you answer so you can tell the meanings apart.
-  Each card has its own schedule on this device. **⋮ → Edit cards** lets
-  you revise the set or restore the original card and its shared schedule.
+- **⋮ → Cards & examples** lets you group synonyms and give a card
+  several sentences. **Suggest cards** sends the term and displayed
+  meaning to your Words server. It suggests keeping synonyms together
+  or splitting distinct meanings. Review the numbered examples, choose
+  which English phrase to highlight for each one, then tap **Save card**
+  or **Save cards**. You can write the cards yourself offline.
+- Swipe the sentence or picture, or use the arrows to browse examples.
+  Tap the word to reveal the translation that fits this sentence.
+  For *entraver*, one example can highlight *to obstruct* for traffic and
+  another *to hinder* for a search. Swiping the word itself still skips it.
+  **Make 2 pictures** (the count varies) requests art for the missing
+  examples on this card. Each request sends the saved sentence and meaning
+  to Words and can spend image credits. Swiping never requests new art.
+- A single group uses the original review history. Split meanings have
+  separate schedules on this device. **⋮ → Edit cards** lets you revise
+  examples or restore the original card and its shared schedule.
   Marking the word Known takes all its meanings out of review.
-- **Make a picture** asks the Words server for the same illustrated
+- On an unedited card, **Make a picture** asks the Words server for the same illustrated
   example that Tube shows. The word and grade buttons stay in place
   as the picture and sentence appear. Tap the example sentence to hear
   it in the language you're studying. Hold a word in the sentence to

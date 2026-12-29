@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.ScreenWord
 
 class ReviewToolsTest {
@@ -108,9 +109,30 @@ class ReviewToolsTest {
         assertEquals(4, calls)
     }
 
+    @Test fun savedPictureKeysSurviveCacheEvictionAndSeparateSentencesMeaningsAndServers() {
+        val cache = root.resolve("cache")
+        val server = "https://words.invalid"
+        val example = HomeExample("Une école.", "A school.", "école", "school")
+        val tools = ReviewTools(root, cache, server, fetch = { url, body ->
+            assertEquals("$server/stuck/example", url)
+            assertEquals("school", checkNotNull(body).getString("meaning"))
+            assertEquals(example.line, body.getString("line"))
+            """{"id":23}""".toByteArray()
+        })
+        assertEquals(23L, tools.makeExample(word, "school, college", example))
+        cache.deleteRecursively()
+        val next = ReviewTools(root, cache, server)
+        assertEquals(23L, next.artId(word, "school", example))
+        assertNull(next.artId(word, "school", example.copy(line = "Cette école.")))
+        assertNull(next.artId(word, "college", example.copy(focus = "")))
+        assertNull(ReviewTools(root, cache, "https://elsewhere.invalid").artId(word, "school", example))
+    }
+
     @Test fun senseSuggestionsAreUnsavedDraftsAndInvalidResponsesAreRejected() {
-        val rows = """[{"meaning":"school","line":"Je suis à l’école.","translation":"I'm at school."},
-            {"meaning":"school of thought","line":"Il appartient à cette école.","translation":"He belongs to that school of thought."}]"""
+        val rows = """[{"synonyms":["school"],"examples":[{"line":"Je suis à l’école.","form":"école",
+            "focus":"school","translation":"I'm at school."}]},{"synonyms":["school of thought"],"examples":[
+            {"line":"Il appartient à cette école.","form":"école","focus":"school of thought",
+            "translation":"He belongs to that school of thought."}]}]"""
         var response = rows
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
             assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
@@ -124,7 +146,18 @@ class ReviewToolsTest {
         assertEquals(listOf("school", "school of thought"), drafts.map { it.meaning })
         assertTrue(drafts.all { it.id == 0uL })
         assertEquals("my edit", tools.correction(word))
-        response = """[{"meaning":"school","line":null,"translation":""}]"""
+        assertTrue(runCatching { tools.suggestSenses(word, "school", onlyCurrent = true) }.isFailure)
+        response = """[{"synonyms":["school","college"],"examples":[
+            {"line":"Une école.","form":"école","focus":"school","translation":"A school."},
+            {"line":"Cette école.","form":"école","focus":"college","translation":"This college."}]}]"""
+        val group = tools.suggestSenses(word, "school").single()
+        assertEquals("school, college", group.meaning)
+        assertEquals(listOf("school", "college"), group.examples.map { it.focus })
+        response = response.replace("college", "school")
+        assertTrue(runCatching { tools.suggestSenses(word, "school") }.isFailure)
+        response = rows.replace("\"focus\":\"school\"", "\"focus\":\"building\"")
+        assertTrue(runCatching { tools.suggestSenses(word, "school") }.isFailure)
+        response = rows.replace("\"form\":\"école\"", "\"form\":null")
         assertTrue(runCatching { tools.suggestSenses(word, "school") }.isFailure)
     }
 }

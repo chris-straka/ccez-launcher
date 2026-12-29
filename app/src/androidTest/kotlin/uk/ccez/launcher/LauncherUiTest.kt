@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.HomeSense
 
 /** Home, drawer, search and settings, through the real screens. */
@@ -272,10 +273,10 @@ class LauncherUiTest {
         check(app.settings.get("words.server") == "")
         val word = "voler"
         val cards = listOf(
-            HomeSense(0uL, "to fly", "Cet oiseau aime voler.", "This bird likes to fly."),
-            HomeSense(0uL, "to steal", "Il a essayé de voler ma montre.", "He tried to steal my watch."),
+            HomeSense(0uL, "to fly", listOf(HomeExample("Cet oiseau aime voler.", "This bird likes to fly.", "voler", "to fly"))),
+            HomeSense(0uL, "to steal", listOf(HomeExample("Il a essayé de voler ma montre.", "He tried to steal my watch.", "voler", "to steal"))),
         )
-        fun visible(s: HomeSense) = rule.onAllNodesWithText(s.line).fetchSemanticsNodes().isNotEmpty()
+        fun visible(s: HomeSense) = rule.onAllNodesWithText(s.examples.first().line).fetchSemanticsNodes().isNotEmpty()
         fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         val before = Today.reviewed.value
         try {

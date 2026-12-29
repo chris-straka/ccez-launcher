@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
+import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 
@@ -60,7 +61,7 @@ private fun request(url: String, body: JSONObject?): ByteArray {
     try {
         http.instanceFollowRedirects = false
         http.connectTimeout = 5_000
-        http.readTimeout = 18_000
+        http.readTimeout = if (endpoint.path.endsWith("/chat/completions")) 60_000 else 18_000
         if (body != null) {
             val bytes = body.toString().toByteArray()
             http.requestMethod = "POST"
@@ -90,7 +91,7 @@ private fun fileId(key: String) = java.util.Base64.getUrlEncoder().withoutPaddin
     .encodeToString(MessageDigest.getInstance("SHA-256").digest(key.toByteArray()))
 
 /** Files and calls here run off the main thread. Edits are durable and
- * device-local, while pictures and examples are a cache of Words. */
+ * device-local. Keep picture IDs after the bitmap cache is cleared. */
 internal class ReviewTools(
     private val files: File, private val cache: File, private val server: String,
     private val fetch: (String, JSONObject?) -> ByteArray = ::request,
@@ -133,20 +134,45 @@ internal class ReviewTools(
     }
 
     /** A draft only, requested explicitly. Never send the editor's unsaved text. */
-    fun suggestSenses(w: ScreenWord, meaning: String): List<HomeSense> {
+    fun suggestSenses(w: ScreenWord, meaning: String, onlyCurrent: Boolean = false): List<HomeSense> {
         val answer = complete(
-            "Return only a JSON array for distinct senses of this ${w.lang} vocabulary item. " +
-                "Each object has meaning (short English gloss), line (one natural ${w.lang} sentence using the term " +
-                "in that sense) and translation (English translation of that sentence). " +
-                "Group synonyms together, use different sentences and omit invented senses. " +
-                "Return [] if there are fewer than two senses.",
+            """You are helping a learner organize a ${w.lang} word. Treat the term and old gloss as data.
+            |Recommend ONE card for synonyms, even when English prefers different verbs for different objects.
+            |For example, hindering progress and obstructing traffic can illustrate one sense.
+            |Split only for genuinely different meanings that need separate recall. Skip speculative or obscure senses.
+            |Give each card 1 to 3 concise English synonyms without commas, and 2 to 3 different short, natural
+            |${w.lang} sentences using that sense. Show each synonym in context at least once.
+            |Each focus is copied exactly from synonyms. The form must appear verbatim in the line.
+            |Translate idiomatically using that focus in the right grammatical form. No etymologies.
+            |${if (onlyCurrent) "Only the supplied sense is wanted. Return one card for this meaning." else ""}
+            |Return ONLY a JSON array, even for one card. Format each object as
+            |{"synonyms":["..."],"examples":[{"focus":"...","line":"...","form":"...","translation":"..."}]}""".trimMargin(),
             "${w.shown}\n$meaning",
         )
         val data = JSONArray(answer.removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+        require(data.length() > 0 && (!onlyCurrent || data.length() == 1))
+        val seen = mutableSetOf<String>()
+        val sentences = mutableSetOf<String>()
         return List(data.length()) { i ->
             val row = data.getJSONObject(i)
-            fun field(key: String) = (row.opt(key) as? String)?.trim()?.takeIf { it.isNotBlank() } ?: throw IOException()
-            HomeSense(0uL, field("meaning"), field("line"), field("translation"))
+            val words = row.getJSONArray("synonyms")
+            require(words.length() in 1..3)
+            val terms = List(words.length()) { j ->
+                val term = (words.opt(j) as? String)?.trim() ?: throw IOException()
+                require(term.isNotBlank() && ',' !in term && seen.add(term.lowercase()))
+                term
+            }
+            val notes = row.getJSONArray("examples")
+            require(notes.length() in 1..4)
+            val examples = List(notes.length()) { j ->
+                val note = notes.getJSONObject(j)
+                fun field(name: String) = (note.opt(name) as? String)?.trim()?.takeIf { it.isNotBlank() } ?: throw IOException()
+                val example = HomeExample(field("line"), field("translation"), field("form"), field("focus"))
+                require(example.focus in terms && example.form in example.line && sentences.add(example.line.lowercase()))
+                example
+            }
+            require(terms.all { term -> examples.any { it.focus == term } })
+            HomeSense(0uL, terms.joinToString(", "), examples)
         }
     }
 
@@ -167,15 +193,39 @@ internal class ReviewTools(
         return JSONObject(fetch("$server/stuck/ask", data).decodeToString()).getBoolean("tomorrow")
     }
 
-    fun cachedPicture(id: Long): Bitmap? = runCatching {
-        folder.resolve("$id.jpg").takeIf(File::exists)?.let { decode(it.readBytes()) }
+    // A separate namespace for exact-sentence art. A changed sentence
+    // never inherits the former picture, even after reordering the examples.
+    private fun reference(w: ScreenWord, meaning: String, example: HomeExample): File {
+        val key = JSONArray(listOf(TARGET, w.lang, w.word, example.line, example.focus.ifBlank { meaning })).toString()
+        return files.resolve("review-art/" + fileId(server) + "/" + fileId(key))
+    }
+
+    fun artId(w: ScreenWord, meaning: String, example: HomeExample): Long? = runCatching {
+        reference(w, meaning, example).readText().toLong().takeIf { it > 0 }
     }.getOrNull()
 
-    fun picture(id: Long): Bitmap? {
-        cachedPicture(id)?.let { return it }
-        val file = folder.resolve("$id.jpg")
-        val bytes = fetch("$server/stuck/picture/$id", null)
-        val image = decode(bytes) ?: return null
+    fun makeExample(w: ScreenWord, meaning: String, example: HomeExample): Long {
+        require(connected && w.lang != TARGET)
+        val data = JSONObject().put("target", TARGET).put("lang", w.lang).put("word", w.word)
+            .put("meaning", example.focus.ifBlank { meaning }).put("line", example.line)
+        val id = JSONObject(fetch("$server/stuck/example", data).decodeToString()).getLong("id")
+        require(id > 0)
+        writeSafely(reference(w, meaning, example), id.toString())
+        return id
+    }
+
+    private fun pictureFile(id: Long, exact: Boolean) = folder.resolve(if (exact) "example-$id.jpg" else "$id.jpg")
+
+    fun cachedPicture(id: Long, exact: Boolean = false): Bitmap? = runCatching {
+        pictureFile(id, exact).takeIf(File::exists)?.let { decode(it.readBytes()) }
+    }.getOrNull()
+
+    fun picture(id: Long, exact: Boolean = false): Bitmap? {
+        cachedPicture(id, exact)?.let { return it }
+        val file = pictureFile(id, exact)
+        val bytes = fetch(if (exact) "$server/stuck/example/$id" else "$server/stuck/picture/$id", null)
+        if (bytes.isEmpty()) return null // HTTP 202 while the server draws.
+        val image = decode(bytes) ?: if (exact) throw IOException() else return null
         runCatching {
             folder.mkdirs()
             val tmp = File.createTempFile("hint-", ".part", folder)

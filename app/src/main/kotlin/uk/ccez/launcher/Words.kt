@@ -96,7 +96,7 @@ object Words {
     ): Deferred<SavedGrade?> =
         scope.async(Dispatchers.IO) {
             val answer = runCatching {
-                if (senseId != null) engine(ctx).gradeHomeSense(word.lang, word.word, senseId, grade, original?.answer)
+                if (senseId != null && senseId != 0uL) engine(ctx).gradeHomeSense(word.lang, word.word, senseId, grade, original?.answer)
                 else if (original == null) engine(ctx).gradeHomeWord(word.lang, word.word, grade)
                 else engine(ctx).correctHomeGrade(original.answer, grade)
             }.onFailure { failed("grade-failed", it) }.getOrNull()
@@ -105,7 +105,7 @@ object Words {
                 return@async original
             }
             if (original == null) Today.bump(ctx)
-            if (senseId == null) WordSync.soon(ctx)
+            if (senseId == null || senseId == 0uL) WordSync.soon(ctx)
             SavedGrade(answer, grade)
         }
 

@@ -44,6 +44,8 @@ import androidx.compose.ui.test.performScrollTo
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.HomeSense
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -73,14 +75,14 @@ class ReviewActionsTest {
     private val spoken = mutableListOf<Pair<String, String>>()
     @Volatile private var saved: String? = null
 
-    private fun picture(): ByteArray {
+    private fun picture(sky: Int = 0xff142141.toInt()): ByteArray {
         val image = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val scene = Canvas(image)
-        scene.drawColor(0xff142141.toInt())
+        scene.drawColor(sky)
         paint.color = 0xffffecbf.toInt()
         scene.drawCircle(370f, 169f, 108f, paint)
-        paint.color = 0xff142141.toInt()
+        paint.color = sky
         scene.drawCircle(415f, 139f, 97f, paint)
         paint.color = 0xffc7e0ff.toInt()
         repeat(38) { i ->
@@ -466,15 +468,106 @@ class ReviewActionsTest {
         assertEquals(0, posts.get())
     }
 
+    @Test fun swipeExamplesTogetherWithoutGradingSkippingOrBuyingMorePictures() {
+        val term = ScreenWord("fr", "entraver", "entraver", "to hinder", emptyList())
+        val engine = Engine(dir.resolve("local").path)
+        val first = "Un arbre tombé entrave la circulation."
+        val second = "La pluie entrave les recherches."
+        val suggestions = """[{"synonyms":["to obstruct","to hinder"],"examples":[
+            {"line":"$first","translation":"A fallen tree is obstructing traffic.","form":"entrave","focus":"to obstruct"},
+            {"line":"$second","translation":"Rain is hindering the search.","form":"entrave","focus":"to hinder"}]}]"""
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            when {
+                url.endsWith("/stuck?target=en") -> """{"words":[]}""".toByteArray()
+                url.endsWith("/ai/deepseek/chat/completions") -> {
+                    val message = JSONObject().put("content", suggestions)
+                    JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
+                }
+                url.endsWith("/stuck/example") -> {
+                    posts.incrementAndGet()
+                    val data = checkNotNull(body)
+                    val id = when (data.getString("line") to data.getString("meaning")) {
+                        first to "to obstruct" -> 11
+                        second to "to hinder" -> 12
+                        else -> error("Wrong example")
+                    }
+                    """{"id":$id}""".toByteArray()
+                }
+                url.endsWith("/stuck/example/11") -> { downloads.incrementAndGet(); picture() }
+                url.endsWith("/stuck/example/12") -> { downloads.incrementAndGet(); picture(0xff16574c.toInt()) }
+                else -> error("Unexpected request")
+            }
+        }, senseEngine = { engine })
+        val current = mutableStateOf<HomeSense?>(null)
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("group-home").then(taps.watch)) {
+                androidx.compose.runtime.key(current.value) {
+                    ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                        {}, { text, lang -> spoken.add(text to lang) }, tools, sense = current.value,
+                        onCardsSaved = { current.value = it.firstOrNull() })
+                }
+            }
+        }
+        fun highlight(expected: String) {
+            val text = rule.onNodeWithTag("review-meaning", useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].single()
+            val span = text.spanStyles.single()
+            assertEquals(expected, text.text.substring(span.start, span.end))
+        }
+        fun sky(): Int {
+            val image = rule.onNodeWithTag("example-picture").captureToImage().asAndroidBitmap()
+            return image.getPixel(image.width / 3, image.height / 3)
+        }
+        val word = rule.onNodeWithTag("word:fr:entraver")
+        word.performClick()
+        shown(term.meaning)
+        action("Cards & examples")
+        rule.onNodeWithText("Suggest cards").performClick()
+        shown("Keep one card · 2 examples")
+        rule.onNodeWithTag("example-tab-0-1").performClick()
+        shown(second)
+        capture("sense-editor", "review-group-preview.png")
+        assertTrue(engine.homeSenses("fr", term.word).isEmpty())
+        rule.onNodeWithText("Save card").performClick()
+        shown(first)
+        assertEquals(0uL, engine.homeSenses("fr", term.word).single().id)
+        word.performClick()
+        shown("A fallen tree is obstructing traffic.")
+        highlight("to obstruct")
+        assertEquals(0, posts.get())
+        action("Make 2 pictures")
+        rule.waitUntil(8_000) { downloads.get() == 2 && taps.pictureVisible }
+        rule.waitForIdle()
+        capture("group-home", "review-group-first.png")
+        val blue = sky()
+        rule.onNodeWithTag("example-pages").performTouchInput { swipeLeft() }
+        shown("Rain is hindering the search.")
+        highlight("to hinder")
+        rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
+        rule.onNodeWithText(second).performTouchInput { click() }
+        rule.runOnIdle { assertEquals(second to "fr", spoken.last()) }
+        assertNotEquals(blue, sky())
+        capture("group-home", "review-group-second.png")
+        rule.onNodeWithTag("example-picture").performTouchInput { swipeRight() }
+        shown("A fallen tree is obstructing traffic.")
+        highlight("to obstruct")
+        assertEquals(blue, sky())
+        assertEquals(2, posts.get())
+        assertEquals(2, downloads.get())
+        engine.close()
+    }
+
     @Test fun splitPreviewIsEditableAndEverySenseHasItsOwnSentenceAndAnswer() {
         val term = ScreenWord("de", "beschließen", "beschließen", "to decide, to resolve; to end", emptyList())
         val engine = Engine(dir.resolve("local").path)
-        val suggestions = JSONArray()
-            .put(JSONObject().put("meaning", "to decide").put("line", "Wir beschließen zu gehen.").put("translation", "We decide to go."))
-            .put(JSONObject().put("meaning", "to end").put("line", "Wir beschließen den Abend mit Musik.").put("translation", "We end the evening with music."))
+        val suggestions = """[{"synonyms":["to decide"],"examples":[{"line":"Wir beschließen zu gehen.",
+            "translation":"We decide to go.","form":"beschließen","focus":"to decide"}]},
+            {"synonyms":["to end"],"examples":[{"line":"Wir beschließen den Abend mit Musik.",
+            "translation":"We end the evening with music.","form":"beschließen","focus":"to end"}]}]"""
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, _ ->
             posts.incrementAndGet()
-            val message = JSONObject().put("content", suggestions.toString())
+            val message = JSONObject().put("content", suggestions)
             JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
         }, senseEngine = { engine })
         val current = mutableStateOf<HomeSense?>(null)
@@ -490,11 +583,12 @@ class ReviewActionsTest {
         val word = rule.onNodeWithTag("word:de:beschließen")
         word.performClick()
         shown(term.meaning)
-        action("Split card")
+        action("Cards & examples")
         val first = rule.onNodeWithTag("sense-0-Meaning")
         rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
         first.assertTextEquals("Meaning", "to decide, to resolve")
         rule.onNodeWithText("Suggest cards").performClick()
+        shown("Split into 2 cards for distinct meanings")
         shown("Wir beschließen zu gehen.")
         assertTrue(engine.homeSenses("de", term.word).isEmpty())
         first.performTextReplacement("to decide, to resolve")
@@ -504,14 +598,14 @@ class ReviewActionsTest {
         val rows = engine.homeSenses("de", term.word)
         assertEquals(2, rows.size)
         assertNotEquals(rows[0].id, rows[1].id)
-        shown(rows[0].line)
+        shown(rows[0].examples.first().line)
         rule.onNodeWithText("to decide, to resolve", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("We decide to go.", useUnmergedTree = true).assertDoesNotExist()
         word.performClick()
         shown("to decide, to resolve")
         shown("We decide to go.")
         rule.runOnIdle { current.value = rows[1] }
-        shown(rows[1].line)
+        shown(rows[1].examples.first().line)
         word.performClick()
         shown("to end")
         shown("We end the evening with music.")
