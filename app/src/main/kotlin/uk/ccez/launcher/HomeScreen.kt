@@ -98,7 +98,10 @@ fun pinDrop(store: LayoutStore, from: Int, to: Int) {
  * time first stays the child's (a pin's lift and drag, the home menu).
  * One that starts where [draws] says so is a line being drawn (Ink.kt).
  */
-fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) -> Boolean = { false }): Modifier = pointerInput(Unit) {
+fun Modifier.homeSwipes(
+    onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) -> Boolean = { false },
+    startsOnWord: () -> Boolean = { false },
+): Modifier = pointerInput(Unit) {
     val upThreshold = maxOf(18.dp.toPx(), viewConfiguration.touchSlop)
     val downThreshold = maxOf(70f, viewConfiguration.touchSlop)
     awaitEachGesture {
@@ -135,6 +138,10 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             } else if (moved.y > downThreshold && moved.y > 2 * abs(moved.x)) {
                 taken = true
                 shade = true
+                change.consume()
+            } else if (startsOnWord() && -moved.y >= viewConfiguration.touchSlop && -moved.y > 1.25f * abs(moved.x)) {
+                // Reserve this upward drag before a nested vertical scroll can
+                // claim it at touch slop. The drawer still waits for 18 dp.
                 change.consume()
             } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
                 // An inline example has started scrolling.
@@ -322,7 +329,8 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
     if (canDraw) InkLayer(liveInk, Modifier.fillMaxSize())
     Column(
         Modifier.fillMaxSize().testTag("home")
-            .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) }),
+            .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) },
+                startsOnWord = { reviewTaps.wordTouch }),
     ) {
         if (showControls) Column(Modifier.fillMaxWidth()
             .homeControls(pictureVisible, false, reviewTaps.pictureOpacity)

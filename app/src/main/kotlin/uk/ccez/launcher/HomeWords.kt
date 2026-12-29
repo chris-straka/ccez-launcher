@@ -96,6 +96,15 @@ internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
     var restingArea = Rect.Zero
     var chatting = false
     private var hit = false
+    var wordTouch = false
+        private set
+
+    val heading = Modifier.pointerInput(this) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            wordTouch = true
+        }
+    }
 
     val inside = Modifier.pointerInput(this) {
         awaitEachGesture {
@@ -107,6 +116,7 @@ internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
     val watch = Modifier.pointerInput(this) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            wordTouch = false
             val close = dismiss ?: return@awaitEachGesture
             hit = false
             awaitPointerEvent(PointerEventPass.Main)
@@ -341,6 +351,7 @@ private fun gradeClick(): Boolean = runCatching {
         val compact = height < with(LocalDensity.current) { 226.dp.roundToPx() }
         val tight = height < with(LocalDensity.current) { 166.dp.roundToPx() }
         val scroll = rememberScrollState()
+        val headingScroll = rememberScrollState()
         LaunchedEffect(open) { if (!open) scroll.scrollTo(0) }
         // Don't turn a slightly moving grade tap into a drag on a page that fits.
         Layout(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0), content = {
@@ -368,11 +379,11 @@ private fun gradeClick(): Boolean = runCatching {
                     }
                 }
                 Column(
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    Modifier.weight(1f, fill = false).verticalScroll(headingScroll, enabled = headingScroll.maxValue > 0),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
-                        taps.inside.combinedClickable(
+                        taps.inside.then(taps.heading).combinedClickable(
                             role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and reveal meaning",
                             onClick = {
                                 hear()

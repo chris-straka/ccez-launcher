@@ -358,6 +358,41 @@ class LauncherUiTest {
         }
     }
 
+    @Test fun swipeFromHomeWordOpensAppDrawerWithAnExampleBelow() {
+        val app = App.instance
+        val e = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val term = "entraver"
+        val before = Today.reviewed.value
+        val count = app.settings.number("words.count")
+        try {
+            val example = HomeExample("La pluie entrave les recherches.", "Rain is hindering the search.", "entrave", "to hinder")
+            check(e.saveHomeSenses("fr", term, listOf(HomeSense(0uL, "to hinder", listOf(example)))))
+            e.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settings.set("words.count", "12")
+            app.settingsChanged()
+            rule.waitUntil(15_000) { rule.onAllNodesWithText(example.line).fetchSemanticsNodes().isNotEmpty() }
+            val travel = with(rule.density) { Offset(5.dp.toPx(), 70.dp.toPx()) }
+            rule.onNodeWithTag("word:fr:entraver").performTouchInput {
+                swipe(center, center - travel, durationMillis = 270)
+            }
+            rule.waitUntil(8_000) { rule.onAllNodesWithTag("search").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("search").assertIsDisplayed()
+            assertEquals(before, Today.reviewed.value)
+            check(e.reviewDue("fr", term))
+            rule.waitForIdle()
+            val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            app.filesDir.resolve("review-drawer.png").outputStream().use {
+                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            e.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.NEW)
+            e.saveHomeSenses("fr", term, emptyList())
+            app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
     @Test fun twoMeaningsOfOneWordHaveSeparateGradesAndBackHistory() {
         val app = App.instance
         val engine = Words.engine(app)

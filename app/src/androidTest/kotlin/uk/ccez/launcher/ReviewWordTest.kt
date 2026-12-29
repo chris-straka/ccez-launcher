@@ -79,7 +79,8 @@ class ReviewWordTest {
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                 Box(Modifier.size(348.dp, 310.dp).background(Palette.bg).testTag("review-prompt")
-                    .then(taps.watch).homeSwipes(onUp = { drawer++ }, onDown = { error("Unexpected shade") }),
+                    .then(taps.watch).homeSwipes(onUp = { drawer++ }, onDown = { error("Unexpected shade") },
+                        startsOnWord = { taps.wordTouch }),
                     contentAlignment = Alignment.Center) {
                     ReviewWord(w, entry, taps, onRetry = {}, onSkip = { skips++ }, onGrade = { grades.add(it) },
                         onStatus = { statuses.add(it) }, say = { text, lang -> spoken.add(text to lang) },
@@ -159,6 +160,35 @@ class ReviewWordTest {
         grade.performTouchInput { click() }
         assertEquals(listOf(Grade.AGAIN), grades)
         options.assertDoesNotExist()
+    }
+
+    @Test fun gradualSwipeFromTheWordOpensTheDrawerBeforeReleaseWithoutSpeakingOrGrading() {
+        show(ja, "たべもの")
+        val word = rule.onNodeWithTag("word:ja:食べ物")
+        val dp = with(rule.density) { 1.dp.toPx() }
+        fun drag() {
+            word.performTouchInput {
+                down(center)
+                for (step in 1..7) moveTo(center - Offset(0f, 3 * step * dp), delayMillis = 20)
+            }
+        }
+        drag()
+        try {
+            rule.runOnIdle { assertEquals(1, drawer) }
+        } finally {
+            word.performTouchInput { up() }
+        }
+        assertTrue(spoken.isEmpty())
+        word.performTouchInput { click() }
+        assertEquals(1, spoken.size)
+        drag()
+        word.performTouchInput { up() }
+        rule.runOnIdle {
+            assertEquals(2, drawer)
+            assertEquals(1, spoken.size)
+            assertEquals(0, skips)
+            assertTrue(grades.isEmpty() && statuses.isEmpty())
+        }
     }
 
     @Test fun eachGradeOpensTheDrawerDuringTheSwipeWithoutClicking() {

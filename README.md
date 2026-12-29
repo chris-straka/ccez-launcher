@@ -104,7 +104,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   **Copy words** reads your handwriting on the phone and copies it. **Send to
   Keeps** makes the drawing and its words a note in
   [ccez-keeps](https://github.com/chris-straka/ccez-keeps), under Sketches.
-- Swipe up for the drawer, even from a grade button, Ask or a pinned app.
+- Swipe up for the drawer from the word, a grade button, Ask or a pin.
   It opens during the swipe. In Sketchpad, start on the strips, Ask or a pin.
   Search finds apps by name. Enter opens the
   best match. Turn off **Search apps only** for sums, conversions and
