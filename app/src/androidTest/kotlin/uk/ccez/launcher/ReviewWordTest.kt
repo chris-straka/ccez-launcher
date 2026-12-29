@@ -91,6 +91,22 @@ class ReviewWordTest {
 
     private var drawer = 0
 
+    @Test fun verbGlossDropsTheNounArticleAndLabelsOnBothSidesOfTheReveal() {
+        val word = ScreenWord("fr", "ressort", "le ressort", "it emerges", listOf("n"))
+        val card = Card("ressort", "", "", "m", "le", listOf("noun", "verb"),
+            listOf("spring", "third-person singular present indicative of ressortir"), "", WordStatus.LEARNING)
+        show(word, "", card = card)
+        rule.onNodeWithText("ressort", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("word:fr:ressort").performClick()
+        rule.onNodeWithText("it emerges", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("le ressort", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription("noun").assertDoesNotExist()
+        rule.onNodeWithContentDescription("masculine").assertDoesNotExist()
+        rule.onNodeWithContentDescription("present").assertIsDisplayed()
+        assertEquals(listOf("ressort" to "fr"), spoken)
+        capture("review-prompt", "review-homograph.png")
+    }
+
     @Test fun japaneseChatShowsTheReadingAndBackReturnsToTheSameAnswer() {
         val word = ScreenWord("ja", "治療", "治療", "treatment", emptyList())
         show(word, "ちりょう")

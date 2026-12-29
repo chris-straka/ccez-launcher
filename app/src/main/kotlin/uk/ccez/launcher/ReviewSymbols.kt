@@ -25,8 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import uk.ccez.keys.core.ScreenWord
-import uk.ccez.keys.core.homeGrammar
 
 // Use the same symbols as Tube. The Keys core identifies the displayed form.
 private val grammarArt = mapOf(
@@ -74,11 +72,11 @@ private fun explain(label: String) = when (label) {
 }
 
 @Composable internal fun ReviewToolbar(
-    w: ScreenWord, entry: ReviewEntry, taps: ReviewTaps,
+    grammar: List<String>, taps: ReviewTaps,
     menu: @Composable () -> Unit,
 ) {
-    val labels = remember(w, entry.card) { homeGrammar(w, entry.card).filter { it in grammarArt } }
-    var explanation by remember(w, labels) { mutableStateOf<String?>(null) }
+    val labels = remember(grammar) { grammar.filter { it in grammarArt } }
+    var explanation by remember(labels) { mutableStateOf<String?>(null) }
     LaunchedEffect(explanation) {
         if (explanation != null) {
             delay(5_000)

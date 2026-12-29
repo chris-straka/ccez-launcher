@@ -84,6 +84,7 @@ import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.HomeCard
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.homeReviewForm
 import uk.ccez.keys.core.WordStatus
 
 /** Observe, never consume. The word and its actions mark their own touches
@@ -274,12 +275,17 @@ private fun gradeClick(): Boolean = runCatching {
     val picture = if (open) cache?.picture else null
     // Choose once per reveal, after local data is ready. An empty dictionary
     // result can still fill in. Saving or clearing an edit takes effect now.
-    val automatic = sense?.meaning ?: cache?.hint?.pictureMeaning?.takeIf { picture != null }
+    val automatic = sense?.meaning ?: cache?.hint?.pictureMeaning?.takeIf { cache.picture != null }
         ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
     val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
         remember(illustration) { automatic }
     } else ""
-    if (cards) SenseEditor(w, sense, tools, meaning, cache?.hint ?: ReviewHint(), dismiss = { cards = false }) { rows ->
+    // Prepare the same heading before the reveal and keep it paired with
+    // the frozen answer. Review identity and grading use the original word.
+    val gloss = meaning.ifBlank { automatic }
+    val form = remember(w, entry.card, gloss) { homeReviewForm(w, entry.card, gloss) }
+    val displayed = if (w.shown == form.shown) w else w.copy(shown = form.shown)
+    if (cards) SenseEditor(displayed, sense, tools, meaning, cache?.hint ?: ReviewHint(), dismiss = { cards = false }) { rows ->
         cards = false
         open = false
         onCardsSaved(rows)
@@ -350,11 +356,11 @@ private fun gradeClick(): Boolean = runCatching {
             ) {
                 // Keep the same space above the word before and after a tap.
                 Box(Modifier.height(48.dp)) {
-                    if (illustration != null && cache != null) ReviewToolbar(w, entry, taps) {
-                        ReviewMenu(w, tools, illustration, meaning, cache.correction != null,
+                    if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
+                        ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
                             sense = sense, examples = examples, onCards = { cards = true },
-                            onChat = { chat = WordTopic(w, entry.ruby, meaning, illustration.hint) },
+                            onChat = { chat = WordTopic(displayed, entry.ruby, meaning, illustration.hint) },
                         ) { cache.correction = it }
                     }
                 }
@@ -385,7 +391,7 @@ private fun gradeClick(): Boolean = runCatching {
                         if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
                             ReadingHead(entry.ruby, size, w.lang)
                         } else {
-                            ReviewHeading(w.shown, size)
+                            ReviewHeading(displayed.shown, size)
                         }
                         // Reserve the same space for a late or longer picture gloss.
                         val lines = if (compact && sense == null) 1 else 2
