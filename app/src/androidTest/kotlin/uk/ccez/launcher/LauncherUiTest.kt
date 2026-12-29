@@ -1,6 +1,7 @@
 package uk.ccez.launcher
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -360,22 +361,24 @@ class LauncherUiTest {
             Words.applyWordSettings(app, engine)
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty() }
             val word = rule.onNodeWithTag("word:fr:louer")
-            fun noExamples() {
+            fun noAnswer() {
                 rule.onNodeWithTag("example-pages").assertDoesNotExist()
                 rule.onNodeWithTag("example-count").assertDoesNotExist()
-                rule.onNodeWithText("Je loue un vélo.").assertDoesNotExist()
-                rule.onNodeWithText("I rent a bike.").assertDoesNotExist()
+                rule.onNodeWithText("I rent a bike.", useUnmergedTree = true).assertDoesNotExist()
             }
-            noExamples()
+            noAnswer()
+            val front = rule.onNodeWithTag("review-context", useUnmergedTree = true)
+            val text = front.assertIsDisplayed().fetchSemanticsNode().config[SemanticsProperties.Text].single()
+            val focus = text.spanStyles.single()
+            assertEquals("Je loue un vélo.", text.text)
+            assertEquals("loue", text.text.substring(focus.start, focus.end))
+            rule.onNodeWithText("to rent", useUnmergedTree = true).assertDoesNotExist()
+            fun anchors() = listOf("word:fr:louer", "review-again", "review-good", "review-easy", "ask-strip")
+                .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+            val baseline = anchors()
             capture("review-closed")
             word.performClick()
             rule.onNodeWithText("to rent").assertIsDisplayed()
-            noExamples()
-            capture("review-auto")
-            fun anchors() = listOf("word:fr:louer", "review-meaning", "review-again", "review-good", "review-easy", "ask-strip")
-                .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
-            val baseline = anchors()
-            rule.onNodeWithText("to rent").performClick()
             assertEquals(baseline, anchors())
             rule.onNodeWithText("Je loue un vélo.").assertIsDisplayed()
             rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
@@ -383,7 +386,8 @@ class LauncherUiTest {
             rule.onNodeWithTag("example-next").assertDoesNotExist()
             capture("review-examples")
             rule.onNodeWithText("to rent").performClick()
-            noExamples()
+            noAnswer()
+            capture("review-auto")
             assertEquals(baseline, anchors())
             rule.onNodeWithContentDescription("More options").performClick()
             rule.onNodeWithText("Show examples").assertDoesNotExist()
@@ -400,13 +404,13 @@ class LauncherUiTest {
                 engine.homeSenses("fr", term).first().known && !visible("to rent") &&
                     rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty()
             }
-            noExamples()
+            noAnswer()
             assertEquals(learning, engine.wordStatus("fr", term))
             assertEquals(listOf(true, false), engine.homeSenses("fr", term).map { it.known })
+            rule.onNodeWithText("Elle loue son courage.").assertIsDisplayed()
             word.performClick()
             rule.onNodeWithText("to praise").assertIsDisplayed()
-            rule.onNodeWithText("Elle loue son courage.").assertDoesNotExist()
-            noExamples()
+            rule.onNodeWithText("She praises his courage.").assertIsDisplayed()
             rule.onNodeWithContentDescription("More options").performClick()
             // The editor can also restore the known card.
             rule.onNodeWithText("Edit 2 cards").assertIsDisplayed()
@@ -417,6 +421,56 @@ class LauncherUiTest {
         } finally {
             tools.edit(corrected, null)
             engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
+            engine.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.NEW)
+            engine.saveHomeSenses("fr", term, emptyList())
+            app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
+    @Test fun aStudyDownloadUpdatesTheClosedPromptButNeverChangesAnOpenAnswer() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val tools = ReviewTools(app.filesDir, app.cacheDir, "https://words.invalid")
+        val term = "porter"
+        val tag = "word:fr:$term"
+        val before = Today.reviewed.value
+        val count = app.settings.number("words.count")
+        fun sync(rev: Int, objectFr: String, objectEn: String) {
+            check(tools.syncStudy(engine) { _, body ->
+                check(term in body.toString())
+                """[{"lang":"fr","word":"porter","rev":$rev,"token":"v$rev","status":"learning","cards":[
+                    {"id":0,"primary":true,"sid":61,"meaning":"to wear","examples":[
+                    {"line":"Il porte un $objectFr.","form":"porte","focus":"to wear","translation":"He wears a $objectEn."}]},
+                    {"id":0,"primary":false,"sid":62,"meaning":"to carry","examples":[
+                    {"line":"Elle porte une valise.","form":"porte","focus":"to carry","translation":"She carries a suitcase."}]}]}]""".toByteArray()
+            })
+        }
+        fun waitFor(line: String) = rule.waitUntil(8_000) {
+            rule.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        try {
+            engine.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settings.set("words.count", "12")
+            app.settingsChanged()
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("review-context", useUnmergedTree = true).assertDoesNotExist()
+            val turn = Words.homeTurn
+            sync(1, "manteau", "coat")
+            waitFor("Il porte un manteau.")
+            rule.onNodeWithTag(tag).performClick()
+            waitFor("He wears a coat.")
+            sync(2, "chapeau", "hat")
+            rule.onNodeWithText("He wears a coat.").assertIsDisplayed()
+            rule.onNodeWithText("He wears a hat.").assertDoesNotExist()
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor("Il porte un chapeau.")
+            rule.onNodeWithTag(tag).performClick()
+            waitFor("He wears a hat.")
+            assertEquals(before, Today.reviewed.value)
+            assertEquals(turn, Words.homeTurn)
+        } finally {
             engine.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.NEW)
             engine.saveHomeSenses("fr", term, emptyList())
             app.settings.set("words.count", count.toString())
@@ -475,8 +529,16 @@ class LauncherUiTest {
         fun checkCard(): HomeSense {
             rule.waitUntil(15_000) { visible() }
             rule.onNodeWithTag("example-sentence").assertDoesNotExist()
+            val prompt = rule.onNodeWithTag("review-context", useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            for (card in cards) {
+                rule.onNodeWithText(card.meaning, useUnmergedTree = true).assertDoesNotExist()
+                rule.onNodeWithText(card.examples.single().translation, useUnmergedTree = true).assertDoesNotExist()
+            }
             rule.onNodeWithTag(tag).performClick()
             val card = cards.single { rule.onAllNodesWithText(it.meaning).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(card.examples.single().line, prompt)
+            rule.onNodeWithText(card.examples.single().translation).assertIsDisplayed()
             back() // Hide the answer before navigating further.
             rule.onNodeWithTag("review-meaning").assertDoesNotExist()
             return card

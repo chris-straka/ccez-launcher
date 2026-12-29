@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +85,7 @@ import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.HomeCard
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.homeCardWithSenses
 import uk.ccez.keys.core.homeReviewForm
 import uk.ccez.keys.core.WordStatus
 
@@ -91,7 +93,7 @@ import uk.ccez.keys.core.WordStatus
  * before the down event bubbles back to home. Other controls still get
  * their first tap, and scrolling an example isn't a dismissal. */
 internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
-    var dismiss: (() -> Unit)? = null
+    var dismiss by mutableStateOf<(() -> Unit)?>(null)
     var pictureVisible by mutableStateOf(false)
     var restingArea = Rect.Zero
     var chatting = false
@@ -146,6 +148,8 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     val settings by app.settings.version.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var word by remember { mutableStateOf<HomeCard?>(null) }
+    val studyVersion by WordSync.studyChanges.collectAsState()
+    var loadedVersion by remember { mutableStateOf(WordSync.studyChanges.value) }
     var skip by remember { mutableStateOf<HomeCard?>(null) }
     var saving by remember { mutableStateOf<Job?>(null) }
     var next by remember { mutableIntStateOf(0) }
@@ -178,6 +182,7 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
             WordSync.maybe(app)
             while (true) {
                 val turn = Words.homeTurn
+                loadedVersion = WordSync.studyChanges.value
                 val pick = withContext(Dispatchers.IO) { Words.review(turn, skip) }
                 word = pick
                 // Wait for the first sync without cycling past an unfamiliar word.
@@ -187,6 +192,22 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
                 }
                 delay(3_000)
             }
+        }
+    }
+
+    // A download can finish after we drew a dictionary-only prompt. Rebind
+    // that same card without taking another turn or replacing an open answer.
+    LaunchedEffect(studyVersion, word, steps, taps.dismiss != null) {
+        val live = word ?: return@LaunchedEffect
+        if (steps != 0 || taps.dismiss != null || loadedVersion == studyVersion) return@LaunchedEffect
+        val refreshed = withContext(Dispatchers.IO) {
+            val face = live.face
+            val rows = Words.engine(app).homeSenses(face.lang, face.word)
+            homeCardWithSenses(face, live.sense?.id ?: 0uL, rows)
+        }
+        if (word === live && taps.dismiss == null && steps == 0) {
+            loadedVersion = studyVersion
+            word = refreshed
         }
     }
 
@@ -241,13 +262,13 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
                 onGrade = { advance(grade = it) }, previousGrade = original?.grade,
                 onStatus = { advance(status = it) },
                 sense = current.sense,
+                promptPage = current.promptPage?.toInt(),
                 onMeaningKnown = if (current.otherMeanings) ({ advance(retire = true) }) else null,
                 onCardsSaved = { rows ->
                     // Show the edited card immediately. Drop only stale visits to this headword.
                     history = history.filterNot { it.word.sameWord(current) }
                     steps = 0
-                    val active = rows.filterNot { it.known }
-                    word = HomeCard(w, active.find { it.id == current.sense?.id } ?: active.firstOrNull(), active.size > 1)
+                    word = homeCardWithSenses(w, current.sense?.id ?: 0uL, rows)
                 },
                 say = { text, lang -> Speaker.say(app, text, lang) },
             )
@@ -280,11 +301,12 @@ private fun gradeClick(): Boolean = runCatching {
     clickMotor: () -> Boolean = ::gradeClick,
     onMeaningKnown: (() -> Unit)? = null,
     sense: HomeSense? = null, onCardsSaved: (List<HomeSense>) -> Unit = {},
+    promptPage: Int? = null,
 ) {
     var open by remember(w, closeKey) { mutableStateOf(false) }
-    // Examples are opt-in for this reveal only, even when revisiting a card.
-    var showExamples by remember(w, sense, closeKey, open) { mutableStateOf(false) }
-    val examples = sense?.let { rememberExamples(w, it, tools, open) }
+    var showExamples by remember(w, sense, closeKey, open) { mutableStateOf(open) }
+    val examples = sense?.let { rememberExamples(w, it, tools, open, promptPage ?: 0) }
+    val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
     val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
@@ -310,7 +332,7 @@ private fun gradeClick(): Boolean = runCatching {
     val haptics = LocalHapticFeedback.current
     fun hear() {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-        say(entry.spoken(w), w.lang)
+        say(prompt?.line ?: entry.spoken(w), w.lang)
     }
     fun grade(answer: Grade) {
         if (!clickMotor()) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -390,7 +412,11 @@ private fun gradeClick(): Boolean = runCatching {
                 ) {
                     Column(
                         taps.inside.then(taps.heading).combinedClickable(
-                            role = Role.Button, onClickLabel = if (open) "Hear word" else "Hear word and reveal meaning",
+                            role = Role.Button, onClickLabel = when {
+                                prompt != null -> if (open) "Hear sentence" else "Hear sentence and reveal meaning"
+                                open -> "Hear word"
+                                else -> "Hear word and reveal meaning"
+                            },
                             onClick = {
                                 hear()
                                 open = true
@@ -408,7 +434,9 @@ private fun gradeClick(): Boolean = runCatching {
                             w.showReadingOnHome -> 72
                             else -> 48
                         }
-                        if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
+                        if (prompt != null) {
+                            SentencePrompt(prompt, open, compact, ::hear)
+                        } else if (w.showReadingOnHome && entry.ruby.isNotEmpty()) {
                             ReadingHead(entry.ruby, size, w.lang)
                         } else {
                             ReviewHeading(displayed.shown, size)
@@ -454,7 +482,7 @@ private fun gradeClick(): Boolean = runCatching {
                 if (open && showExamples) {
                     val canIllustrate = w.lang != "en" && tools.connected
                     if (examples != null) {
-                        ExamplePages(examples, taps, canIllustrate) { say(it, w.lang) }
+                        ExamplePages(examples, taps, canIllustrate, showSource = prompt == null) { say(it, w.lang) }
                     } else if (illustration != null && illustration.hint.hasExample) {
                         PictureExample(illustration.hint, taps) { say(it, w.lang) }
                         if (canIllustrate) SharedPictureAction(illustration, meaning, taps)
@@ -505,6 +533,21 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
             }
         }
     }
+}
+
+@Composable private fun SentencePrompt(prompt: ReviewHint, open: Boolean, compact: Boolean, hear: () -> Unit) {
+    @Composable fun line(modifier: Modifier) {
+        Text(
+            highlightedSentence(prompt.line, prompt.form),
+            modifier = modifier.fillMaxWidth().testTag("review-context"),
+            autoSize = TextAutoSize.StepBased(16.sp, if (compact) 24.sp else 30.sp, 1.sp),
+            lineHeight = 1.23.em, color = Palette.fg, fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (open) key(prompt.line) {
+        SelectionContainer { line(Modifier.clickable(onClickLabel = "Hear sentence", onClick = hear)) }
+    } else line(Modifier)
 }
 
 @Composable internal fun ReviewHeading(text: String, maxSize: Int) {

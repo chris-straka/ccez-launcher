@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home uses the highlighted Words sentence as the prompt
+for a word with several saved meanings, including retired siblings.
+The first tap reveals English and one example without repeating the
+prompt. Tapping the meaning hides or shows the example. A late download
+refreshes the same closed card and leaves an open answer alone.
+
 2026-12-29 — The first download can include grades on secondary
 meanings even with an empty profile. Retiring one meaning on a previous
 version keeps newer meanings added by Words.
@@ -200,9 +206,7 @@ Make a picture appears under a revealed example and sends that sentence
 and its matching gloss to `/stuck/example` once per tap. Swiping and
 reopening never order pictures.
 
-2026-12-29 — Tap the word to reveal the answer and hear it. Tap the
-English meaning to show or hide examples below the grades. The highlight
-uses color alone so the translation keeps the same line breaks. Longer
+2026-12-29 — The English highlight uses color alone to keep line breaks. Longer
 examples scroll in the space below the grades when it fits. The picture
 can still be swiped on its own. Dismissing the answer or leaving the card
 closes the examples.

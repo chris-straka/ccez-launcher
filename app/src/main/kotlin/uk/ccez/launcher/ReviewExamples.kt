@@ -77,9 +77,9 @@ internal class Examples(val pages: List<ExamplePage>, val pager: PagerState) {
 /** One page index drives the image, answer, sentence, audio and chat.
  * Reopening can resume GETs. A page change can never enqueue paid work. */
 @Composable internal fun rememberExamples(
-    w: ScreenWord, sense: HomeSense, tools: ReviewTools, open: Boolean,
+    w: ScreenWord, sense: HomeSense, tools: ReviewTools, open: Boolean, initialPage: Int,
 ): Examples = key(w, sense, tools) {
-    val pager = rememberPagerState { sense.examples.size }
+    val pager = rememberPagerState(initialPage = initialPage) { sense.examples.size }
     val examples = remember { Examples(sense.examples.map { ExamplePage(it, w) }, pager) }
     LaunchedEffect(examples) {
         if (tools.connected) {
@@ -189,7 +189,7 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ExamplePages(
-    examples: Examples, taps: ReviewTaps, canIllustrate: Boolean, speak: (String) -> Unit,
+    examples: Examples, taps: ReviewTaps, canIllustrate: Boolean, showSource: Boolean, speak: (String) -> Unit,
 ) {
     val pager = examples.pager
     val scope = rememberCoroutineScope()
@@ -197,7 +197,7 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
         HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().testTag("example-pages"),
             pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { i ->
             val hint = examples.pages[i].cache.hint
-            PictureExample(hint, taps, speak)
+            PictureExample(if (showSource) hint else hint.copy(line = ""), taps, speak)
         }
         val page = examples.current
         val multiple = pager.pageCount > 1

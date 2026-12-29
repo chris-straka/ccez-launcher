@@ -8,6 +8,8 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -167,6 +169,9 @@ object Today {
 
 /** Word statuses and the review schedule to and from ccez-words (the core syncs both). */
 object WordSync {
+    private val studyVersion = MutableStateFlow(0L)
+    internal val studyChanges: kotlinx.coroutines.flow.StateFlow<Long> = studyVersion
+    internal fun studyChanged() = studyVersion.update { it + 1 }
     @Volatile private var last = 0L
     private val rounds = Mutex()
     private var job: kotlinx.coroutines.Job? = null

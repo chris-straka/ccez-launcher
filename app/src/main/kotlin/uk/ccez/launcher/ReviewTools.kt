@@ -136,6 +136,7 @@ internal class ReviewTools(
         val changed = synchronized(cardWrites) {
             engine.mergeHomeStudy(query.toString(), eligible(JSONArray(bytes.decodeToString())).toString())
         }
+        if (changed) WordSync.studyChanged()
         return changed || engine.missingHomeSenses().any { !editFile(it.lang, it.word).exists() }
     }
 
@@ -166,7 +167,7 @@ internal class ReviewTools(
                     val w = wanted[item.getString("lang") to item.getString("word")] ?: continue
                     if (!editFile(w.lang, w.word).exists()) ready.put(item)
                 }
-                if (ready.length() > 0) engine.importHomeSenses(ready.toString())
+                if (ready.length() > 0 && engine.importHomeSenses(ready.toString()) > 0u) WordSync.studyChanged()
             }
             if (response.length() < batch.size) pending = true
         }

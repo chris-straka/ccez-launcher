@@ -13,8 +13,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Chinese words show tone-marked pinyin above the characters
   and Japanese words show furigana above the kanji. Each kanji or group
   shares its reading's color, alternating pink and blue. Plain kana stay
-  white. Tap the word to hear it and reveal the English meaning and
-  tools in place. Tap again to replay it. Tap a grammar icon for a short
+  white. When a word has several saved meanings, Home uses the Words
+  sentence for the current meaning and highlights the word as it appears
+  there. The headword stays on the front for a single meaning or when
+  there’s no usable sentence. Tap the prompt to hear it and reveal
+  the English meaning and example in place. Tap again to replay it.
+  Tap a grammar icon for a short
   explanation. Tap elsewhere or go Back to hide the answer and tools.
   **Again**, **Good** and **Easy** work before and after the reveal.
   Each grade gives one short vibration. Swipe sideways to skip
@@ -60,8 +64,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   cards. You can start typing while a suggestion loads. Use **Add examples**
   to write your own. **Use automatic translation** clears the correction.
   Sync refreshes older automatic examples once while keeping review history,
-  retired meanings, local corrections and custom cards. A new download takes
-  effect on a future review and leaves the open answer alone.
+  retired meanings, local corrections and custom cards. A download updates
+  the current prompt in place. If the answer is open, the update waits
+  until you dismiss it.
 - Words sends the saved entry and its language to DeepSeek Flash. A
   separate call checks meanings and examples. Matching existing art uses
   the illustrated sentence and translation. The Words server tries its
@@ -76,8 +81,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- Tap the English meaning to show examples below the grade buttons.
-  Tap the meaning again to hide them. The word and buttons stay in place.
+- The first tap reveals one example below the grades. If the sentence
+  is already the prompt, only its translation appears below. Tap the
+  English meaning to hide or show the example. The prompt and buttons stay in place.
   Examples also close when you dismiss the answer or move to another card.
   Swipe a sentence or picture, or use the arrows to browse examples.
   Swiping a picture works even when the sentences are hidden.

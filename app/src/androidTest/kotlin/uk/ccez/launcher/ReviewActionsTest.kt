@@ -193,8 +193,6 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Cancel").performClick()
         shown("the moon")
         assertEquals(0, posts.get())
-        examplesHidden()
-        tapTranslation()
         shown("La lune se lève.")
         rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
@@ -223,7 +221,6 @@ class ReviewActionsTest {
 
     @Test fun quotaDoesNotResubmitAndKeepsTheMenuUsable() {
         show(limited = true)
-        tapTranslation()
         rule.onNodeWithText("New illustrated example").performScrollTo().performClick()
         shown("Daily picture limit reached. Queued for tomorrow.")
         rule.onNodeWithText("New illustrated example").assertDoesNotExist()
@@ -319,7 +316,7 @@ class ReviewActionsTest {
         try {
             word.performTouchInput { click() }
             shown("moon")
-            examplesHidden()
+            shown("La lune brille.")
             rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
             assertEquals(start, bounds())
             rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
@@ -334,8 +331,6 @@ class ReviewActionsTest {
         capture("home", "review-loaded.png")
         val image = rule.onNodeWithContentDescription("Word picture")
         val imageBounds = image.fetchSemanticsNode().boundsInRoot
-        examplesHidden()
-        tapTranslation()
         shown("La lune brille.")
         assertEquals(start, bounds())
         assertEquals(imageBounds, image.fetchSemanticsNode().boundsInRoot)
@@ -344,7 +339,7 @@ class ReviewActionsTest {
         assertEquals(start, bounds())
         word.performClick()
         rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("the moon")
-        examplesHidden()
+        shown("The moon shines.")
         capture("home", "review-cached.png")
         assertEquals(1, downloads.get())
         assertFalse(graded.value)
@@ -394,6 +389,8 @@ class ReviewActionsTest {
             .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
         prompt.performClick()
         val initial = anchors()
+        shown(line)
+        tapTranslation()
         examplesHidden()
         capture("wrapped-review", "review-wrapped.png")
         tapTranslation()
@@ -415,8 +412,6 @@ class ReviewActionsTest {
         val graded = homeWithExample()
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
-        examplesHidden()
-        tapTranslation()
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
         sentence.performTouchInput { click() }
         rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
@@ -507,8 +502,6 @@ class ReviewActionsTest {
         homeWithExample(validPicture = false)
         rule.onNodeWithTag("word:fr:lune").performClick()
         rule.waitUntil(8_000) { downloads.get() > 0 }
-        examplesHidden()
-        tapTranslation()
         shown("La lune brille.")
         shown("moon")
         rule.onNodeWithText("the moon").assertDoesNotExist()
@@ -737,6 +730,8 @@ class ReviewActionsTest {
         assertEquals(0uL, engine.homeSenses("fr", term.word).single().id)
         word.performClick()
         shown("to obstruct, to hinder")
+        shown(first)
+        tapTranslation()
         examplesHidden()
         rule.onNodeWithContentDescription("More options").performClick()
         shown("Edit card")
@@ -826,7 +821,7 @@ class ReviewActionsTest {
             Box(Modifier.fillMaxSize().background(Palette.bg).testTag("split-home").then(taps.watch)) {
                 androidx.compose.runtime.key(current.value) {
                     ReviewWord(term, ReviewEntry(term.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
-                        tools, sense = current.value, onCardsSaved = { current.value = it.firstOrNull() })
+                        tools, sense = current.value, promptPage = current.value?.let { 0 }, onCardsSaved = { current.value = it.firstOrNull() })
                 }
             }
         }
@@ -864,15 +859,11 @@ class ReviewActionsTest {
         rule.onNodeWithText("We decide to go.", useUnmergedTree = true).assertDoesNotExist()
         word.performClick()
         shown("to decide, to resolve")
-        examplesHidden()
-        tapTranslation()
         shown("We decide to go.")
         rule.runOnIdle { current.value = rows[1] }
         examplesHidden()
         word.performClick()
         shown("to end")
-        examplesHidden()
-        tapTranslation()
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
         action("Edit 2 cards")

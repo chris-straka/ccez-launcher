@@ -211,7 +211,7 @@ internal class Illustration(private val cache: ReviewCache) {
 
 internal fun highlightedSentence(line: String, form: String) = buildAnnotatedString {
     append(line)
-    val start = line.indexOf(form)
+    val start = line.indexOf(form, ignoreCase = true)
     if (start >= 0 && form.isNotEmpty()) {
         addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + form.length)
     }
