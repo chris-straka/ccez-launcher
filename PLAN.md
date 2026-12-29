@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — French gets four of five eligible Home turns. Due French
+words come before French practice from previous days. Other languages
+rotate on the fifth turn and fill gaps. The study language limit still
+applies. App gates and the screen command use their own due-only mix.
+The keyboard, dictation and wallpaper keep their own selection rules.
+
 2026-12-29 — Words prepares and independently checks groups of meanings
 and translated examples for all Learning entries. Launcher downloads
 missing cards after sync and keeps corrections, custom cards and explicit
@@ -298,13 +304,6 @@ picture post to `/stuck/ask`. An explicit request includes the headword
 and current meaning. The server handles drawing. The previous picture
 stays up during generation. Closing
 the tools stops polling. Neither editing nor requesting a picture grades a word.
-
-2026-12-27 — Home uses the Keys core's ordered learning list, the same
-default order as Tube. The first language with eligible words gets two
-turns out of three. Remaining languages take turns in list order on the
-third. Empty languages drop out. Changes in Tube are private to Tube.
-Only a home review advances the rotation. Grading, the keyboard, app
-gates, dictation and the wallpaper have separate behavior.
 
 2026-12-28 — The microphone inside Ask keeps the keyboard down. A pause
 or the arrow submits the final transcript once. A rejected question stays

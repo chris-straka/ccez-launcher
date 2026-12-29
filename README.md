@@ -2,12 +2,14 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home shows one Learning word at a time. Two turns
-  in three go to the first language with words ready. The third cycles
-  through the others in study order. Launcher uses the Keys core's
-  learning order, which matches Tube's default list. Edits in Tube
-  stay in Tube. Reviews come before extra practice. Home and drawer
-  search omit language labels. On home,
+- Home shows one Learning word at a time. French gets four turns in
+  five when available. Due French reviews come first, then French
+  practice from earlier days. The fifth turn rotates through the other
+  languages in study order. They fill in when French is exhausted or
+  excluded by **Word languages**. App gates and the screen command use
+  the same mix for due words with a separate turn counter. Changes to
+  study order in Tube stay in Tube. Home and drawer search omit
+  language labels. On Home,
   Chinese words show tone-marked pinyin above the characters
   and Japanese words show furigana above the kanji. Each kanji or group
   shares its reading's color, alternating pink and blue. Plain kana stay

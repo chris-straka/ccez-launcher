@@ -53,14 +53,14 @@ object Words {
     }
 
     /**
-     * Words to put on home now (the core's screen_words: due by the core
+     * Words to put on home now (the core's launcher_screen_words: due by the core
      * review schedule, languages taking turns, each with its short
      * meaning). Call off the main thread.
      */
     fun screenWords(ctx: Context, up: List<ScreenWord>): List<ScreenWord> {
         val e = engineOrNull() ?: return emptyList()
         return runCatching {
-            e.screenWords(up.map { LearningWord(it.lang, it.word) })
+            e.launcherScreenWords(up.map { LearningWord(it.lang, it.word) })
         }.onFailure { failed("screen-words-failed", it) }.getOrDefault(emptyList())
     }
 

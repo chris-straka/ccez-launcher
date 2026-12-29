@@ -35,7 +35,7 @@ object SettingDefs {
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),
         Def("words.count", Kind.IntRange(0, 12), 4, "Review batch size", "How many due words to request for app gates and the screen command. Zero also turns off home review."),
-        Def("words.langs", Kind.IntRange(0, 24), 0, "Word languages", "Use the first N study languages (0: all). Home favors the first with reviews ready."),
+        Def("words.langs", Kind.IntRange(0, 24), 0, "Word languages", "Use the first N study languages (0: all). French gets four turns in five when available."),
         Def("words.app_name_langs", Kind.Bool, false, "Translated app names", "App names in the learning languages (Stage 5)."),
         Def("words.clock_lang", Kind.Bool, false, "Clock in words", "The clock written out in a learning language (Stage 5)."),
         Def("updates.self", Kind.Bool, false, "Self-update", "The launcher installs releases itself from GitHub."),
