@@ -29,19 +29,29 @@ An Android home screen built around learning languages (see `PLAN.md`).
   downloads vocabulary and review history over adb. Both apps must have
   the same server configured. Local grades upload on the next direct sync.
 - Tap a home word, then **⋮**. Choose the brain, **Mark known**, to
-  take it out of review. **Edit translation**
-  changes the short meaning on home. You can type offline,
-  tap a suggestion, or choose **Use automatic translation** to clear
-  a saved edit. Edits stay in Launcher and take priority. A cached
+  take it out of review.
+- **⋮ → Edit translation** automatically suggests cards for the word.
+  Synonyms stay together. Distinct meanings can have separate cards.
+  Tap a suggested card or **Edit** to change meanings, sentences and
+  highlights right there. **Preview** shows your changes. Only **Save card**
+  or **Save cards** changes your deck. On a split word, suggestions
+  update only the meaning you're reviewing.
+- **Current** shows the existing translation or saved examples. You can
+  type while the suggestion loads or work offline. **Suggested** lets
+  you compare the proposal without losing what you typed. For a quick
+  correction, edit the translation and tap **Save**. **Add examples**
+  carries your text into a card draft. Separate synonyms with commas.
+  **Use automatic translation** clears a saved correction. A cached
   picture's meaning comes next, followed by the dictionary. If a picture
   downloads while you're reading, its meaning waits for the next reveal.
   A verb meaning like “it emerges” shows **ressort**, while the noun
-  keeps **le ressort** and its gender. Opening the editor asks for a
-  suggestion with high reasoning using the term and the illustrated
-  sentence when available. The Words server tries DeepSeek
-  through Command Code first, with a DeepSeek API key as fallback.
-  If Words is unavailable, Launcher can use an already authorized
-  DeepSeek key from Keys. Ordinary reviews need no AI request.
+  keeps **le ressort** and its gender.
+- Opening the editor asks DeepSeek for cards with high reasoning using
+  the term, its meaning and any illustrated sentence. Drafts and local
+  short corrections stay on the device. The Words server tries its
+  Command Code plan first, with a DeepSeek key as fallback. If Words
+  is unavailable, Launcher can use an already authorized key from Keys.
+  Ordinary reviews need no AI request.
 - Tap the word, then **⋮ → Chat**. Choose a starter question, type
   a message or tap the mic. **Reset** starts fresh on the same word.
   LLM keeps previous conversations in its history. It gets the
@@ -49,18 +59,6 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- **⋮ → Suggest cards** sends the term and displayed meaning to the
-  configured Words server right away. Compare the proposed examples
-  and translations. Tap **Save card** or **Save cards** to accept,
-  or **Edit** to adjust the suggestion. On a split word the suggestion
-  updates only the meaning you're reviewing.
-- **⋮ → Edit translation** lets you save a quick correction or choose
-  **Add examples** (or **Edit examples** if a sentence is available).
-  Your typed translation carries over. For cards with saved examples,
-  **Edit translation** goes straight to the meanings and sentences.
-  Separate synonyms with commas and choose the highlight for each
-  sentence. Tap **Preview** to check changes before saving.
-  You can write cards offline.
 - Swipe the sentence or picture, or use the arrows to browse examples.
   Tap the word to reveal the translation that fits this sentence.
   For *entraver*, one example can highlight *to obstruct* for traffic and

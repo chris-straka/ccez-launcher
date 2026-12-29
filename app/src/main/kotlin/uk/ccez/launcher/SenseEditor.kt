@@ -31,12 +31,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,68 +56,85 @@ import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.senseDrafts
 import uk.ccez.keys.core.senseTerms
 
-/** A single save replaces the set. Closing a draft never changes the queue. */
-@Composable internal fun SenseEditor(
-    w: ScreenWord, sense: HomeSense?, tools: ReviewTools, meaning: String, initial: ReviewHint, suggest: Boolean,
-    dismiss: () -> Unit, saved: (List<HomeSense>) -> Unit,
+/** One visit owns the editable original and the AI draft. Saving is always explicit. */
+@Composable internal fun TranslationEditor(
+    w: ScreenWord, sense: HomeSense?, tools: ReviewTools, meaning: String, initial: ReviewHint,
+    corrected: Boolean, dismiss: () -> Unit, onEdit: (String?) -> Unit, saved: (List<HomeSense>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf(emptyList<HomeSense>()) }
+    var translation by remember { mutableStateOf(TextFieldValue(meaning, TextRange(0, meaning.length))) }
+    var current by remember { mutableStateOf(listOfNotNull(sense)) }
+    var proposals by remember { mutableStateOf(emptyList<HomeSense>()) }
     var recommendation by remember { mutableStateOf<String?>(null) }
+    var showProposal by remember { mutableStateOf(false) }
+    var interacted by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    var original by remember { mutableStateOf(emptyList<HomeSense>()) }
+    var suggesting by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
-    var suggesting by remember { mutableStateOf(suggest) }
     var restore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val busy = saving || suggesting
     var draft by remember { mutableStateOf<List<HomeSense>?>(null) }
+    var scrollToCard by remember { mutableStateOf<Int?>(null) }
     val previewScroll = rememberScrollState()
     val editScroll = rememberScrollState()
-    // A menu selection starts exactly one request. Recomposition, the preview
-    // and manual edits never send another request or any unsaved wording.
+    val rows = if (showProposal) proposals else current
+
+    // Only the saved context at open goes to the model. Never send typed edits,
+    // re-request when the picture loads, or replace a field the learner is using.
+    val context = remember { initial }
+    val gloss = remember { if (corrected) w.meaning else meaning }
+    var loaded by remember { mutableStateOf(sense == null) }
     LaunchedEffect(attempt) {
-        original = withContext(Dispatchers.IO) {
-            if (sense != null) tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOf(sense) }
-            else senseDrafts(meaning).mapIndexed { index, draft ->
-                if (index == 0 && initial.line.isNotBlank()) draft.copy(examples = listOf(
-                    HomeExample(initial.line, initial.translation, initial.form.takeIf { it in initial.line }.orEmpty(), ""),
-                )) else draft
+        if (!loaded) {
+            current = withContext(Dispatchers.IO) {
+                tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOfNotNull(sense) }
             }
+            loaded = true
         }
-        if (!suggest) {
-            draft = original
-            return@LaunchedEffect
-        }
-        val split = sense != null && original.size > 1
-        val proposals = withContext(Dispatchers.IO) {
-            runCatching { tools.suggestSenses(w, meaning, onlyCurrent = split) }.getOrNull()
+        val source = current
+        val split = sense != null && source.size > 1
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                tools.suggestSenses(w, gloss, onlyCurrent = split, sentence = if (sense == null) context.line else "")
+            }.getOrNull()
         }
         suggesting = false
-        if (proposals.isNullOrEmpty()) {
-            error = "Couldn’t suggest cards. Try again or edit manually."
-            return@LaunchedEffect
-        }
+        if (result.isNullOrEmpty()) return@LaunchedEffect
         when {
             split -> {
-                rows = original.map { row ->
-                    if (row.id == sense?.id) proposals.first().copy(id = row.id) else row
+                proposals = source.map { row ->
+                    if (row.id == sense?.id) result.first().copy(id = row.id) else row
                 }
                 recommendation = "New examples for this meaning"
             }
-            proposals.size == 1 -> {
-                rows = listOf(proposals.first().copy(id = sense?.id ?: 0uL))
-                recommendation = if (proposals.first().examples.size > 1) "These fit on one card" else "Keep one card"
+            result.size == 1 -> {
+                proposals = listOf(result.first().copy(id = sense?.id ?: 0uL))
+                recommendation = if (result.first().examples.size > 1) "These fit on one card" else "Keep one card"
             }
             else -> {
-                rows = proposals
-                recommendation = "Split into ${proposals.size} cards"
+                proposals = result
+                recommendation = "Split into ${result.size} cards"
+            }
+        }
+        if (!interacted && !saving && draft == null) showProposal = true
+    }
+
+    fun correct(value: String?) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            if (withContext(Dispatchers.IO) { runCatching { tools.edit(w, value) }.isSuccess }) {
+                onEdit(value)
+                dismiss()
+            } else {
+                saving = false
+                error = "Couldn’t save translation"
             }
         }
     }
 
     fun save(next: List<HomeSense>) {
-        if (busy) return
+        if (saving || !loaded) return
         saving = true
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -125,14 +147,26 @@ import uk.ccez.keys.core.senseTerms
         }
     }
 
+    fun edit(index: Int) {
+        if (!loaded || saving) return
+        interacted = true
+        error = null
+        scrollToCard = index
+        draft = rows.ifEmpty {
+            senseDrafts(translation.text).mapIndexed { i, row ->
+                if (i == 0 && context.line.isNotBlank()) row.copy(examples = listOf(
+                    HomeExample(context.line, context.translation, context.form.takeIf { it in context.line }.orEmpty(), ""),
+                )) else row
+            }
+        }
+    }
     fun back() {
         if (saving) return
-        if (draft == null || rows.isEmpty()) dismiss() else {
+        if (draft == null) dismiss() else {
             draft = null
             error = null
         }
     }
-    if (!suggest && original.isEmpty()) return
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val working = draft
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp)
@@ -142,28 +176,71 @@ import uk.ccez.keys.core.senseTerms
                 Text(w.shown, color = Palette.fg,
                     fontSize = if (working == null) 32.sp else 24.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (working == null && proposals.isNotEmpty()) {
+                    TextButton(enabled = !saving, onClick = {
+                        interacted = true
+                        showProposal = !showProposal
+                        error = null
+                        scope.launch { previewScroll.scrollTo(0) }
+                    }) { Text(if (showProposal) "Current" else "Suggested", color = Palette.accent) }
+                }
                 IconAction(LauncherIcons.Close, if (working == null) "Cancel" else "Cancel edits",
                     tint = Palette.label, onClick = if (saving) null else ::back)
             }
-            if (suggesting) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AskWaiting()
-                    Text("Suggesting cards…", color = Palette.label, fontSize = 16.sp)
-                }
-                return@Column
-            }
             if (working == null) {
-                recommendation?.let { SenseRecommendation(it) }
+                if (showProposal) recommendation?.let { SenseRecommendation(it) }
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(previewScroll)
-                    .padding(top = if (recommendation != null) 16.dp else 6.dp, bottom = 12.dp)) {
-                    SensePreview(w.word, rows)
+                    .padding(top = if (showProposal) 14.dp else 6.dp, bottom = 6.dp)) {
+                    if (rows.isEmpty()) {
+                        TextField(
+                            value = translation, onValueChange = {
+                                interacted = true
+                                translation = it
+                                error = null
+                            },
+                            label = { Text("Translation") }, enabled = !saving, singleLine = true,
+                            shape = RoundedCornerShape(14.dp), colors = translationFieldColors(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                                .onFocusChanged { if (it.isFocused) interacted = true }.testTag("translation-field"),
+                        )
+                        val short = proposals.singleOrNull()?.meaning
+                        if (short != null && short != translation.text) {
+                            TextButton(modifier = Modifier.padding(horizontal = 16.dp), enabled = !saving, onClick = {
+                                translation = TextFieldValue(short, TextRange(short.length))
+                            }) { Text("Use “$short”", color = Palette.accent) }
+                        }
+                        if (corrected) TextButton(modifier = Modifier.padding(horizontal = 16.dp),
+                            onClick = { correct(null) }, enabled = !saving) {
+                            Text("Use automatic translation", color = Palette.accent)
+                        }
+                    } else {
+                        SensePreview(w.word, rows, ::edit)
+                    }
+                    if (suggesting) {
+                        Row(Modifier.padding(start = 22.dp, top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AskWaiting()
+                            Text("Suggesting cards…", color = Palette.label, fontSize = 15.sp)
+                        }
+                    } else if (proposals.isEmpty() && tools.connected) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("No suggestions", color = Palette.dim, modifier = Modifier.weight(1f))
+                            TextButton(enabled = !saving, onClick = { suggesting = true; attempt++ }) {
+                                Text("Retry", color = Palette.accent)
+                            }
+                        }
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(editScroll)
                     .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     working.forEachIndexed { index, row ->
-                        SenseFields(index, row, working.size > 1,
+                        val target = if (index == scrollToCard) Modifier.onGloballyPositioned {
+                            val y = it.positionInParent().y.toInt()
+                            scrollToCard = null
+                            scope.launch { editScroll.scrollTo(y.coerceAtLeast(0)) }
+                        } else Modifier
+                        SenseFields(index, row, working.size > 1, target,
                             remove = { draft = working.filterIndexed { i, _ -> i != index } },
                             change = { next ->
                                 error = null
@@ -192,29 +269,27 @@ import uk.ccez.keys.core.senseTerms
                         error = problem(working)
                         if (error == null) {
                             if (working != rows) {
-                                recommendation = null
-                                rows = working
+                                if (showProposal) {
+                                    recommendation = null
+                                    proposals = working
+                                } else current = working
                             }
                             scope.launch { previewScroll.scrollTo(0) }
                             draft = null
                         }
                     }
+                } else if (rows.isEmpty()) {
+                    val label = if (context.line.isBlank()) "Add examples" else "Edit examples"
+                    SenseButton(label, null, Modifier.weight(1.3f), false, !saving) { edit(0) }
+                    SenseButton("Save", null, Modifier.weight(1f), true, !saving && translation.text.isNotBlank()) {
+                        correct(translation.text.trim())
+                    }
                 } else {
-                    SenseButton("Edit", LauncherIcons.Sketchpad, Modifier.weight(1f), false, !busy) {
-                        error = null
-                        draft = rows.ifEmpty { original }
-                        scope.launch { editScroll.scrollTo(0) }
+                    SenseButton("Edit", LauncherIcons.Sketchpad, Modifier.weight(1f), false, loaded && !saving) {
+                        edit(rows.indexOfFirst { it.id == sense?.id }.coerceAtLeast(0))
                     }
-                    if (rows.isEmpty()) {
-                        SenseButton("Retry", LauncherIcons.Refresh, Modifier.weight(1.55f), true, !busy) {
-                            error = null
-                            suggesting = true
-                            attempt++
-                        }
-                    } else {
-                        val label = if (saving) "Saving…" else if (rows.size == 1) "Save card" else "Save cards"
-                        SenseButton(label, null, Modifier.weight(1.55f), true, !busy) { save(rows) }
-                    }
+                    val label = if (saving) "Saving…" else if (rows.size == 1) "Save card" else "Save cards"
+                    SenseButton(label, null, Modifier.weight(1.55f), true, loaded && !saving) { save(rows) }
                 }
             }
         }
@@ -241,7 +316,7 @@ private fun problem(rows: List<HomeSense>): String? {
     return null
 }
 
-@Composable internal fun translationFieldColors(): TextFieldColors {
+@Composable private fun translationFieldColors(): TextFieldColors {
     val fill = Color(0xFF252527)
     return TextFieldDefaults.colors(
         focusedTextColor = Palette.fg, unfocusedTextColor = Palette.fg,
@@ -254,7 +329,7 @@ private fun problem(rows: List<HomeSense>): String? {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun SenseFields(
-    index: Int, row: HomeSense, removable: Boolean, remove: () -> Unit, change: (HomeSense) -> Unit,
+    index: Int, row: HomeSense, removable: Boolean, modifier: Modifier, remove: () -> Unit, change: (HomeSense) -> Unit,
 ) {
     val terms = remember(row.meaning) { senseTerms(row.meaning) }
     @Composable fun field(label: String, value: String, tag: String, update: (String) -> Unit) {
@@ -264,7 +339,7 @@ private fun problem(rows: List<HomeSense>): String? {
             colors = translationFieldColors(),
         )
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (removable) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Card ${index + 1}", color = Palette.fg, fontWeight = FontWeight.Medium,
                 fontSize = 19.sp, modifier = Modifier.weight(1f))

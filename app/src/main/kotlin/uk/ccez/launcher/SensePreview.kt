@@ -41,14 +41,14 @@ private val secondary = Color(0xFFABABAF)
 
 /** Display each example under the gloss it teaches, in swipe order. Keep
  * every synonym visible even when a manual draft has fewer examples. */
-@Composable internal fun SensePreview(word: String, rows: List<HomeSense>) {
+@Composable internal fun SensePreview(word: String, rows: List<HomeSense>, edit: (Int) -> Unit) {
     val split = rows.size > 1
     Column(Modifier.fillMaxWidth().padding(horizontal = if (split) 16.dp else 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        rows.forEach { row ->
+        rows.forEachIndexed { index, row ->
             val panel = if (split) Modifier.background(Color(0xFF242426), RoundedCornerShape(Look.radius))
                 .padding(horizontal = 16.dp, vertical = 14.dp) else Modifier
-            Column(Modifier.fillMaxWidth().then(panel)) {
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Edit card") { edit(index) }.then(panel)) {
                 val terms = remember(row.meaning) { senseTerms(row.meaning) }
                 val allNamed = terms.all { term -> row.examples.any { it.focus == term } }
                 row.examples.forEachIndexed { i, example ->

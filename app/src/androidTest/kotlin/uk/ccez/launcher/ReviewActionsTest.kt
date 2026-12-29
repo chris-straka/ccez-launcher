@@ -70,6 +70,8 @@ class ReviewActionsTest {
     @get:Rule val rule = createComposeRule()
     private val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "card-actions").toFile()
     private val w = ScreenWord("fr", "lune", "la lune", "moon", emptyList())
+    private val moonProposal = """[{"synonyms":["the moon"],"examples":[{"line":"La lune se lève.",
+        "form":"lune","translation":"The moon rises.","focus":"the moon"}]}]"""
     private val posts = AtomicInteger()
     private val downloads = AtomicInteger()
     private val spoken = mutableListOf<Pair<String, String>>()
@@ -112,7 +114,7 @@ class ReviewActionsTest {
                 }
                 else -> error("Unexpected request")
             }
-        }, ai = { "the moon" })
+        }, ai = { if (server.isEmpty()) null else moonProposal })
         val taps = ReviewTaps()
         rule.setContent {
             Box(Modifier.size(348.dp, 550.dp).background(Palette.bg).testTag("example-home").then(taps.watch)) {
@@ -146,8 +148,10 @@ class ReviewActionsTest {
         show()
         assertEquals(0, posts.get())
         action("Edit translation")
+        shown("Keep one card")
+        rule.onNodeWithText("Current").performClick()
         shown("Use “the moon”")
-        capture("translation-editor", "review-edit.png")
+        capture("sense-editor", "review-edit.png")
         rule.onNodeWithText("Use “the moon”").performClick()
         rule.onNodeWithText("Save").performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
@@ -158,6 +162,8 @@ class ReviewActionsTest {
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
         action("Edit translation")
+        shown("Keep one card")
+        rule.onNodeWithText("Current").performClick()
         rule.onNodeWithTag("translation-field").performTextReplacement("discard this")
         rule.onNodeWithContentDescription("Cancel").performClick()
         shown("the moon")
@@ -175,6 +181,8 @@ class ReviewActionsTest {
         action("New picture")
         rule.waitUntil(8_000) { posts.get() == 2 }
         action("Edit translation")
+        shown("Keep one card")
+        rule.onNodeWithText("Current").performClick()
         rule.onNodeWithText("Use automatic translation").performClick()
         shown("crescent moon")
         rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
@@ -468,12 +476,13 @@ class ReviewActionsTest {
         assertEquals(0, posts.get())
     }
 
-    @Test fun failedCardSuggestionNeedsExplicitRetryAndKeepsTheOriginal() {
+    @Test fun editTranslationRequestsCardsOnceAndLateResultsNeverTakeOverTyping() {
+        val wait = CountDownLatch(1)
         val attempts = AtomicInteger()
-        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
-            if (url.endsWith("/stuck?target=en")) return@ReviewTools """{"words":[]}""".toByteArray()
+        val tools = ReviewTools(dir, dir, "", ai = {
             attempts.incrementAndGet()
-            throw java.io.IOException("Offline")
+            wait.await(8, TimeUnit.SECONDS)
+            moonProposal
         })
         val taps = ReviewTaps()
         rule.setContent {
@@ -484,15 +493,47 @@ class ReviewActionsTest {
         }
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("moon")
-        action("Suggest cards")
+        action("Edit translation")
+        val field = rule.onNodeWithTag("translation-field")
+        try {
+            shown("Suggesting cards…")
+            field.performTextReplacement("my wording")
+        } finally { wait.countDown() }
+        shown("Suggested")
+        field.assertTextEquals("Translation", "my wording")
+        rule.onNodeWithText("Suggested").performClick()
+        shown("La lune se lève.")
+        rule.onNodeWithText("Current").performClick()
+        field.assertTextEquals("Translation", "my wording")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitUntil(5_000) { tools.correction(w) == "my wording" }
+        assertEquals(1, attempts.get())
+    }
+
+    @Test fun failedCardSuggestionNeedsExplicitRetryAndKeepsTheOriginal() {
+        val attempts = AtomicInteger()
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
+            if (url.endsWith("/stuck?target=en")) return@ReviewTools """{"words":[]}""".toByteArray()
+            attempts.incrementAndGet()
+            throw java.io.IOException("Offline")
+        }, ai = { null })
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                ReviewWord(w, ReviewEntry(w.meaning), taps, {}, {}, { error("Graded") }, {}, { _, _ -> },
+                    tools, onCardsSaved = { error("Saved without confirmation") })
+            }
+        }
+        rule.onNodeWithTag("word:fr:lune").performClick()
+        shown("moon")
+        action("Edit translation")
         shown("Retry")
         assertEquals(1, attempts.get())
         rule.onNodeWithText("Retry").performClick()
         rule.waitUntil(5_000) { attempts.get() == 2 }
         shown("Retry")
-        rule.onNodeWithText("Edit").performClick()
-        rule.onNodeWithTag("sense-0-Meaning").assertTextEquals("Meaning", "moon")
-        rule.onNodeWithContentDescription("Cancel edits").performClick()
+        rule.onNodeWithTag("translation-field").assertTextEquals("Translation", "moon")
+        rule.onNodeWithContentDescription("Cancel").performClick()
         shown("moon")
         assertEquals(2, attempts.get())
     }
@@ -592,7 +633,7 @@ class ReviewActionsTest {
         val word = rule.onNodeWithTag("word:fr:entraver")
         word.performClick()
         shown(term.meaning)
-        action("Suggest cards")
+        action("Edit translation")
         shown("These fit on one card")
         shown(first)
         shown(second)
@@ -645,8 +686,10 @@ class ReviewActionsTest {
             "translation":"We end the evening with music.","form":"beschließen","focus":"to end"}]}]"""
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
             if (url.endsWith("/stuck?target=en")) return@ReviewTools """{"words":[]}""".toByteArray()
-            posts.incrementAndGet()
-            val message = JSONObject().put("content", suggestions)
+            val proposal = if (posts.incrementAndGet() == 1) suggestions else
+                """[{"synonyms":["to end"],"examples":[{"line":"Sie beschließen das Fest.",
+                    "translation":"They end the party.","form":"beschließen","focus":"to end"}]}]"""
+            val message = JSONObject().put("content", proposal)
             JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
         }, senseEngine = { engine })
         val current = mutableStateOf<HomeSense?>(null)
@@ -664,20 +707,21 @@ class ReviewActionsTest {
         shown(term.meaning)
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText("Cards & examples").assertDoesNotExist()
-        rule.onNodeWithText("Suggest cards").assertIsDisplayed()
+        rule.onNodeWithText("Suggest cards").assertDoesNotExist()
+        rule.onNodeWithText("Edit translation").assertIsDisplayed()
         assertEquals(0, posts.get())
         val menu = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         App.instance.filesDir.resolve("review-suggest.png").outputStream().use {
             assertTrue(menu.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
-        rule.onNodeWithText("Suggest cards").performClick()
+        rule.onNodeWithText("Edit translation").performClick()
         shown("Split into 2 cards")
         assertEquals(1, posts.get())
         shown("Wir beschließen zu gehen.")
         assertTrue(engine.homeSenses("de", term.word).isEmpty())
         shown("Wir beschließen den Abend mit Musik.")
         capture("sense-editor", "review-split.png")
-        rule.onNodeWithText("Edit").performClick()
+        rule.onNodeWithText("Wir beschließen zu gehen.").performClick()
         val first = rule.onNodeWithTag("sense-0-Meaning")
         first.assertTextEquals("Meaning", "to decide")
         capture("sense-editor", "review-edit-set.png")
@@ -702,8 +746,14 @@ class ReviewActionsTest {
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
         action("Edit translation")
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, posts.get())
+        shown("New examples for this meaning")
+        assertEquals(2, posts.get())
+        shown("Sie beschließen das Fest.")
+        shown("Wir beschließen zu gehen.")
+        rule.onNodeWithText("Current").performClick()
+        rule.onNodeWithText("Sie beschließen das Fest.").assertDoesNotExist()
+        assertEquals(rows, engine.homeSenses("de", term.word))
+        rule.onNodeWithText("Edit").performClick()
         rule.onNodeWithText("Restore original card").performScrollTo().performClick()
         rule.onNodeWithText("Restore").performClick()
         rule.waitUntil(5_000) { current.value == null }

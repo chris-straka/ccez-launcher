@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Edit translation opens one editor and automatically asks
+for suggested cards. Tap any proposal to edit it in place. Current and
+Suggested switch between drafts without a new request. Typing, offline
+editing, quick corrections and restoring the original remain available.
+Only saving changes the review.
+
 2026-12-28 — Home uses the reviewed sense for noun articles and grammar
 symbols. Edit translation asks DeepSeek to reason on high about the term
 and the illustrated sentence if present. The suggestion never replaces
@@ -188,11 +194,7 @@ The optional **Hear word** shortcut speaks the last word actually drawn
 by Lock screen letters after a normal system unlock. No second prompt or
 Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 
-2026-12-28 — Suggest cards in the word menu requests a grouping of
-synonyms or a split immediately. The preview allows editing before saving.
-Edit translation keeps quick corrections and can carry the current text
-into a manual card draft. It opens saved meanings and examples directly.
-Saving one group keeps the shared grade.
+2026-12-28 — Saving one group keeps the shared grade.
 Split cards keep separate local schedules and can be restored to the
 original. Each example has a sentence, optional English translation and
 matching gloss. Swipe the sentence or picture to page through them.
@@ -286,7 +288,7 @@ black. Home keeps one short meaning and one row of grades. No pop-up
 card or More list. Grammar symbols use the core's dictionary labels
 and screen tags, with Tube's artwork and a cube for nouns.
 
-The ⋮ menu offers Mark known (brain), Edit translation, Chat, Suggest cards
+The ⋮ menu offers Mark known (brain), Edit translation, Chat
 and Make a picture. Local edits use the saved headword and language.
 Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and

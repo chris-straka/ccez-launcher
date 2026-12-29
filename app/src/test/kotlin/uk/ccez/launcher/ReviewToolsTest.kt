@@ -11,6 +11,8 @@ import uk.ccez.keys.core.ScreenWord
 class ReviewToolsTest {
     private val root = Files.createTempDirectory("word-card").toFile()
     private val word = ScreenWord("fr", "école", "l’école", "school", emptyList())
+    private val school = """[{"synonyms":["the school"],"examples":[{"line":"Voici l’école.","form":"école",
+        "focus":"the school","translation":"Here's the school."}]}]"""
     private val data = """{"words":[
         {"word":"école","lang":"de","picture":4,"meaning":"other"},
         {"word":"E\u0301cole","lang":"fr","picture":8,"meaning":"  her school ","making":true,
@@ -80,7 +82,7 @@ class ReviewToolsTest {
         assertEquals(1, posts)
     }
 
-    @Test fun suggestionUsesThePlanFirstAndSendsOnlyTheDisplayedTerm() {
+    @Test fun cardSuggestionUsesThePlanFirstAndSendsOnlyTheSuppliedContext() {
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
             assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
             val request = checkNotNull(body)
@@ -88,12 +90,14 @@ class ReviewToolsTest {
             assertFalse(request.has("tools"))
             assertEquals("enabled", request.getJSONObject("thinking").getString("type"))
             assertEquals("high", request.getString("reasoning_effort"))
-            assertEquals(word.shown, request.getJSONArray("messages").getJSONObject(1).getString("content"))
+            val term = JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
+            assertEquals(word.shown, term.getString("term"))
+            assertFalse(term.has("sentence"))
             assertFalse(request.toString().contains("campus"))
-            """{"choices":[{"message":{"content":"the school"}}]}""".toByteArray()
+            """{"choices":[{"message":{"content":${JSONObject.quote(school)}}}]}""".toByteArray()
         }, ai = { error("Unexpected direct fallback") })
         tools.edit(word, "campus")
-        assertEquals("the school", tools.suggest(word))
+        assertEquals("the school", tools.suggestSenses(word, word.meaning).single().meaning)
         assertEquals("campus", tools.correction(word))
     }
 
@@ -105,10 +109,10 @@ class ReviewToolsTest {
             assertEquals(word.shown, term.getString("term"))
             assertEquals("Son école est grande.", term.getString("sentence"))
             assertFalse(body.toString().contains("campus"))
-            "school"
+            school
         })
         tools.edit(word, "campus")
-        assertEquals("school", tools.suggest(word, "Son école est grande."))
+        assertEquals("the school", tools.suggestSenses(word, word.meaning, sentence = "Son école est grande.").single().meaning)
         assertEquals("campus", tools.correction(word))
     }
 
@@ -120,8 +124,8 @@ class ReviewToolsTest {
                 if (response == "offline") throw java.io.IOException()
                 val content = if (response == "null") "null" else "\"$response\""
                 """{"choices":[{"message":{"content":$content}}]}""".toByteArray()
-            }, ai = { calls++; "school" })
-            assertEquals("school", tools.suggest(word))
+            }, ai = { calls++; school })
+            assertEquals("the school", tools.suggestSenses(word, word.meaning).single().meaning)
         }
         assertEquals(4, calls)
     }
@@ -154,7 +158,9 @@ class ReviewToolsTest {
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
             assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
             val messages = checkNotNull(body).getJSONArray("messages")
-            assertEquals("l’école\nschool", messages.getJSONObject(1).getString("content"))
+            val term = JSONObject(messages.getJSONObject(1).getString("content"))
+            assertEquals("l’école", term.getString("term"))
+            assertEquals("school", term.getString("meaning"))
             val message = JSONObject().put("content", response)
             JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
         })
