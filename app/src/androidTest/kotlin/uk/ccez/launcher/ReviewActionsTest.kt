@@ -468,6 +468,31 @@ class ReviewActionsTest {
         assertEquals(0, posts.get())
     }
 
+    @Test fun manualExamplesCanBeComparedOfflineBeforeSaving() {
+        val engine = Engine(dir.resolve("manual").path)
+        val tools = ReviewTools(dir, dir, "", fetch = { _, _ -> error("Offline") }, senseEngine = { engine })
+        val result = mutableStateOf<List<HomeSense>?>(null)
+        rule.setContent {
+            SenseEditor(w, null, tools, w.meaning, ReviewHint(), dismiss = {}) { result.value = it }
+        }
+        shown("moon")
+        rule.onNodeWithText("Suggest cards").assertDoesNotExist()
+        rule.onNodeWithText("Edit").performClick()
+        rule.onNodeWithText("Preview").performClick()
+        shown("Add a sentence for example 1 on card 1.")
+        rule.onNodeWithTag("sense-0-line-0").performTextReplacement("La lune se lève.")
+        rule.onNodeWithText("+ Add example").performScrollTo().performClick()
+        rule.onNodeWithTag("sense-0-line-1").performScrollTo().performTextReplacement("On voit la lune.")
+        rule.onNodeWithText("Preview").performClick()
+        shown("La lune se lève.")
+        shown("On voit la lune.")
+        assertTrue(engine.homeSenses(w.lang, w.word).isEmpty())
+        rule.onNodeWithText("Save card").performClick()
+        rule.waitUntil(5_000) { result.value != null }
+        assertEquals(2, result.value!!.single().examples.size)
+        engine.close()
+    }
+
     @Test fun swipeExamplesTogetherWithoutGradingSkippingOrBuyingMorePictures() {
         val term = ScreenWord("fr", "entraver", "entraver", "to hinder", emptyList())
         val engine = Engine(dir.resolve("local").path)
@@ -524,10 +549,19 @@ class ReviewActionsTest {
         shown(term.meaning)
         action("Cards & examples")
         rule.onNodeWithText("Suggest cards").performClick()
-        shown("Keep one card · 2 examples")
-        rule.onNodeWithTag("example-tab-0-1").performClick()
+        shown("These fit on one card")
+        shown(first)
         shown(second)
+        shown("A fallen tree is obstructing traffic.")
+        shown("Rain is hindering the search.")
+        rule.onNodeWithTag("sense-0-Meaning").assertDoesNotExist()
+        rule.onNodeWithText("Add card").assertDoesNotExist()
         capture("sense-editor", "review-group-preview.png")
+        rule.onNodeWithText("Edit").performClick()
+        rule.onNodeWithTag("sense-0-line-1").performScrollTo().performTextReplacement("Un autre exemple.")
+        rule.onNodeWithContentDescription("Cancel edits").performClick()
+        shown(second)
+        shown("These fit on one card")
         assertTrue(engine.homeSenses("fr", term.word).isEmpty())
         rule.onNodeWithText("Save card").performClick()
         shown(first)
@@ -584,15 +618,22 @@ class ReviewActionsTest {
         word.performClick()
         shown(term.meaning)
         action("Cards & examples")
-        val first = rule.onNodeWithTag("sense-0-Meaning")
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
-        first.assertTextEquals("Meaning", "to decide, to resolve")
+        shown("to end")
+        shown("to decide, to resolve")
+        capture("sense-editor", "review-suggest.png")
         rule.onNodeWithText("Suggest cards").performClick()
-        shown("Split into 2 cards for distinct meanings")
+        shown("Split into 2 cards")
         shown("Wir beschließen zu gehen.")
         assertTrue(engine.homeSenses("de", term.word).isEmpty())
-        first.performTextReplacement("to decide, to resolve")
+        shown("Wir beschließen den Abend mit Musik.")
         capture("sense-editor", "review-split.png")
+        rule.onNodeWithText("Edit").performClick()
+        val first = rule.onNodeWithTag("sense-0-Meaning")
+        first.assertTextEquals("Meaning", "to decide")
+        capture("sense-editor", "review-edit-set.png")
+        first.performTextReplacement("to decide, to resolve")
+        rule.onNodeWithText("Preview").performClick()
+        shown("to decide, to resolve")
         rule.onNodeWithText("Save cards").performClick()
         rule.waitUntil(5_000) { current.value != null }
         val rows = engine.homeSenses("de", term.word)
@@ -612,6 +653,7 @@ class ReviewActionsTest {
         capture("split-home", "review-sense.png")
         action("Edit cards")
         rule.waitUntil(5_000) { rule.onAllNodesWithText("to end").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Edit").performClick()
         rule.onNodeWithText("Restore original card").performScrollTo().performClick()
         rule.onNodeWithText("Restore").performClick()
         rule.waitUntil(5_000) { current.value == null }

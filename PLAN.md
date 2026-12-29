@@ -188,8 +188,11 @@ The optional **Hear word** shortcut speaks the last word actually drawn
 by Lock screen letters after a normal system unlock. No second prompt or
 Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 
-2026-12-28 — Cards & examples previews a suggested grouping of synonyms
-or a split for distinct meanings. Saving one group keeps the shared grade.
+2026-12-28 — Cards & examples shows a suggested grouping of synonyms
+or a split for distinct meanings. Read all examples with their translations
+and save directly. Edit opens a separate draft. Preview returns to the
+comparison and cancel restores the previous wording. Saving one group
+keeps the shared grade.
 Split cards keep separate local schedules and can be restored to the
 original. Each example has a sentence, optional English translation and
 matching gloss. Swipe the sentence or picture to page through them.

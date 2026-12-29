@@ -2,29 +2,26 @@ package uk.ccez.launcher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,10 +63,12 @@ import uk.ccez.keys.core.senseTerms
     var restore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val busy = saving || suggesting
-    val scroll = rememberScrollState()
+    var draft by remember { mutableStateOf<List<HomeSense>?>(null) }
+    val previewScroll = rememberScrollState()
+    val editScroll = rememberScrollState()
     LaunchedEffect(w) {
         rows = withContext(Dispatchers.IO) {
-            if (sense != null) tools.senseEngine().homeSenses(w.lang, w.word)
+            if (sense != null) tools.senseEngine().homeSenses(w.lang, w.word).ifEmpty { listOf(sense) }
             else senseDrafts(meaning).mapIndexed { index, draft ->
                 if (index == 0 && initial.line.isNotBlank()) draft.copy(examples = listOf(
                     HomeExample(initial.line, initial.translation, initial.form.takeIf { it in initial.line }.orEmpty(), ""),
@@ -79,6 +78,7 @@ import uk.ccez.keys.core.senseTerms
     }
     fun update(next: List<HomeSense>) {
         recommendation = null
+        scope.launch { previewScroll.scrollTo(0) }
         rows = next
         error = null
         edited = true
@@ -100,11 +100,11 @@ import uk.ccez.keys.core.senseTerms
                 }
                 drafts.size == 1 -> {
                     update(listOf(drafts.first().copy(id = sense?.id ?: 0uL)))
-                    recommendation = "Keep one card · ${drafts.first().examples.size} examples"
+                    recommendation = if (drafts.first().examples.size > 1) "These fit on one card" else "Keep one card"
                 }
                 else -> {
                     update(drafts)
-                    recommendation = "Split into ${drafts.size} cards for distinct meanings"
+                    recommendation = "Split into ${drafts.size} cards"
                 }
             }
         }
@@ -122,61 +122,89 @@ import uk.ccez.keys.core.senseTerms
             else error = "Couldn’t save. Check for repeated meanings or sentences."
         }
     }
-    Dialog(onDismissRequest = { if (!saving) dismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 22.dp)
-            .background(Palette.raised, RoundedCornerShape(24.dp)).testTag("sense-editor")) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp, top = 8.dp),
+
+    fun back() {
+        if (saving) return
+        if (draft == null) dismiss() else {
+            draft = null
+            error = null
+        }
+    }
+    if (rows.isEmpty()) return
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val working = draft
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp)
+            .clip(RoundedCornerShape(28.dp)).background(Palette.raised).testTag("sense-editor")) {
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(w.shown, color = Palette.fg, fontWeight = FontWeight.Medium, fontSize = 23.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                IconAction(LauncherIcons.Close, "Cancel", onClick = if (saving) null else dismiss)
+                Text(if (working == null) w.shown else "Edit cards", color = Palette.fg,
+                    fontSize = if (working == null) 32.sp else 24.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconAction(LauncherIcons.Close, if (working == null) "Cancel" else "Cancel edits",
+                    tint = Palette.label, onClick = if (saving) null else ::back)
             }
-            Text("Separate synonyms with commas. Use a new card for a different meaning.", color = Palette.label, fontSize = 14.sp,
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp))
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (tools.connected && !edited) {
-                    TextButton(onClick = ::suggest, enabled = !busy && rows.isNotEmpty()) {
-                        Text(when {
-                            suggesting -> "Grouping meanings…"
-                            sense != null && rows.size > 1 -> "Suggest examples"
-                            else -> "Suggest cards"
-                        }, color = Palette.accent)
+            if (working == null) {
+                recommendation?.let { SenseRecommendation(it) }
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(previewScroll)
+                    .padding(top = if (recommendation != null) 16.dp else 6.dp, bottom = 12.dp)) {
+                    SensePreview(w.word, rows)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(editScroll)
+                    .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    working.forEachIndexed { index, row ->
+                        SenseFields(index, row, working.size > 1,
+                            remove = { draft = working.filterIndexed { i, _ -> i != index } },
+                            change = { next ->
+                                error = null
+                                draft = working.toMutableList().apply { set(index, next) }
+                            },
+                        )
                     }
-                }
-                recommendation?.let {
-                    Text(it, color = Color(0xFF96E3C7), fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
-                }
-                rows.forEachIndexed { index, row ->
-                    SenseFields(index, row, busy, rows.size > 1,
-                        remove = { update(rows.filterIndexed { i, _ -> i != index }) },
-                        change = { replacement -> update(rows.toMutableList().apply { set(index, replacement) }) },
-                    )
-                }
-                if (sense != null) TextButton(onClick = { restore = true }, enabled = !busy) {
-                    Text("Restore original card", color = Palette.label)
+                    if (sense != null) TextButton(onClick = { restore = true }) {
+                        Text("Restore original card", color = Palette.label)
+                    }
                 }
             }
             error?.let { Text(it, color = Color(0xFFFFB1AD), fontSize = 14.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = {
-                    update(rows + HomeSense(0uL, "", listOf(blankExample())))
-                    scope.launch {
-                        androidx.compose.runtime.withFrameNanos { }
-                        scroll.animateScrollTo(scroll.maxValue)
+                modifier = Modifier.padding(horizontal = Look.margin, vertical = 4.dp)) }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (working != null) {
+                    SenseButton("Add card", LauncherIcons.Add, Modifier.weight(1f), false, true) {
+                        draft = working + HomeSense(0uL, "", listOf(blankExample()))
+                        scope.launch {
+                            androidx.compose.runtime.withFrameNanos { }
+                            editScroll.animateScrollTo(editScroll.maxValue)
+                        }
                     }
-                }, enabled = !busy && rows.isNotEmpty()) { Text("+ Add card", color = Palette.label) }
-                val enabled = !busy && rows.isNotEmpty() && rows.all { row ->
-                    val terms = senseTerms(row.meaning)
-                    terms.isNotEmpty() && row.examples.all {
-                        it.line.isNotBlank() && (terms.size == 1 || it.focus in terms)
+                    SenseButton("Preview", null, Modifier.weight(1f), true, true) {
+                        error = problem(working)
+                        if (error == null) {
+                            if (working != rows || (sense == null && !edited)) update(working)
+                            draft = null
+                        }
                     }
-                }
-                TextButton(onClick = { save(rows) }, enabled = enabled) {
-                    Text(if (rows.size == 1) "Save card" else "Save cards", color = if (enabled) Palette.accent else Palette.dim)
+                } else {
+                    val canSuggest = tools.connected && !edited
+                    SenseButton("Edit", LauncherIcons.Sketchpad, Modifier.weight(1f),
+                        !canSuggest && !edited, !busy) {
+                        error = null
+                        draft = rows
+                        scope.launch { editScroll.scrollTo(0) }
+                    }
+                    if (canSuggest) {
+                        val label = when {
+                            suggesting -> "Thinking…"
+                            sense != null && rows.size > 1 -> "Suggest examples"
+                            else -> "Suggest cards"
+                        }
+                        SenseButton(label, LauncherIcons.Sparkle, Modifier.weight(1.6f),
+                            true, !busy, ::suggest)
+                    } else if (edited) {
+                        val label = if (saving) "Saving…" else if (rows.size == 1) "Save card" else "Save cards"
+                        SenseButton(label, null, Modifier.weight(1.55f), true, !busy) { save(rows) }
+                    }
                 }
             }
         }
@@ -191,86 +219,84 @@ import uk.ccez.keys.core.senseTerms
 
 private fun blankExample() = HomeExample("", "", "", "")
 
-@Composable private fun SenseFields(
-    index: Int, row: HomeSense, busy: Boolean, removable: Boolean,
-    remove: () -> Unit, change: (HomeSense) -> Unit,
-) {
-    var page by remember(index, row.id) { mutableIntStateOf(0) }
-    val at = page.coerceIn(row.examples.indices)
-    val example = row.examples[at]
-    val terms = remember(row.meaning) { senseTerms(row.meaning) }
-    fun edit(next: HomeExample) {
-        change(row.copy(examples = row.examples.toMutableList().apply { set(at, next) }))
+private fun problem(rows: List<HomeSense>): String? {
+    rows.forEachIndexed { index, row ->
+        val terms = senseTerms(row.meaning)
+        if (terms.isEmpty()) return "Add a meaning for card ${index + 1}."
+        row.examples.forEachIndexed { n, example ->
+            if (example.line.isBlank()) return "Add a sentence for example ${n + 1} on card ${index + 1}."
+            if (terms.size > 1 && example.focus !in terms) return "Choose a meaning for example ${n + 1} on card ${index + 1}."
+        }
     }
-    @Composable fun field(label: String, value: String, update: (String) -> Unit) {
-        OutlinedTextField(
-            value, update, enabled = !busy, label = { Text(label) }, maxLines = 3,
-            modifier = Modifier.fillMaxWidth().testTag("sense-$index-$label"),
-            colors = OutlinedTextFieldDefaults.colors(
+    return null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun SenseFields(
+    index: Int, row: HomeSense, removable: Boolean, remove: () -> Unit, change: (HomeSense) -> Unit,
+) {
+    val terms = remember(row.meaning) { senseTerms(row.meaning) }
+    @Composable fun field(label: String, value: String, tag: String, update: (String) -> Unit) {
+        val fill = Color(0xFF252527)
+        TextField(value, update, label = { Text(label) }, maxLines = 4,
+            placeholder = if (tag == "Meaning") ({ Text("Synonyms separated by commas", color = Palette.dim) }) else null,
+            modifier = Modifier.fillMaxWidth().testTag("sense-$index-$tag"), shape = RoundedCornerShape(14.dp),
+            colors = TextFieldDefaults.colors(
                 focusedTextColor = Palette.fg, unfocusedTextColor = Palette.fg,
                 focusedLabelColor = Palette.accent, unfocusedLabelColor = Palette.label,
-                focusedBorderColor = Palette.accent, unfocusedBorderColor = Palette.faint, cursorColor = Palette.accent,
+                focusedContainerColor = fill, unfocusedContainerColor = fill,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                cursorColor = Palette.accent,
             ),
         )
     }
-    Column(Modifier.fillMaxWidth().background(Palette.cell, RoundedCornerShape(16.dp))
-        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Card ${index + 1}", color = Palette.accent, fontSize = 14.sp,
-                fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (removable && !busy) IconAction(LauncherIcons.Remove, "Remove card ${index + 1}", onClick = remove)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (removable) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Card ${index + 1}", color = Palette.fg, fontWeight = FontWeight.Medium,
+                fontSize = 19.sp, modifier = Modifier.weight(1f))
+            IconAction(LauncherIcons.Delete, "Remove card ${index + 1}", tint = Palette.label, onClick = remove)
         }
-        field("Meaning", row.meaning) { text ->
+        field("Meaning", row.meaning, "Meaning") { text ->
             val labels = senseTerms(text)
             change(row.copy(meaning = text, examples = row.examples.map {
-                it.copy(focus = if (labels.size == 1) labels.first() else it.focus.takeIf(labels::contains).orEmpty())
+                it.copy(focus = labels.singleOrNull() ?: it.focus.takeIf(labels::contains).orEmpty())
             }))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Example", color = Palette.label, fontSize = 14.sp)
-                row.examples.indices.forEach { i ->
-                    val current = i == at
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (current) Color(0xFF233650) else Color.Transparent)
-                        .semantics { selected = current }.clickable(enabled = !busy, role = Role.Tab) { page = i }
-                        .testTag("example-tab-$index-$i"), contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", color = if (current) Palette.accent else Palette.label, fontSize = 15.sp)
-                    }
+        row.examples.forEachIndexed { i, example ->
+            fun edit(next: HomeExample) {
+                change(row.copy(examples = row.examples.toMutableList().apply { set(i, next) }))
+            }
+            if (row.examples.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Example ${i + 1}", color = Palette.label, fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp, modifier = Modifier.weight(1f))
+                IconAction(LauncherIcons.Remove, "Remove example ${i + 1}", tint = Palette.label) {
+                    change(row.copy(examples = row.examples.filterIndexed { j, _ -> j != i }))
                 }
             }
-            if (!busy) {
-                if (row.examples.size > 1) IconAction(LauncherIcons.Delete, "Remove example", tint = Palette.dim) {
-                    change(row.copy(examples = row.examples.filterIndexed { i, _ -> i != at }))
-                    page = (at - 1).coerceAtLeast(0)
-                }
-                IconAction(LauncherIcons.Add, "Add example", tint = Palette.accent) {
-                    change(row.copy(examples = row.examples + blankExample().copy(focus = terms.singleOrNull().orEmpty())))
-                    page = row.examples.size
-                }
+            field("Sentence", example.line, "line-$i") { line ->
+                edit(example.copy(line = line, form = example.form.takeIf { it in line }.orEmpty()))
             }
-        }
-        key(at) {
+            field("Translation (optional)", example.translation, "translation-$i") {
+                edit(example.copy(translation = it))
+            }
             if (terms.size > 1) {
-                Text("Highlight in this example", color = Palette.label, fontSize = 13.sp)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Highlight", color = Palette.label, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (term in terms) {
                         val active = example.focus == term
-                        Box(Modifier.height(42.dp).padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if (active) Color(0xFF294875) else Palette.raised)
-                            .semantics { selected = active }.clickable(enabled = !busy, role = Role.RadioButton) {
+                        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (active) Color(0xFF294875) else Color(0xFF252527))
+                            .semantics { selected = active }.clickable(role = Role.RadioButton) {
                                 edit(example.copy(focus = term))
-                            }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(term, color = if (active) Color.White else Palette.label, fontSize = 14.sp)
+                            }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(term, color = if (active) Color.White else Palette.label, fontSize = 15.sp)
                         }
                     }
                 }
             }
-            field("Example sentence", example.line) { line ->
-                edit(example.copy(line = line, form = example.form.takeIf { it in line }.orEmpty()))
-            }
-            field("English translation (optional)", example.translation) { edit(example.copy(translation = it)) }
         }
+        TextButton(onClick = {
+            change(row.copy(examples = row.examples + blankExample().copy(focus = terms.singleOrNull().orEmpty())))
+        }) { Text("+ Add example", color = Palette.accent) }
     }
 }

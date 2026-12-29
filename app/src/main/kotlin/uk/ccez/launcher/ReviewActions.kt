@@ -310,6 +310,14 @@ internal class Illustration(private val cache: ReviewCache) {
         modifier = Modifier.padding(vertical = 12.dp).heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
 }
 
+internal fun highlightedSentence(line: String, form: String) = buildAnnotatedString {
+    append(line)
+    val start = line.indexOf(form)
+    if (start >= 0 && form.isNotEmpty()) {
+        addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + form.length)
+    }
+}
+
 @Composable internal fun PictureExample(hint: ReviewHint, state: Illustration?, taps: ReviewTaps, speak: (String) -> Unit) {
     val message = state?.notice ?: if (state?.busy == true || hint.making) "Making a picture…" else null
     if (message != null) Text(message, color = Palette.accent, fontSize = 14.sp,
@@ -321,13 +329,7 @@ internal class Illustration(private val cache: ReviewCache) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (hint.line.isNotBlank()) {
-            val example = buildAnnotatedString {
-                append(hint.line)
-                val start = hint.line.indexOf(hint.form)
-                if (start >= 0 && hint.form.isNotEmpty()) {
-                    addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + hint.form.length)
-                }
-            }
+            val example = highlightedSentence(hint.line, hint.form)
             key(hint.line) {
                 SelectionContainer {
                     Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,

@@ -42,6 +42,11 @@ object LauncherIcons {
     )
     val Add = icon("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
     val Remove = icon("remove", "M19,13H5v-2h14v2z")
+    val Sparkle = icon(
+        "sparkle",
+        "M9.5 3Q10.7 11.8 18 13Q10.7 14.2 9.5 23Q8.3 14.2 1 13Q8.3 11.8 9.5 3Z" +
+            "M18.5 0Q19.1 4.4 23 5Q19.1 5.6 18.5 10Q17.9 5.6 14 5Q17.9 4.4 18.5 0Z",
+    )
     val Check = icon("check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Mic = icon(
         "mic",
