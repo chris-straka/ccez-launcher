@@ -288,6 +288,27 @@ class ReviewActionsTest {
         assertFalse(graded.value)
     }
 
+    @Test fun homeFadesAsOneWhileThePromptStaysStill() {
+        homeWithExample()
+        val word = rule.onNodeWithTag("word:fr:lune")
+        val before = word.fetchSemanticsNode().boundsInRoot
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        try {
+            word.performClick()
+            rule.mainClock.advanceTimeBy(112)
+            capture("home", "review-fade.png")
+            assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        shown("the moon")
+        rule.onNodeWithTag("ask-strip").assertDoesNotExist()
+        rule.onNodeWithTag("home").performTouchInput { click(Offset(4f, 4f)) }
+        rule.onNodeWithTag("ask-strip").assertIsDisplayed()
+        assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
+    }
+
     @Test fun tapSpeaksTheExampleAndHoldingSelectsWithoutSpeakingOrDismissing() {
         val graded = homeWithExample()
         rule.onNodeWithTag("word:fr:lune").performClick()

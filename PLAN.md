@@ -208,8 +208,9 @@ the short meaning Words supplies for the picture on screen. The Keys
 dictionary is the fallback. The sentence translation stays with the
 example. Changing the displayed meaning leaves grades untouched.
 
-2026-12-28 — A loaded review picture hides the clock, widgets, strips
-and pinned apps until the example closes. The grades stay available.
+2026-12-28 — The clock, widgets, strips and pins fade out together when
+a review picture appears and fade back together on dismissal.
+The grades stay available.
 Home keeps any unsent Ask text. A text-only example or a failed image
 download leaves the controls in place.
 

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -86,7 +87,7 @@ import uk.ccez.keys.core.WordStatus
 /** Observe, never consume. The word and its actions mark their own touches
  * before the down event bubbles back to home. Other controls still get
  * their first tap, and scrolling an example isn't a dismissal. */
-internal class ReviewTaps {
+internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
     var dismiss: (() -> Unit)? = null
     var pictureVisible by mutableStateOf(false)
     var restingArea = Rect.Zero
@@ -374,7 +375,8 @@ private fun gradeClick(): Boolean = runCatching {
                 }
                 ReviewGrades({ grade(it) }, { status(WordStatus.KNOWN) }, Modifier.padding(top = if (compact) 4.dp else 14.dp), previousGrade)
             }
-            Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
+                .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
                 if (picture != null && taps.pictureVisible) ReviewPicture(picture)
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Look.margin), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * (`appops set uk.ccez.launcher GET_USAGE_STATS allow`), else the last app
  * opened from here. Read again each time home comes back.
  */
-@Composable fun ContinueStrip(showDate: Boolean, resumed: Int, onLaunch: (AppEntry) -> Unit) {
+@Composable internal fun rememberLastApp(resumed: Int): AppEntry? {
     val app = App.instance
     val ctx = LocalContext.current
     val apps by app.apps.apps.collectAsState()
@@ -50,7 +50,10 @@ import kotlinx.coroutines.withContext
     val last by produceState<AppEntry?>(null, apps, resumed) {
         value = withContext(Dispatchers.IO) { LastApp.find(ctx, apps) }
     }
-    val entry = last?.takeUnless { it.key in layout.privateApps || it.key in layout.hidden }
+    return last?.takeUnless { it.key in layout.privateApps || it.key in layout.hidden }
+}
+
+@Composable fun ContinueStrip(showDate: Boolean, resumed: Int, entry: AppEntry?, onLaunch: (AppEntry) -> Unit) {
     val date = if (showDate) rememberHomeTime(resumed).toLocalDate() else null
     DateAndLastApp(date, entry, onLaunch)
 }

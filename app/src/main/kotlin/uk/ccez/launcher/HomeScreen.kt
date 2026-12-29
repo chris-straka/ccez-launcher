@@ -1,6 +1,12 @@
 package uk.ccez.launcher
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -244,6 +250,17 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     }
 }
 
+// As soon as the picture opens, the review owns the whole touch area.
+// Keep drawing the controls at their old edges until the one fade finishes.
+private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress: () -> Float) =
+    this.layout { child, constraints ->
+        val p = child.measure(constraints)
+        layout(p.width, if (fullReview) 0 else p.height) {
+            p.placeRelative(0, if (fullReview && bottom) -p.height else 0)
+        }
+    }.graphicsLayer { alpha = 1f - progress() }
+        .then(if (fullReview) Modifier.clearAndSetSemantics {} else Modifier)
+
 @Composable internal fun HomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -287,8 +304,15 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
     val home = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val empty = remember { arrayOf(Rect.Zero) }
     val lastDrawn = remember(canDraw) { longArrayOf(0L) }
-    val reviewTaps = remember { ReviewTaps() }
+    val fade = remember { Animatable(0f) }
+    val reviewTaps = remember { ReviewTaps { fade.value } }
     val pictureVisible = reviewTaps.pictureVisible
+    LaunchedEffect(pictureVisible) {
+        fade.animateTo(if (pictureVisible) 1f else 0f, tween(190))
+    }
+    val showControls by remember { derivedStateOf { !reviewTaps.pictureVisible || fade.value < 1f } }
+    // The async last-app lookup should not restart halfway through fading back in.
+    val lastApp = rememberLastApp(resumed)
     val askDraft = remember { AskDraft() }
     Box(
         Modifier.fillMaxSize().background(Palette.bg)
@@ -300,7 +324,9 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
         Modifier.fillMaxSize().testTag("home")
             .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) }),
     ) {
-        if (!pictureVisible) Column(Modifier.fillMaxWidth().onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
+        if (showControls) Column(Modifier.fillMaxWidth()
+            .homeControls(pictureVisible, false, reviewTaps.pictureOpacity)
+            .onGloballyPositioned { underClock = it.boundsInRoot().bottom }) {
             if (showClock) ClockText(resumed)
             if (!isHome) {
                 TextButton(
@@ -312,7 +338,7 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
             }
         }
         Box(
-            Modifier.weight(1f).fillMaxWidth().testTag("home-empty")
+            Modifier.weight(1f).fillMaxWidth().zIndex(if (pictureVisible) 1f else 0f).testTag("home-empty")
                 .onGloballyPositioned { at ->
                     home[0]?.takeIf { it.isAttached }?.let {
                         empty[0] = it.localBoundingBoxOf(at)
@@ -342,40 +368,43 @@ fun Modifier.homeSwipes(onUp: () -> Unit, onDown: () -> Unit, draws: (Offset) ->
                 review(reviewTaps)
             }
         }
-        if (pictureVisible) return@Column
-        WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
-        DashStrip(onOpen = onOpenDash)
-        Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
-            ContinueStrip(showDate = !showClock, resumed = resumed, onLaunch = onLaunch)
-            LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses, askDraft) {
-                if (showSketchpad) {
-                    IconAction(
-                        icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
-                        name = if (canDraw) "Back to words" else "Sketchpad",
-                        modifier = Modifier.padding(start = 8.dp).size(Look.field)
-                            .background(Palette.cell, RoundedCornerShape(Look.radius)).testTag("sketchpad"),
-                        tint = if (canDraw) Palette.accent else Palette.label,
-                    ) { canDraw = !canDraw }
+        if (showControls) Column(Modifier.fillMaxWidth().homeControls(pictureVisible, true, reviewTaps.pictureOpacity)) {
+            WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
+            DashStrip(onOpen = onOpenDash)
+            Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
+                ContinueStrip(showDate = !showClock, resumed = resumed, entry = lastApp, onLaunch = onLaunch)
+                LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses, askDraft) {
+                    if (showSketchpad) {
+                        IconAction(
+                            icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
+                            name = if (canDraw) "Back to words" else "Sketchpad",
+                            modifier = Modifier.padding(start = 8.dp).size(Look.field)
+                                .background(Palette.cell, RoundedCornerShape(Look.radius)).testTag("sketchpad"),
+                            tint = if (canDraw) Palette.accent else Palette.label,
+                        ) { canDraw = !canDraw }
+                    }
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            PinnedGrid(
+                pins = layout.pins,
+                folders = layout.folders,
+                onLaunch = onLaunch,
+                onMenu = onMenu,
+                onOpenFolder = { folderOpen = it },
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        PinnedGrid(
-            pins = layout.pins,
-            folders = layout.folders,
-            onLaunch = onLaunch,
-            onMenu = onMenu,
-            onOpenFolder = { folderOpen = it },
-        )
     }
     // The answer grows up from the row above Ask, over the other strips.
     // Home is already inside the safe area (MainActivity), keyboard included.
     val density = LocalDensity.current
     val top = (underClock - homeTop).coerceAtLeast(0f) + with(density) { 8.dp.toPx() }
     val room = overAsk - homeTop - top
-    if (!pictureVisible && room > 0f) {
+    if (showControls && room > 0f) {
         Box(
             Modifier.fillMaxWidth().offset { IntOffset(0, top.roundToInt()) }
+                .graphicsLayer { alpha = 1f - fade.value }
+                .then(if (pictureVisible) Modifier.zIndex(-1f).clearAndSetSemantics {} else Modifier)
                 .height(with(density) { room.toDp() }),
             contentAlignment = Alignment.BottomCenter,
         ) {
