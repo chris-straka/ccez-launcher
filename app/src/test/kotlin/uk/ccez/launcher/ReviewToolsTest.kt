@@ -86,12 +86,29 @@ class ReviewToolsTest {
             val request = checkNotNull(body)
             assertEquals("deepseek-flash", request.getString("model"))
             assertFalse(request.has("tools"))
+            assertEquals("enabled", request.getJSONObject("thinking").getString("type"))
+            assertEquals("high", request.getString("reasoning_effort"))
             assertEquals(word.shown, request.getJSONArray("messages").getJSONObject(1).getString("content"))
             assertFalse(request.toString().contains("campus"))
             """{"choices":[{"message":{"content":"the school"}}]}""".toByteArray()
         }, ai = { error("Unexpected direct fallback") })
         tools.edit(word, "campus")
         assertEquals("the school", tools.suggest(word))
+        assertEquals("campus", tools.correction(word))
+    }
+
+    @Test fun highEffortFallbackUsesTheExampleWithoutSendingTheEditedGloss() {
+        val tools = ReviewTools(root, root, "", ai = { body ->
+            assertEquals("high", body.getString("reasoning_effort"))
+            assertEquals("enabled", body.getJSONObject("thinking").getString("type"))
+            val term = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
+            assertEquals(word.shown, term.getString("term"))
+            assertEquals("Son école est grande.", term.getString("sentence"))
+            assertFalse(body.toString().contains("campus"))
+            "school"
+        })
+        tools.edit(word, "campus")
+        assertEquals("school", tools.suggest(word, "Son école est grande."))
         assertEquals("campus", tools.correction(word))
     }
 

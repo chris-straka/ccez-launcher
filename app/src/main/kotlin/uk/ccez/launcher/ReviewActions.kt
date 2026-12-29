@@ -226,11 +226,11 @@ internal class Illustration(private val cache: ReviewCache) {
             )
         }
     }
-    if (editing) TranslationEditor(w, tools, meaning, corrected, { editing = false }, onEdit)
+    if (editing) TranslationEditor(w, tools, meaning, illustration.hint.line, corrected, { editing = false }, onEdit)
 }
 
 @Composable private fun TranslationEditor(
-    w: ScreenWord, tools: ReviewTools, initial: String, corrected: Boolean,
+    w: ScreenWord, tools: ReviewTools, initial: String, illustratedSentence: String, corrected: Boolean,
     dismiss: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -240,8 +240,11 @@ internal class Illustration(private val cache: ReviewCache) {
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var suggestion by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(w) {
-        val result = withContext(Dispatchers.IO) { runCatching { tools.suggest(w) }.getOrNull() }
+    var thinking by remember { mutableStateOf(true) }
+    // A picture refresh or a change to the field mustn't start another request.
+    LaunchedEffect(w.lang, w.word) {
+        val result = withContext(Dispatchers.IO) { runCatching { tools.suggest(w, illustratedSentence) }.getOrNull() }
+        thinking = false
         if (!touched && !saving && !result.isNullOrBlank() && result != initial) suggestion = result
     }
     fun save(value: String?) {
@@ -278,6 +281,9 @@ internal class Illustration(private val cache: ReviewCache) {
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("translation-field"),
                 )
                 LaunchedEffect(focus) { focus.requestFocus() }
+                if (thinking && !touched && !saving) {
+                    Box(Modifier.padding(top = 10.dp)) { AskWaiting() }
+                }
                 suggestion?.let { text ->
                     TextButton(onClick = {
                         field = TextFieldValue(text, TextRange(text.length))
