@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Tap a word in a revealed sentence and choose Add to
+Learning. The shared core saves its headword and syncs it to Words
+without grading or advancing the review. Opening the lookup again
+checks its current status. Known words can return to learning.
+
 2026-12-29 — Edit card opens only the meaning under review. Save card
 updates it by ID and keeps concurrent changes to other meanings.
 View all meanings opens the set, including known cards. A single

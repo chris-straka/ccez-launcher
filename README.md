@@ -101,6 +101,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   requests a replacement sentence and picture for both Launcher and Tube.
 - After revealing a card, tap a word in its sentence for dictionary
   meanings, pronunciation and **Chat** about that word in context.
+  **Add to Learning** saves the tapped word to the shared list without
+  grading the card. Already saved words show **In Learning**. For a
+  known word, choose **Return to learning** to study it again.
   The speaker beside **⋮** plays the full sentence.
   Hold a word in the sentence to select it, then drag the handles to
   select a phrase. When a picture appears, the grade buttons stay in

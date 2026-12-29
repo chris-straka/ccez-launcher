@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Card
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
+import uk.ccez.keys.core.WordStatus
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int)
 
@@ -114,11 +115,20 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
 ) {
     val (token, hint, start) = selected
     val lang = actions.lang
+    val scope = rememberCoroutineScope()
+    var status by remember(selected) { mutableStateOf<WordStatus?>(null) }
+    var saving by remember(selected) { mutableStateOf(false) }
+    var failed by remember(selected) { mutableStateOf(false) }
     val here = meaning.takeIf {
         token.text.equals(hint.form, ignoreCase = true) && hint.line.indexOf(hint.form, ignoreCase = true) == start
     }.orEmpty()
     var loading by remember(selected) { mutableStateOf(true) }
     val card by produceState<Card?>(null, selected, lang) {
+        // The sentence tokens survive closing the dialog. Recheck the list
+        // on each open, independently of any dictionary download.
+        status = withContext(Dispatchers.IO) {
+            runCatching { actions.tools.senseEngine().wordStatus(lang, token.text) }.getOrDefault(token.status)
+        }
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val engine = actions.tools.senseEngine()
@@ -156,11 +166,36 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
                 Text(highlightedSentence(hint.line, token.text, start), color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp)
                 if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 16.sp)
             }
-            SenseButton("Chat", LauncherIcons.Chat, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                true, true) {
-                val head = card?.lemma.orEmpty().ifBlank { token.lemma }.ifBlank { token.text }
-                val word = ScreenWord(lang, head, token.text, here, emptyList())
-                chat(WordTopic(word, token.ruby, here, hint))
+            if (failed) Text("Couldn’t add this word to Learning.", color = Palette.label,
+                modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val canLearn = lang != "en"
+                if (canLearn) {
+                    val learned = status == WordStatus.LEARNING
+                    val label = when {
+                        status == null -> "…"
+                        saving -> "Adding…"
+                        learned -> "In Learning"
+                        status == WordStatus.KNOWN -> "Return to learning"
+                        else -> "Add to Learning"
+                    }
+                    SenseButton(label, if (learned) LauncherIcons.Check else LauncherIcons.Add,
+                        Modifier.weight(1f), primary = !learned, enabled = status != null && !learned && !saving) {
+                        saving = true
+                        failed = false
+                        val result = Words.learnSelection(lang, token.text, actions.tools.senseEngine)
+                        scope.launch {
+                            if (result.await()) status = WordStatus.LEARNING else failed = true
+                            saving = false
+                        }
+                    }
+                }
+                SenseButton("Chat", LauncherIcons.Chat, if (canLearn) Modifier else Modifier.fillMaxWidth(), !canLearn, true) {
+                    val head = card?.lemma.orEmpty().ifBlank { token.lemma }.ifBlank { token.text }
+                    val word = ScreenWord(lang, head, token.text, here, emptyList())
+                    chat(WordTopic(word, token.ruby, here, hint))
+                }
             }
         }
     }

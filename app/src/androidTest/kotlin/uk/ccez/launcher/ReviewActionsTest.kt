@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -420,6 +421,65 @@ class ReviewActionsTest {
         val letter = layouts.single().getBoundingBox(index)
         text.performTouchInput { click(Offset(letter.right - 1f, letter.center.y)) }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("lookup-word").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun learnFromSentencePreservesTheReviewAndRefreshesTheLookup() {
+        val engine = Engine(dir.resolve("learn").path)
+        val dictionary = dir.resolve("words.tsv.gz")
+        java.util.zip.GZIPOutputStream(dictionary.outputStream()).bufferedWriter().use {
+            it.write("arrive\t[\"\",[],[[\"arriver\",\"third-person singular of arriver\"]]]\n")
+            it.write("arriver\t[\"\",[[\"verb\",\"\",[\"to arrive\"]]],[]]\n")
+            it.write("gare\t[\"\",[[\"noun\",\"f\",[\"station\"]]],[[\"garer\",\"first-person singular of garer\"]]]\n")
+            it.write("garer\t[\"\",[[\"verb\",\"\",[\"to park\"]]],[]]\n")
+            it.write("train\t[\"\",[[\"noun\",\"m\",[\"train\"]]],[]]\n")
+        }
+        engine.installDictionary("fr", dictionary.path)
+        engine.setWordStatus("fr", "train", WordStatus.LEARNING)
+        engine.setWordStatus("fr", "arriver", WordStatus.KNOWN)
+        val tools = ReviewTools(dir, dir, "", senseEngine = { engine })
+        val term = ScreenWord("fr", "train", "le train", "train", emptyList())
+        val line = "Le train arrive à la gare."
+        val example = HomeExample(line, "The train arrives at the station.", "train", "train")
+        val sense = HomeSense(0uL, "train", listOf(example))
+        val taps = ReviewTaps()
+        val before = Today.reviewed.value
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                ReviewWord(term, ReviewEntry("train"), taps, {}, { error("Skipped") }, { error("Graded") },
+                    { error("Changed the review word") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
+            }
+        }
+        val prompt = rule.onNodeWithTag("word:fr:train")
+        prompt.performClick()
+        fun lookup(text: String) = tapLetter("review-context", line.indexOf(text) + text.lastIndex)
+        fun close() = rule.onNodeWithContentDescription("Close lookup").performClick()
+        lookup("gare")
+        shown("station")
+        assertEquals(WordStatus.NEW, engine.wordStatus("fr", "gare"))
+        capture("sentence-word", "review-add-learning.png")
+        rule.onNodeWithText("Add to Learning").performClick()
+        shown("In Learning")
+        rule.onNodeWithText("In Learning").assertIsNotEnabled()
+        capture("sentence-word", "review-in-learning.png")
+        close()
+        prompt.assertIsDisplayed()
+        shown(example.translation)
+        lookup("gare")
+        shown("In Learning")
+        rule.onNodeWithText("Add to Learning").assertDoesNotExist()
+        close()
+        assertEquals(listOf("gare", "train"), engine.learningWords().map { it.word }.sorted())
+        assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
+        lookup("arrive")
+        shown("Return to learning")
+        rule.onNodeWithText("Return to learning").performClick()
+        shown("In Learning")
+        close()
+        assertEquals(listOf("arriver", "gare", "train"), engine.learningWords().map { it.word }.sorted())
+        assertEquals(before, Today.reviewed.value)
+        assertTrue(engine.reviewDue("fr", "train"))
+        prompt.assertIsDisplayed()
+        engine.close()
     }
 
     @Test fun tapLooksUpAnExampleWordAndHoldingSelectsWithoutSpeakingOrDismissing() {

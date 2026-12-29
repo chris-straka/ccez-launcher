@@ -77,14 +77,27 @@ object Words {
         }.onFailure { failed("review-failed", it) }.getOrNull()
     }
 
+    private fun statusChanged(ctx: Context) {
+        LockVocabulary.changed()
+        WordSync.soon(ctx)
+    }
+
+    /** A lookup can close immediately. Keep the write alive without advancing the review. */
+    internal fun learnSelection(lang: String, word: String, source: () -> Engine): Deferred<Boolean> {
+        val app = App.instance
+        return app.scope.async(Dispatchers.IO) {
+            val saved = runCatching { source().learnSelection(lang, word) }
+                .onFailure { failed("learn-selection-failed", it) }.getOrDefault(false)
+            if (saved) statusChanged(app)
+            saved
+        }
+    }
+
     /** A word's status set on its card (Learning / Known / neither). */
     fun setStatus(ctx: Context, lang: String, word: String, status: uk.ccez.keys.core.WordStatus, scope: CoroutineScope): Job =
         scope.launch(Dispatchers.IO) {
             runCatching { engine(ctx).setWordStatus(lang, word, status) }
-                .onSuccess {
-                    LockVocabulary.changed()
-                    WordSync.soon(ctx)
-                }
+                .onSuccess { statusChanged(ctx) }
                 .onFailure { failed("word-status-failed", it) }
         }
 
