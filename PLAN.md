@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Words looks for the matching Larousse French–English entry
+when preparing French cards and when previewing a suggestion in Edit
+translation. The writer and checker use the same search result. If no
+entry matches, the usual AI review continues. Saved sets still open offline.
+
 2026-12-29 — Home claims upward swipes that start on the word before
 the review can start scrolling. The drawer opens during the gesture.
 The example area still scrolls and sideways gestures keep their actions.

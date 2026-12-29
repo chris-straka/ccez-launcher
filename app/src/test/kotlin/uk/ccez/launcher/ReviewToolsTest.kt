@@ -82,23 +82,32 @@ class ReviewToolsTest {
         assertEquals(1, posts)
     }
 
-    @Test fun cardSuggestionUsesThePlanFirstAndSendsOnlyTheSuppliedContext() {
+    @Test fun frenchSuggestionSuppliesTheBareHeadwordForLarousseAndKeepsEditsLocal() {
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
-            assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
-            val request = checkNotNull(body)
-            assertEquals("deepseek-flash", request.getString("model"))
-            assertFalse(request.has("tools"))
-            assertEquals("enabled", request.getJSONObject("thinking").getString("type"))
-            assertEquals("high", request.getString("reasoning_effort"))
-            val term = JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
+            assertEquals("https://words.invalid/review/suggest", url)
+            val suggestion = checkNotNull(body)
+            assertEquals("fr", suggestion.getString("lang"))
+            assertEquals("école", suggestion.getString("word"))
+            assertFalse(suggestion.getBoolean("onlyCurrent"))
+            val term = suggestion.getJSONObject("context")
             assertEquals(word.shown, term.getString("term"))
             assertFalse(term.has("sentence"))
-            assertFalse(request.toString().contains("campus"))
-            """{"choices":[{"message":{"content":${JSONObject.quote(school)}}}]}""".toByteArray()
+            assertFalse(suggestion.toString().contains("campus"))
+            school.toByteArray()
         }, ai = { error("Unexpected direct fallback") })
         tools.edit(word, "campus")
         assertEquals("the school", tools.suggestSenses(word, word.meaning).single().meaning)
         assertEquals("campus", tools.correction(word))
+    }
+
+    @Test fun otherLanguagesSkipTheFrenchDictionaryLookup() {
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
+            assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
+            assertTrue(checkNotNull(body).has("messages"))
+            """{"choices":[{"message":{"content":${JSONObject.quote(school)}}}]}""".toByteArray()
+        }, ai = { error("Unexpected direct fallback") })
+        val other = word.copy(lang = "de", word = "Schule", shown = "die Schule")
+        assertEquals("the school", tools.suggestSenses(other, other.meaning).single().meaning)
     }
 
     @Test fun highEffortFallbackUsesTheExampleWithoutSendingTheEditedGloss() {
@@ -156,13 +165,11 @@ class ReviewToolsTest {
             "translation":"He belongs to that school of thought."}]}]"""
         var response = rows
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
-            assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
-            val messages = checkNotNull(body).getJSONArray("messages")
-            val term = JSONObject(messages.getJSONObject(1).getString("content"))
+            assertEquals("https://words.invalid/review/suggest", url)
+            val term = checkNotNull(body).getJSONObject("context")
             assertEquals("l’école", term.getString("term"))
             assertEquals("school", term.getString("meaning"))
-            val message = JSONObject().put("content", response)
-            JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
+            response.toByteArray()
         })
         tools.edit(word, "my edit")
         val drafts = tools.suggestSenses(word, "school")

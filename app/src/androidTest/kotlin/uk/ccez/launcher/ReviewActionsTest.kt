@@ -103,7 +103,7 @@ class ReviewActionsTest {
     private fun show(limited: Boolean = false, server: String = "https://words.invalid") {
         val tools = ReviewTools(dir, dir, server, fetch = { url, body ->
             when {
-                url.endsWith("/ai/deepseek/chat/completions") -> throw java.io.IOException("Offline")
+                url.endsWith("/ai/deepseek/chat/completions") || url.endsWith("/review/suggest") -> throw java.io.IOException("Offline")
                 url.endsWith("/stuck/ask") -> {
                     posts.incrementAndGet()
                     saved = body!!.getString("meaning")
@@ -593,9 +593,9 @@ class ReviewActionsTest {
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
             when {
                 url.endsWith("/stuck?target=en") -> """{"words":[]}""".toByteArray()
-                url.endsWith("/ai/deepseek/chat/completions") -> {
-                    val message = JSONObject().put("content", suggestions)
-                    JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
+                url.endsWith("/review/suggest") -> {
+                    assertEquals("entraver", checkNotNull(body).getString("word"))
+                    suggestions.toByteArray()
                 }
                 url.endsWith("/stuck/example") -> {
                     posts.incrementAndGet()

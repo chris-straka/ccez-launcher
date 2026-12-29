@@ -33,7 +33,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
 - Save a word or phrase to **Learning** in any synced app. Words prepares
   cards in the background, including for existing Learning entries.
   Synonyms stay together. Separate everyday meanings get separate cards
-  with short examples and English translations. The first meaning keeps
+  with short examples and English translations. For French, Words checks
+  matching Larousse French–English search results when available. Only
+  the headword or short phrase goes to DeepSeek Search. This also applies
+  to previews in **Edit translation**. The first meaning keeps
   the original review history. After you grade it, the next meaning can
   appear the following day. Extra meanings have their own local schedules.
 - Tap the word, then **⋮ → Mark meaning known** to skip that meaning and
