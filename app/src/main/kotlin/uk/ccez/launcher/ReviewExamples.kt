@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -144,7 +143,8 @@ internal fun highlightedMeaning(meaning: String, focus: String?) = buildAnnotate
     var start = 0
     for (term in meaning.split(", ")) {
         if (term == focus) {
-            addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + term.length)
+            // A weight change can wrap a long gloss and move the word and grades.
+            addStyle(SpanStyle(color = Palette.accent), start, start + term.length)
             break
         }
         start += term.length + 2

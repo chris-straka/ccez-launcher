@@ -69,9 +69,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with your first question. Follow-ups stay in the same conversation.
   Back returns to the card without grading it. Your Home Ask draft
   and conversation stay separate.
-- To see sentences, tap the word and choose **⋮ → Show examples**.
-  Choose **Hide examples** in the same menu to close them. They also
-  close when you dismiss the answer or move to another card.
+- Tap the English meaning to show examples below the grade buttons.
+  Tap the meaning again to hide them. The word and buttons stay in place.
+  Examples also close when you dismiss the answer or move to another card.
   Swipe a sentence or picture, or use the arrows to browse examples.
   Swiping a picture works even when the sentences are hidden.
   For *entraver*, one example can highlight *to obstruct* for traffic and

@@ -177,10 +177,12 @@ isn't installed there.
 
 ## Status
 
-2026-12-29 — Home keeps sentences and page controls hidden through the
-answer reveal. Choose ⋮ → Show examples for this visit. Hide examples,
-dismiss the answer or leave the card to close them. A picture can still
-be swiped on its own and the matching meaning follows it.
+2026-12-29 — Tap the word to reveal the answer and hear it. Tap the
+English meaning to show or hide examples below the grades. The highlight
+uses color alone so the translation keeps the same line breaks. Longer
+examples scroll in the space below the grades when it fits. The picture
+can still be swiped on its own. Dismissing the answer or leaving the card
+closes the examples.
 
 2026-12-29 — Words looks for the matching Larousse French–English entry
 when preparing French cards and when previewing a suggestion in Edit

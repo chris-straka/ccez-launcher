@@ -118,7 +118,7 @@ while kill -0 "$run" 2>/dev/null; do
 done
 wait "$run" || true
 # These tests render fixed examples into the debug app's private files.
-for image in ask-wave ask-stream review-homograph date-app review-fade review-closed review-auto review-examples review-drawer review-meaning-known review-split review-sense review-group-first review-group-second review-group-preview review-suggest review-edit-set review-cached review-before review-waiting review-loaded review-selection review-chat review-chat-reply review-edit review-picture review-full ask-listening ask-live ask-draft review-plain review-verb review-word review-kanji review-pinyin review-tools review-symbols letter-art kanji-art learning-kanji learning-ar learning-hi; do
+for image in ask-wave ask-stream review-homograph date-app review-fade review-closed review-wrapped review-wrapped-open review-auto review-examples review-drawer review-meaning-known review-split review-sense review-group-first review-group-second review-group-preview review-suggest review-edit-set review-cached review-before review-waiting review-loaded review-selection review-chat review-chat-reply review-edit review-picture review-full ask-listening ask-live ask-draft review-plain review-verb review-word review-kanji review-pinyin review-tools review-symbols letter-art kanji-art learning-kanji learning-ar learning-hi; do
   if "$ADB" -s "$SERIAL" shell run-as uk.ccez.launcher test -s "files/$image.png"; then
     "$ADB" -s "$SERIAL" exec-out run-as uk.ccez.launcher cat "files/$image.png" >"$OUT/$image.png"
   fi

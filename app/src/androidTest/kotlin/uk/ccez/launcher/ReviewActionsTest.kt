@@ -45,10 +45,12 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import uk.ccez.keys.core.Engine
+import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.HomeSense
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -140,6 +142,10 @@ class ReviewActionsTest {
         rule.onNodeWithText(text).assertIsDisplayed()
     }
 
+    private fun tapTranslation() {
+        rule.onNodeWithTag("review-meaning").assertIsDisplayed().performTouchInput { click() }
+    }
+
     private fun examplesHidden() {
         for (tag in listOf("picture-example", "example-sentence", "example-pages", "example-count")) {
             rule.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
@@ -183,7 +189,7 @@ class ReviewActionsTest {
         shown("the moon")
         rule.onNodeWithText("crescent moon").assertDoesNotExist()
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown("La lune brille.")
         shown("The moon shines.")
         capture("example-home", "review-picture.png")
@@ -313,10 +319,13 @@ class ReviewActionsTest {
         rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
         assertEquals(start, bounds())
         capture("home", "review-loaded.png")
+        val image = rule.onNodeWithContentDescription("Word picture")
+        val imageBounds = image.fetchSemanticsNode().boundsInRoot
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown("La lune brille.")
         assertEquals(start, bounds())
+        assertEquals(imageBounds, image.fetchSemanticsNode().boundsInRoot)
         home.performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         assertEquals(start, bounds())
@@ -349,12 +358,52 @@ class ReviewActionsTest {
         assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
     }
 
+    @Test fun tappingAWrappedTranslationKeepsTheReviewInPlace() {
+        val word = ScreenWord("fr", "cotisation", "la cotisation", "contribution", emptyList())
+        val label = "social insurance contribution"
+        val meaning = "$label, social security contribution, pension contribution"
+        val line = "Ma cotisation est prélevée sur mon salaire chaque mois."
+        val example = HomeExample(line, "My social insurance contribution is deducted from my pay every month.", "cotisation", label)
+        val sense = HomeSense(0uL, meaning, listOf(example))
+        val tools = ReviewTools(dir, dir, "")
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(320.dp, 480.dp).testTag("wrapped-review")) {
+                    ReviewWord(word, ReviewEntry(word.meaning), taps, {}, { error("Skipped") },
+                        { error("Graded") }, { error("Status changed") }, { text, lang -> spoken.add(text to lang) },
+                        tools, sense = sense)
+                }
+            }
+        }
+        val prompt = rule.onNodeWithTag("word:fr:cotisation")
+        fun anchors() = listOf("word:fr:cotisation", "review-meaning", "review-again", "review-good", "review-easy")
+            .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        prompt.performClick()
+        val initial = anchors()
+        examplesHidden()
+        capture("wrapped-review", "review-wrapped.png")
+        tapTranslation()
+        shown(line)
+        assertEquals(initial, anchors())
+        capture("wrapped-review", "review-wrapped-open.png")
+        rule.onNodeWithTag("example-pages").performTouchInput { swipeUp() }
+        assertEquals(initial, anchors())
+        tapTranslation()
+        examplesHidden()
+        assertEquals(initial, anchors())
+        assertEquals(listOf("cotisation" to "fr"), spoken)
+        prompt.performTouchInput { click(Offset(center.x, height * 0.2f)) }
+        assertEquals(2, spoken.size)
+        examplesHidden()
+    }
+
     @Test fun tapSpeaksTheExampleAndHoldingSelectsWithoutSpeakingOrDismissing() {
         val graded = homeWithExample()
         rule.onNodeWithTag("word:fr:lune").performClick()
         shown("the moon")
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
         sentence.performTouchInput { click() }
         rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
@@ -446,7 +495,7 @@ class ReviewActionsTest {
         rule.onNodeWithTag("word:fr:lune").performClick()
         rule.waitUntil(8_000) { downloads.get() > 0 }
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown("La lune brille.")
         shown("moon")
         rule.onNodeWithText("the moon").assertDoesNotExist()
@@ -676,7 +725,7 @@ class ReviewActionsTest {
         word.performClick()
         shown("to obstruct, to hinder")
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown(first)
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
@@ -698,14 +747,17 @@ class ReviewActionsTest {
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
         assertEquals(blue, sky())
-        action("Hide examples")
+        val picture = rule.onNodeWithTag("example-picture")
+        val beforeHide = picture.fetchSemanticsNode().boundsInRoot
+        tapTranslation()
         examplesHidden()
+        assertEquals(beforeHide, picture.fetchSemanticsNode().boundsInRoot)
         rule.onNodeWithTag("example-picture").performTouchInput { swipeLeft() }
         rule.waitForIdle()
         highlight("to hinder")
         examplesHidden()
         assertNotEquals(blue, sky())
-        action("Show examples")
+        tapTranslation()
         shown(second)
         rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
         assertEquals(2, posts.get())
@@ -775,14 +827,14 @@ class ReviewActionsTest {
         word.performClick()
         shown("to decide, to resolve")
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown("We decide to go.")
         rule.runOnIdle { current.value = rows[1] }
         examplesHidden()
         word.performClick()
         shown("to end")
         examplesHidden()
-        action("Show examples")
+        tapTranslation()
         shown("We end the evening with music.")
         capture("split-home", "review-sense.png")
         action("Edit cards")

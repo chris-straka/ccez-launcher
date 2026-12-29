@@ -354,6 +354,7 @@ private fun gradeClick(): Boolean = runCatching {
         val tight = height < with(LocalDensity.current) { 166.dp.roundToPx() }
         val scroll = rememberScrollState()
         val headingScroll = rememberScrollState()
+        val exampleScroll = rememberScrollState()
         LaunchedEffect(open) { if (!open) scroll.scrollTo(0) }
         // Don't turn a slightly moving grade tap into a drag on a page that fits.
         Layout(modifier = Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0), content = {
@@ -372,7 +373,6 @@ private fun gradeClick(): Boolean = runCatching {
                         ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
                             entry.card?.status == WordStatus.KNOWN, ::status, taps.inside,
                             sense = sense, examples = examples, onMeaningKnown = onMeaningKnown,
-                            showExamples = showExamples, onToggleExamples = { showExamples = !showExamples },
                             onCardsSaved = { rows ->
                                 open = false
                                 onCardsSaved(rows)
@@ -412,8 +412,15 @@ private fun gradeClick(): Boolean = runCatching {
                         }
                         // Reserve the same space for a late or longer picture gloss.
                         val lines = if (compact && sense == null) 1 else 2
-                        val answer = if (open && meaning.isNotBlank()) Modifier.testTag("review-meaning")
-                            else Modifier.clearAndSetSemantics {}.drawWithContent {}
+                        val answer = when {
+                            !open || meaning.isBlank() -> Modifier.clearAndSetSemantics {}.drawWithContent {}
+                            examples != null || illustration?.hint?.hasExample == true ->
+                                Modifier.testTag("review-meaning").clickable(
+                                    role = Role.Button,
+                                    onClickLabel = if (showExamples) "Hide examples" else "Show examples",
+                                ) { showExamples = !showExamples }
+                            else -> Modifier.testTag("review-meaning")
+                        }
                         Text(
                             highlightedMeaning(sense?.meaning ?: meaning,
                                 if (showExamples || picture != null) examples?.current?.example?.focus else null),
@@ -432,7 +439,11 @@ private fun gradeClick(): Boolean = runCatching {
                     else if (picture != null) ReviewPicture(picture)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = Look.margin), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Look.margin)
+                    .verticalScroll(exampleScroll, enabled = exampleScroll.maxValue > 0),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 if (open && entry.retry) {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
@@ -449,16 +460,19 @@ private fun gradeClick(): Boolean = runCatching {
             val prompt = children[0].measure(limits.copy(maxHeight = height))
             val start = top + (height - prompt.height) / 2
             val end = start + prompt.height
-            // In short windows a picture can still be reached by scrolling
-            // past the example. Never squeeze the word to fit the picture.
+            // Only the examples scroll when there's room below the grades.
+            // In very short windows keep the picture ahead of the examples
+            // and allow the whole review to scroll to reach them.
             val above = start >= 108.dp.roundToPx()
             val image = children[1].measure(if (above) limits.copy(maxHeight = start) else limits)
-            val example = children[2].measure(limits)
-            val bottom = end + example.height
-            layout(limits.maxWidth, maxOf(viewport, bottom + if (above) 0 else image.height)) {
+            val exampleTop = end + if (above) 0 else image.height
+            val space = viewport - exampleTop
+            val exampleHeight = if (space >= 72.dp.roundToPx()) space else viewport
+            val example = children[2].measure(limits.copy(maxHeight = exampleHeight))
+            layout(limits.maxWidth, maxOf(viewport, exampleTop + example.height)) {
                 prompt.placeRelative(0, start)
-                image.placeRelative(0, if (above) start - image.height else bottom)
-                example.placeRelative(0, end)
+                image.placeRelative(0, if (above) start - image.height else end)
+                example.placeRelative(0, exampleTop)
             }
         }
     }
