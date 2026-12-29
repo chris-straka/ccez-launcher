@@ -20,6 +20,10 @@ import uk.ccez.keys.core.ScreenWord
  * is always the saved headword, never the displayed article or reading. */
 private const val TARGET = "en"
 
+// WordSync and Home use separate ReviewTools instances. Serialize only
+// the final local checks and writes, never an HTTP request.
+private val cardWrites = Any()
+
 internal data class ReviewHint(
     val line: String = "",
     val form: String = "",
@@ -118,16 +122,23 @@ internal class ReviewTools(
             val wanted = batch.associateBy { it.lang to it.word }
             for (w in batch) query.put(JSONObject().put("lang", w.lang).put("word", w.word))
             val response = JSONArray(download("$server/review/cards", query).decodeToString())
-            val ready = JSONArray()
-            for (i in 0 until response.length()) {
-                val item = response.getJSONObject(i)
-                val w = wanted[item.getString("lang") to item.getString("word")] ?: continue
-                if (!editFile(w.lang, w.word).exists()) ready.put(item)
+            synchronized(cardWrites) {
+                val ready = JSONArray()
+                for (i in 0 until response.length()) {
+                    val item = response.getJSONObject(i)
+                    val w = wanted[item.getString("lang") to item.getString("word")] ?: continue
+                    if (!editFile(w.lang, w.word).exists()) ready.put(item)
+                }
+                if (ready.length() > 0) engine.importHomeSenses(ready.toString())
             }
-            if (ready.length() > 0) engine.importHomeSenses(ready.toString())
             if (response.length() < batch.size) pending = true
         }
         return pending
+    }
+
+    fun correctOriginal(w: ScreenWord, text: String?) = synchronized(cardWrites) {
+        edit(w, text)
+        if (text != null) check(senseEngine().preferHomeCorrection(w.lang, w.word))
     }
 
     fun edit(w: ScreenWord, text: String?) {

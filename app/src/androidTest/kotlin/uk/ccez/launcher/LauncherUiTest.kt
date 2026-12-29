@@ -308,6 +308,17 @@ class LauncherUiTest {
             }
             assertEquals(1, pulls)
             assertEquals(2, engine.homeSenses("fr", term).size)
+            // A correction started on the plain card can finish after the import.
+            val original = corrected.copy(word = term, shown = term)
+            tools.correctOriginal(original, "to rent out")
+            check(engine.homeSenses("fr", term).isEmpty())
+            tools.syncCards(engine) { _, query ->
+                check(term !in query.toString())
+                "[]".toByteArray()
+            }
+            tools.correctOriginal(original, null)
+            tools.syncCards(engine) { _, _ -> data.toByteArray() }
+            assertEquals(2, engine.homeSenses("fr", term).size)
             assertEquals("the sun", tools.correction(corrected))
             tools.syncCards(engine) { _, query ->
                 check(term !in query.toString() && corrected.word !in query.toString())

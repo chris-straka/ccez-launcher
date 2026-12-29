@@ -29,6 +29,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -747,7 +750,8 @@ class ReviewActionsTest {
         capture("split-home", "review-sense.png")
         action("Edit cards")
         shown("Wir beschließen zu gehen.")
-        rule.onNodeWithText("Wir beschließen den Abend mit Musik.").assertIsDisplayed()
+        rule.onNode(hasText("Wir beschließen den Abend mit Musik.") and
+            hasAnyAncestor(hasTestTag("sense-editor"))).assertIsDisplayed()
         rule.onNodeWithText("Suggesting cards…").assertDoesNotExist()
         rule.onNodeWithText("Current").assertDoesNotExist()
         assertEquals(1, posts.get())

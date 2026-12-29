@@ -115,7 +115,7 @@ import uk.ccez.keys.core.senseTerms
         if (saving) return
         saving = true
         scope.launch {
-            if (withContext(Dispatchers.IO) { runCatching { tools.edit(w, value) }.isSuccess }) {
+            if (withContext(Dispatchers.IO) { runCatching { tools.correctOriginal(w, value) }.isSuccess }) {
                 onEdit(value)
                 dismiss()
             } else {
