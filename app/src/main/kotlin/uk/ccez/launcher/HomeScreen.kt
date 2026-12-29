@@ -408,7 +408,7 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
                 .height(with(density) { room.toDp() }),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            AskPanel(maxHeight = with(density) { room.toDp() })
+            AskPanel(maxHeight = with(density) { room.toDp() }, onOpenDrawer = onOpenDrawer)
         }
     }
     }

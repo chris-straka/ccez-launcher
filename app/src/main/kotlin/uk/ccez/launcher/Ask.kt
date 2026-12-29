@@ -32,6 +32,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -285,7 +288,7 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
  * ([maxHeight], owner 2026-11-18). Resets after the idle time, when the
  * screen goes off, on back, and on a swipe down on it.
  */
-@Composable fun AskPanel(maxHeight: Dp) {
+@Composable fun AskPanel(maxHeight: Dp, onOpenDrawer: () -> Unit) {
     val app = App.instance
     val ctx = LocalContext.current
     val turns by Ask.turns.collectAsState()
@@ -310,39 +313,55 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
         ctx.registerReceiver(off, IntentFilter(Intent.ACTION_SCREEN_OFF))
         onDispose { runCatching { ctx.unregisterReceiver(off) } }
     }
+    AskCard(turns, maxHeight, onOpenDrawer, { Ask.clear(ctx, "swipe") }, Ask::retry,
+        { Ask.carryOn(ctx) }, { Ask.clear(ctx, "closed") })
+}
+
+@Composable internal fun AskCard(
+    turns: List<AskTurn>, maxHeight: Dp, onOpenDrawer: () -> Unit, dismiss: () -> Unit,
+    retry: () -> Unit, carryOn: () -> Unit, close: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val fits = scroll.maxValue == 0
+    AskFeedback(turns)
+    // The answer overlays Home. Give a short answer the same early swipe
+    // detection as the rest of Home. A scrollable thread owns its swipes.
+    val gestures = if (fits) Modifier.homeSwipes(onOpenDrawer, dismiss)
+    else Modifier.pointerInput(Unit) {
+        var pulled = 0f
+        detectVerticalDragGestures(
+            onDragStart = { pulled = 0f },
+            onVerticalDrag = { _, dy -> pulled += dy },
+            onDragEnd = { if (pulled > 120f) dismiss() },
+        )
+    }
     Column(
         Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = Look.margin, vertical = 4.dp)
             .clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
-            .pointerInput(Unit) {
-                var pulled = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { pulled = 0f },
-                    onVerticalDrag = { _, dy -> pulled += dy },
-                    onDragEnd = { if (pulled > 120f) Ask.clear(ctx, "swipe") },
-                )
-            }
+            .then(gestures)
             .testTag("ask-panel"),
     ) {
-        AskMessages(turns, Modifier.fillMaxWidth().weight(1f, fill = false), Ask::retry)
+        AskMessages(turns, Modifier.fillMaxWidth().weight(1f, fill = false), scroll, retry)
         Row(
             Modifier.fillMaxWidth().padding(start = Look.inset - 8.dp, end = 4.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "Carry on in LLM", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clickable { Ask.carryOn(ctx) }.padding(8.dp).testTag("ask-carry-on"),
+                modifier = Modifier.clickable(onClick = carryOn).padding(8.dp).testTag("ask-carry-on"),
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            IconAction(LauncherIcons.Close, "Close", Modifier.testTag("ask-close"), tint = Palette.faint) { Ask.clear(ctx, "closed") }
+            IconAction(LauncherIcons.Close, "Close", Modifier.testTag("ask-close"), tint = Palette.faint) { close() }
         }
     }
 }
 
-@Composable internal fun AskMessages(turns: List<AskTurn>, modifier: Modifier, retry: () -> Unit) {
-    val scroll = rememberScrollState()
+@Composable private fun AskMessages(
+    turns: List<AskTurn>, modifier: Modifier, scroll: androidx.compose.foundation.ScrollState, retry: () -> Unit,
+) {
     LaunchedEffect(turns.lastOrNull()?.text?.length, turns.size) { scroll.animateScrollTo(scroll.maxValue) }
     Column(
-        modifier.verticalScroll(scroll)
+        modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)
             .padding(start = Look.inset, end = Look.inset, top = 12.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -366,8 +385,14 @@ private fun styled(text: String): androidx.compose.ui.text.AnnotatedString = and
                 modifier = Modifier.clickable { retry() }.padding(8.dp).testTag("ask-retry"),
             )
         }
-        t.text.isEmpty() -> Text("…", color = Palette.dim, fontSize = 16.sp)
-        else -> Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.testTag("ask-answer"))
+        !t.done && t.text.isBlank() -> AskWaiting()
+        t.text.isEmpty() -> Text("No answer.", color = Palette.dim, fontSize = 16.sp)
+        else -> {
+            val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
+            val end = if (t.done) Modifier else Modifier.streamingEnd { layout.value }
+            Text(styled(t.text), color = Palette.fg, fontSize = 16.sp, lineHeight = 22.sp,
+                onTextLayout = { layout.value = it }, modifier = Modifier.testTag("ask-answer").then(end))
+        }
     }
     if (t.cited.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for (u in t.cited.take(3)) {
