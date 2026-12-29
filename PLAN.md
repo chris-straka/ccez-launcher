@@ -29,13 +29,10 @@ with a release the owner can install.
   `$FLEET_ARTIFACTS`. Follow the workspace rules for placement. Never the
   owner's phone unless the owner asks that turn. Silent: emulator with
   `-no-audio`.
-- Releases: GitHub repo `chris-straka/ccez-launcher` (public since
-  2026-11-12); a signed APK per release (keystore in
-  `~/.config/ccez-launcher/`, backed up, never regenerated), self-update
-  from GitHub releases as ccez-keys' keyboard does (`android/.../update/
-  Updater.kt` there). No GitHub Actions: build and release locally with
-  `scripts/release.sh`, which refuses a ccez-keys core with uncommitted
-  changes and names the core commit in the release notes.
+- Release the signed APK privately in `chris-straka/ccez-launcher-android`.
+  The source repo stays public. Build locally with `scripts/release.sh`
+  and the existing release key. The Android installer watches the private
+  repo and defers installation while the app is busy.
 
 ## Stage 1: a launcher that's good at being a launcher — shipped
 
@@ -179,6 +176,17 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-28 — Home uses the reviewed sense for noun articles and grammar
+symbols. Edit translation asks DeepSeek to reason on high about the term
+and the illustrated sentence if present. The suggestion never replaces
+typed text. Home Ask animates while waiting and streaming. It gives light
+feedback at the start and on success. An upward swipe on a panel that
+fits opens the drawer. Long threads keep their own scroll gestures.
+
+The optional **Hear word** shortcut speaks the last word actually drawn
+by Lock screen letters after a normal system unlock. No second prompt or
+Home panel. A regular unlock remains silent. No vocabulary saved to disk.
 
 2026-12-28 — Cards & examples previews a suggested grouping of synonyms
 or a split for distinct meanings. Saving one group keeps the shared grade.

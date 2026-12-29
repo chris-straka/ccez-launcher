@@ -35,8 +35,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   a saved edit. Edits stay in Launcher and take priority. A cached
   picture's meaning comes next, followed by the dictionary. If a picture
   downloads while you're reading, its meaning waits for the next reveal.
-  Opening the editor asks for a
-  suggestion for the displayed term. The Words server tries DeepSeek
+  A verb meaning like “it emerges” shows **ressort**, while the noun
+  keeps **le ressort** and its gender. Opening the editor asks for a
+  suggestion with high reasoning using the term and the illustrated
+  sentence when available. The Words server tries DeepSeek
   through Command Code first, with a DeepSeek API key as fallback.
   If Words is unavailable, Launcher can use an already authorized
   DeepSeek key from Keys. Ordinary reviews need no AI request.
@@ -76,6 +78,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   weekday and date. Tap the right bubble with the app icon and name
   to reopen the last app.
   When the large clock already shows the date, the app gets the full row.
+- Home **Ask** gives a light tap when a request starts and another when
+  the response finishes. A wave gives way to the live text. Swipe up
+  over a short answer to open the drawer. A longer thread scrolls.
 - Tap the mic inside **Ask** to dictate without opening the keyboard.
   The preview follows the latest words as you speak. Android can revise
   them as you go. With Whisper, the preview updates in short bursts.
@@ -123,13 +128,16 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the personal rotation. The wallpaper works offline from the last sync.
   Lock screen examples stay on the lock screen. Seeing one never
   grades it or moves its review.
-  To stop, choose another lock screen wallpaper in Android.
+  To hear the displayed word on a Galaxy, hold the lock screen, unlock
+  to edit, tap a bottom corner, select **Hear word**, then tap **Done**.
+  Swipe that corner and unlock normally to hear the word once. Ordinary
+  unlocks stay silent. To stop, choose another lock screen wallpaper in Android.
 - Word logic is the ccez-keys Rust core (`~/SWE/ccez-keys/core`, UniFFI),
   built read-only from the sibling checkout; nothing word-shaped is
   re-written in Kotlin.
 - Agents run it over adb: `bun scripts/launcher.ts status|get|set|log|dump|backup|restore`,
   `send-sketch <drawing.json>` for a separate drawing, and the layout (`apps`, `pins`, `pin`, `move`, `hide`, `place`, `folder`, …; `--help` lists them).
-- Build and release locally (public repo since 2026-11-12, no Actions):
+- Build locally and release APKs to the private Android release repo:
   `scripts/build.sh`, `scripts/release.sh`. Gates: `scripts/check.sh`
   (needs `LAUNCHER_SERIAL`, an emulator's); the unit and UI tests alone,
   on an emulator of their own: `scripts/fleet-check.sh` (through fleet).

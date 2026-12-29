@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# A release on GitHub (public repo, built locally: no Actions): the
-# signed APK and its SHA-256 (the launcher finds it there and installs
-# it itself when updates.self is on, Updater.kt). Quality gates first:
+# Source stays public. Publish the signed APK and its checksum only to
+# the private release repo watched by the Android installer. Gates:
 # unit tests always; with LAUNCHER_SERIAL set, the perf gate too
 # (scripts/perf.sh against perf-baseline.json).
 #   scripts/release.sh
@@ -30,10 +29,12 @@ APK="app/build/outputs/apk/release/app-release.apk"
 OUT="$(mktemp -d)"
 cp "$APK" "$OUT/ccez-launcher-$TAG.apk"
 (cd "$OUT" && shasum -a 256 "ccez-launcher-$TAG.apk" > "ccez-launcher-$TAG.apk.sha256")
-if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is released: commit something new first" >&2; exit 1; fi
+REPO=chris-straka/ccez-launcher-android
+[ "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true ] || { echo "expected a private release repository" >&2; exit 1; }
+if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then echo "$TAG is released: commit something new first" >&2; exit 1; fi
 # A tag left by a run that stopped before its release is used again.
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git tag "$TAG"
 git push -q origin "$TAG"
-gh release create "$TAG" "$OUT/ccez-launcher-$TAG.apk" "$OUT/ccez-launcher-$TAG.apk.sha256" \
+gh release create "$TAG" -R "$REPO" "$OUT/ccez-launcher-$TAG.apk" "$OUT/ccez-launcher-$TAG.apk.sha256" \
   --title "ccez-launcher $TAG" --notes "$(git log -1 --format=%s) (ccez-keys core $CORE)" --latest
 echo "released $TAG"
