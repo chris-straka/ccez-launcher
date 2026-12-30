@@ -193,8 +193,11 @@ Each stroke follows pressure points with repeatable bristle marks.
 The brush follows the contours of complete words, including saved
 vocabulary. Android shapes each word before painting so Arabic joins
 and Hindi vowel signs stay in place across the color change.
-Arabic and Hindi use the current Home accent for the large letter,
-the highlight in the word and its sound in the pronunciation.
+Arabic and Hindi shuffle all six accents together, independently of
+Home. Each new Arabic or Hindi lock takes the next color for the
+large letter, the highlight in the word and its sound in the
+pronunciation. The current color and remaining order survive redraws
+and service restarts. A new shuffle never starts with the last color.
 Chinese and Japanese use lighter brush texture on the large character
 and each group in the word. Tone colors and furigana pairs stay
 independent of the accent. The readings and meanings stay in plain type.

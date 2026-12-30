@@ -1,6 +1,7 @@
 package uk.ccez.launcher
 
 import java.text.Normalizer
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,43 @@ class LockCycleTest {
         assertEquals("火", afterUnlock.locked().letter)
         afterUnlock.unlocked()
         assertEquals("花", afterUnlock.locked().letter)
+    }
+
+    @Test fun shuffleCoversAllAccentsAndOnlyAdvancesForNewAlphabetTurns() {
+        val palette = Palette.accents.keys
+        val decks = LockDecks(mapOf(
+            "ar" to LetterExamples.arabic.takeLast(1), "hi" to LetterExamples.hindi.takeLast(1),
+            "zh" to LetterExamples.chinese, "ja" to LetterExamples.japanese,
+        ))
+        val random = Random(38)
+        var cycle = LockCycle(random = random)
+        val colors = mutableListOf<String>()
+        repeat(40 * palette.size) {
+            val before = cycle.accents
+            val card = cycle.locked(decks)
+            val order = cycle.accents
+            if (card.lang == "ar" || card.lang == "hi") {
+                assertTrue(colors.lastOrNull() != order.first())
+                colors.add(order.first())
+            } else {
+                assertEquals(before, order)
+            }
+            assertEquals(card, cycle.locked(decks))
+            assertEquals(order, cycle.accents)
+            cycle = LockCycle(cycle.turn, cycle.ready, order, random)
+            assertEquals(card, cycle.locked(decks))
+            assertEquals(order, cycle.accents)
+            cycle.unlocked()
+        }
+        val shuffles = colors.chunked(palette.size)
+        assertTrue(shuffles.distinct().size > 1)
+        for (shuffle in shuffles) assertEquals(palette, shuffle.toSet())
+    }
+
+    @Test fun firstDrawAfterAnUpgradeKeepsTheWordAndChoosesAValidColor() {
+        val cycle = LockCycle(1, ready = false, accents = listOf("retired"))
+        assertEquals(LetterExamples.hindi.first(), cycle.locked())
+        assertEquals(Palette.accents.keys, cycle.accents.toSet())
     }
 
     @Test fun allLearningWordsRotateBeyondTheSampleCountAndRedrawsKeepTheSameWord() {

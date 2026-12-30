@@ -189,10 +189,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   with their alphabet examples. Once you save words in either
   language, its turns alternate between letters and your words.
   All four scripts have painted strokes on the large character and
-  the word beneath it. In Arabic and Hindi, the letter, its place in
-  the word and the matching sound in the pronunciation share the
-  accent you choose in Home settings. Chinese and Japanese keep
-  the reading colors described above.
+  the word beneath it. Arabic and Hindi share a shuffle of all six
+  accent colors. Each new Arabic or Hindi lock uses the next color
+  for the letter, its place in the word and its sound in the
+  pronunciation. Waking the phone again while locked keeps that color.
+  The Home accent and the Chinese and Japanese reading colors stay
+  independent.
   New words appear after sync. Mark one Known to remove it from
   the personal rotation. The wallpaper works offline from the last sync.
   Lock screen examples stay on the lock screen. Seeing one never

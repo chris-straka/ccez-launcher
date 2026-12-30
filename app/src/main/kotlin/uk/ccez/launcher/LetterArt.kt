@@ -38,7 +38,7 @@ internal val LockLetter.style: LetterStyle
 /** Centre the ink, not the font metrics. This keeps ب and ا in the same space.
  * Shape the word in a single layout so joined Arabic and reordered Hindi vowels survive. */
 internal object LetterArt {
-    fun draw(canvas: Canvas, example: LockLetter, wordBrush: WordBrush = WordBrush()) {
+    fun draw(canvas: Canvas, example: LockLetter, wordBrush: WordBrush = WordBrush(), accentName: String? = null) {
         val w = canvas.width.toFloat()
         val h = canvas.height.toFloat()
         // Keep the art between the clock and the fingerprint reader.
@@ -51,7 +51,7 @@ internal object LetterArt {
             drawCompound(canvas, example, center, unit, paint, wordBrush)
             return
         }
-        val accent = Palette.accent.toArgb()
+        val accent = (accentName?.let { Palette.accents[it] } ?: Palette.accent).toArgb()
         val ink = BrushInk(accent)
 
         fun line(text: CharSequence, y: Float, size: Float, maxHeight: Float, color: Int, lang: String, brushWord: Boolean = false) {

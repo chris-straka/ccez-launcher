@@ -47,29 +47,24 @@ class LetterArtTest {
     }
 
     @Test fun switchingAccentsRepaintsTheSameLetterWordAndReading() {
-        val settings = App.instance.settings
-        val previous = settings.getJson(SettingDefs.ACCENT)
+        val homeAccent = Palette.accent
         val brush = WordBrush()
         val image = Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(image.width * image.height)
-        try {
-            for (card in listOf(LetterExamples.arabic.first(), LetterExamples.hindi.first())) {
-                for ((name, color) in Palette.accents) {
-                    settings.set(SettingDefs.ACCENT, name)
-                    image.eraseColor(Color.BLACK)
-                    LetterArt.draw(Canvas(image), card, brush)
-                    image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-                    for (rows in listOf(232..374, 397..470, 481..514)) {
-                        assertTrue("$name ${card.word} at $rows", rows.any { row ->
-                            val start = row * image.width
-                            (start until start + image.width).any { pixels[it] == color.toArgb() }
-                        })
-                    }
+        for (card in listOf(LetterExamples.arabic.first(), LetterExamples.hindi.first())) {
+            for ((name, color) in Palette.accents) {
+                image.eraseColor(Color.BLACK)
+                LetterArt.draw(Canvas(image), card, brush, name)
+                image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+                for (rows in listOf(232..374, 397..470, 481..514)) {
+                    assertTrue("$name ${card.word} at $rows", rows.any { row ->
+                        val start = row * image.width
+                        (start until start + image.width).any { pixels[it] == color.toArgb() }
+                    })
                 }
             }
-        } finally {
-            settings.set(SettingDefs.ACCENT, previous)
         }
+        assertTrue(homeAccent == Palette.accent)
     }
 
     @Test fun paintBothCharacterSizesWithoutRecoloringTheReadings() {

@@ -17,6 +17,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import kotlin.random.Random
 
 /** The system picker controls which screens change. No accessibility or unlock access. */
 internal fun chooseLetterWallpaper(context: Context) {
@@ -29,24 +30,45 @@ internal fun chooseLetterWallpaper(context: Context) {
 }
 
 /** A redraw, an incoming notification, or waking twice while still locked is one turn. */
-internal class LockCycle(turn: Long = -1, ready: Boolean = true) {
+internal class LockCycle(
+    turn: Long = -1, ready: Boolean = true, accents: List<String> = emptyList(),
+    private val random: Random = Random.Default,
+) {
     var turn = turn
         private set
     var ready = ready
         private set
 
     private var selected: LockLetter? = null
+    // First is the current colour. Keep the unused part of the shuffle across restarts.
+    var accents = accents.filter { it in Palette.accents }.distinct()
+        private set
+
+    private fun nextAccent() {
+        if (accents.size > 1) {
+            accents = accents.drop(1)
+            return
+        }
+        val previous = accents.firstOrNull()
+        do {
+            accents = Palette.accents.keys.shuffled(random)
+        } while (accents.size > 1 && accents.first() == previous)
+    }
 
     fun unlocked() { ready = true }
 
     fun locked(decks: LockDecks = LockDecks()): LockLetter {
-        if (ready || turn < 0) {
+        val advance = ready || turn < 0
+        if (advance) {
             turn = if (turn < 0 || turn == Long.MAX_VALUE) 0 else turn + 1
             ready = false
             selected = null
         }
         // A sync can add or remove words while the same lock is still up.
-        return selected ?: decks.at(turn).also { selected = it }
+        return selected ?: decks.at(turn).also {
+            if ((advance || accents.isEmpty()) && (it.lang == "ar" || it.lang == "hi")) nextAccent()
+            selected = it
+        }
     }
 }
 
@@ -56,7 +78,10 @@ class LetterWallpaper : WallpaperService() {
     private val power by lazy { getSystemService(PowerManager::class.java)!! }
     private val prefs by lazy { getSharedPreferences("letter-wallpaper", MODE_PRIVATE) }
     private val cycle by lazy {
-        LockCycle(prefs.getLong("turn", -1L), prefs.getBoolean("ready", true) || !keyguard.isKeyguardLocked)
+        LockCycle(
+            prefs.getLong("turn", -1L), prefs.getBoolean("ready", true) || !keyguard.isKeyguardLocked,
+            prefs.getString("accents", null)?.split(',').orEmpty(),
+        )
     }
     private val active = mutableSetOf<LetterEngine>()
 
@@ -86,8 +111,12 @@ class LetterWallpaper : WallpaperService() {
     private fun locked(): LockLetter? {
         val available = decks ?: return null
         val last = cycle.turn
+        val accents = cycle.accents
         val example = cycle.locked(available)
-        if (cycle.turn != last) prefs.edit().putLong("turn", cycle.turn).putBoolean("ready", false).apply()
+        if (cycle.turn != last || accents != cycle.accents) {
+            prefs.edit().putLong("turn", cycle.turn).putBoolean("ready", false)
+                .putString("accents", cycle.accents.joinToString(",")).apply()
+        }
         return example
     }
 
@@ -192,7 +221,7 @@ class LetterWallpaper : WallpaperService() {
                     }
                     else -> locked() ?: return
                 }
-                LetterArt.draw(canvas, example, wordBrush)
+                LetterArt.draw(canvas, example, wordBrush, if (isPreview) null else cycle.accents.firstOrNull())
                 if (!isPreview) lockPronunciation.shown(example)
             } finally {
                 holder.unlockCanvasAndPost(canvas)
