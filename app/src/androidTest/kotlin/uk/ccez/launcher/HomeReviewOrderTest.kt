@@ -18,6 +18,7 @@ class HomeReviewOrderTest {
         val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "home-order").toFile()
         val engine = Engine(dir.path)
         try {
+            assertEquals(SettingDefs.studyLanguages, engine.settingStrings("languages.learning"))
             val data = JSONObject(
                 """{"words":{"seq":7,"words":[
                     {"lang":"es","word":"libro","status":"learning","at":123},
@@ -60,6 +61,16 @@ class HomeReviewOrderTest {
             assertTrue(engine.launcherScreenWords(emptyList()).isEmpty())
             engine.setSetting("learning.screen_langs", "0")
             assertEquals("fr", engine.homeReview(0uL, null, 0uL)?.lang)
+            Words.reviewLanguages(engine, listOf("fr"))
+            repeat(10) {
+                assertEquals("fr", engine.homeCard(it.toULong(), null, 0uL)?.face?.lang)
+                assertEquals("fr", engine.launcherScreenWords(emptyList()).single().lang)
+            }
+            Words.reviewLanguages(engine, listOf("de", "es"))
+            assertEquals("de", engine.homeCard(1uL, null, 0uL)?.face?.lang)
+            assertEquals("de", engine.launcherScreenWords(emptyList()).single().lang)
+            assertEquals(SettingDefs.studyLanguages, LangOfDay.studyOrder(engine))
+            assertEquals(6, engine.learningWords().size)
             engine.setSetting("learning.screen", "0")
             assertNull(engine.homeReview(0uL, null, 0uL))
             assertTrue(engine.launcherScreenWords(emptyList()).isEmpty())

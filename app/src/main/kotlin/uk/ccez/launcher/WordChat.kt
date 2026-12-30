@@ -123,8 +123,9 @@ internal class WordTopic(w: ScreenWord, ruby: List<Ruby>, val meaning: String, h
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (turns.isEmpty()) {
-                    val starters = listOf(
+                    val starters = listOfNotNull(
                         if (topic.meaning.isBlank()) "What does this mean?" else "Is this translation right?",
+                        if (topic.hasExample) "Is this example sentence correct?" else null,
                         if (topic.hasExample) "Walk me through the sentence." else "How would I use it?",
                         "What other meanings does it have?",
                         "Help me remember it.",

@@ -100,7 +100,7 @@ internal val ScreenWord.showReadingOnHome: Boolean
 /** Size the whole line together so wide readings don't push the next character
  * over its neighbour. Long phrases can wrap between the core's ruby runs. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun ReadingHead(parts: List<Ruby>, maxSize: Int = 48, lang: String) {
+@Composable internal fun ReadingHead(parts: List<Ruby>, maxSize: Int = 48, lang: String, inspect: LetterActions? = null) {
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("reading-head")) {
         val units = parts.sumOf { maxOf(it.text.length.toDouble(), it.rt.length * 0.4 + 0.08) }.toFloat()
         val available = with(LocalDensity.current) { maxWidth.toSp().value }
@@ -108,7 +108,10 @@ internal val ScreenWord.showReadingOnHome: Boolean
         val locale = remember(lang) { LocaleList(lang) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             var index = 0
+            var start = 0
             for (part in parts) {
+                val offset = start
+                start += part.text.length
                 val ink = if (lang == "ja" && part.rt.isNotEmpty()) Color(furiganaInk(index++)) else null
                 Column(Modifier.align(Alignment.Bottom), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (part.rt.isNotEmpty()) {
@@ -116,9 +119,12 @@ internal val ScreenWord.showReadingOnHome: Boolean
                             lineHeight = 1.18.em, textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 1.dp).testTag("pronunciation"))
                     }
-                    Text(part.text, color = ink ?: Palette.fg, fontSize = size.sp, lineHeight = 1.18.em,
-                        style = androidx.compose.ui.text.TextStyle(localeList = locale),
-                        textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+                    LetterTarget(part.text, inspect, offset) { target, laidOut ->
+                        Text(part.text, color = ink ?: Palette.fg, fontSize = size.sp, lineHeight = 1.18.em,
+                            style = androidx.compose.ui.text.TextStyle(localeList = locale),
+                            textAlign = TextAlign.Center, fontWeight = FontWeight.Medium,
+                            modifier = target, onTextLayout = laidOut)
+                    }
                 }
             }
         }

@@ -52,6 +52,22 @@ val generateUniffiBindings by tasks.registering(Exec::class) {
     )
 }
 
+// Share Keys' script analysis and offline character tables without pulling
+// in the keyboard UI. Keep the notices beside the data in the APK.
+val spelling = layout.buildDirectory.dir("generated/spelling")
+val copySpelling = tasks.register<Sync>("copySpelling") {
+    val main = coreDir.dir("../android/app/src/main")
+    from(main.dir("kotlin")) {
+        include("uk/ccez/keys/Hangul.kt", "uk/ccez/keys/learn/Inspect.kt", "uk/ccez/keys/learn/HanBook.kt")
+        into("kotlin")
+    }
+    from(main.dir("assets")) {
+        include("inspect/**")
+        into("assets")
+    }
+    into(spelling)
+}
+
 android {
     namespace = "uk.ccez.launcher"
     compileSdk = 37
@@ -109,6 +125,8 @@ android {
     sourceSets.getByName("main") {
         jniLibs.directories.add(rustJniLibs.get().asFile.absolutePath)
         kotlin.directories.add(uniffiKotlin.get().asFile.absolutePath)
+        kotlin.directories.add(spelling.get().dir("kotlin").asFile.absolutePath)
+        assets.directories.add(spelling.get().dir("assets").asFile.absolutePath)
     }
 
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
@@ -116,7 +134,7 @@ android {
 
 kotlin { jvmToolchain(21) }
 
-tasks.named("preBuild") { dependsOn(generateUniffiBindings) }
+tasks.named("preBuild") { dependsOn(generateUniffiBindings, copySpelling) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

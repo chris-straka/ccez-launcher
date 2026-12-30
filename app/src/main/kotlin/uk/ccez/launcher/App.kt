@@ -153,7 +153,8 @@ class App : Application() {
     fun settingsChanged() {
         scope.launch {
             val e = Words.engineOrNull() ?: return@launch
-            Words.applyWordSettings(this@App, e)
+            runCatching { Words.applyWordSettings(this@App, e) }
+                .onFailure { launcherLog.log("error", "word-settings-failed") }
         }
     }
 

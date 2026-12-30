@@ -129,7 +129,12 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
                     .testTag("gate-word"),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(gate.word.shown, color = Palette.fg, fontSize = 38.sp, textAlign = TextAlign.Center)
+                val inspect = letterActions(show, gate.word.lang, gate.word.shown,
+                    say = { text, lang -> Speaker.say(app, text, lang) }, hear = { show = false })
+                LetterTarget(gate.word.shown, inspect) { target, laidOut ->
+                    Text(gate.word.shown, color = Palette.fg, fontSize = 38.sp, textAlign = TextAlign.Center,
+                        modifier = target, onTextLayout = laidOut)
+                }
                 Box(Modifier.height(28.dp)) {
                     if (show && gate.word.meaning.isNotBlank()) {
                         Text(gate.word.meaning, color = Palette.dim, fontSize = 17.sp, textAlign = TextAlign.Center)

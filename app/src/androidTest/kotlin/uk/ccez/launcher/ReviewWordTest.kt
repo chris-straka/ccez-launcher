@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -343,6 +344,12 @@ class ReviewWordTest {
         rule.onNodeWithContentDescription("More options").assertIsDisplayed()
         rule.onNodeWithText("hǎo", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("de", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("好", useUnmergedTree = true).performTouchInput { click() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("女").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("女").assertIsDisplayed()
+        rule.onNodeWithText("子").assertIsDisplayed()
+        capture("letter-dialog", "review-han.png")
+        rule.onNodeWithContentDescription("Back to word").performClick()
         assertEquals(listOf("好的" to "zh"), spoken)
         for (label in labels) rule.onNodeWithText(label).assertIsDisplayed().performClick()
         val expected = listOf(Grade.AGAIN, Grade.GOOD, Grade.EASY)

@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 # build reads core/, the data it compiles in (include_str! of data/), and
 # the workspace's Cargo.toml (release profile) and Cargo.lock.
 KEYS="${CCEZ_KEYS_DIR:-../ccez-keys}"
-CORE_PATHS=(core data Cargo.toml Cargo.lock)
+CORE_PATHS=(core data Cargo.toml Cargo.lock android/app/src/main/assets/inspect
+  android/app/src/main/kotlin/uk/ccez/keys/{Hangul,learn/Inspect,learn/HanBook}.kt)
 DIRTY="$(git -C "$KEYS" status --porcelain -- "${CORE_PATHS[@]}")"
 [ -z "$DIRTY" ] || { printf '%s has uncommitted changes the core builds from: commit them there, or point CCEZ_KEYS_DIR at a clean checkout\n%s\n' "$KEYS" "$DIRTY" >&2; exit 1; }
 CORE="$(git -C "$KEYS" rev-parse --short HEAD)"

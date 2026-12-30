@@ -26,7 +26,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -35,10 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -53,7 +50,7 @@ import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
 
-internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int)
+internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0)
 internal data class SentenceLookup(
     val word: SentenceWord, val status: WordStatus, val card: Card?, val needsDictionary: Boolean,
 )
@@ -81,13 +78,15 @@ internal class SentenceActions(
 
 // TextLayoutResult returns an insertion point. On the right half of the last
 // letter that can be the space after the word. Use the glyph under the finger.
-private fun TextLayoutResult.glyph(point: Offset): Int? {
+internal fun TextLayoutResult.glyph(point: Offset): Int? {
     val at = getOffsetForPosition(point)
     fun hit(i: Int) = i in layoutInput.text.indices && getBoundingBox(i).contains(point)
     return when {
         hit(at) -> at
         hit(at - 1) -> at - 1
-        else -> null
+        // A grapheme can span several zero-width offsets. The first
+        // offset usually owns the entire box (e.g. a Hindi conjunct).
+        else -> (at - 2 downTo 0).firstOrNull(::hit)
     }
 }
 
@@ -124,7 +123,8 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
             val match = if (index == null) null else tokens.await().firstOrNull {
                 index >= it.start && index < it.start + it.token.text.length
             }
-            if (match == null) actions.say(hint.line, actions.lang) else actions.select(match)
+            if (match == null || index == null) actions.say(hint.line, actions.lang)
+            else actions.select(match.copy(offset = index - match.start))
         }
     }.semantics {
         customActions = words.map { item ->
@@ -182,13 +182,7 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
             }
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(token.text, color = Palette.fg, fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f, fill = false).testTag("lookup-word").semantics { heading() })
-                    IconAction(LauncherIcons.Speaker, "Hear word", Modifier.padding(start = 6.dp), tint = Palette.accent) {
-                        actions.say(token.text, lang)
-                    }
-                }
+                Spelling(lang, token.text, selected.word.offset, actions.say)
                 val lemma = card?.lemma.orEmpty().ifBlank { token.lemma }
                 val info = listOf(lemma.takeUnless { it == token.text }.orEmpty(), card?.reading.orEmpty())
                     .filter { it.isNotBlank() }

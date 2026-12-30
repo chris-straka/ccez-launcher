@@ -11,11 +11,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -32,8 +38,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
+import org.json.JSONArray
 
 /** The few settings, on the phone. Agents set the same ones over adb. */
 @Composable fun SettingsScreen(
@@ -143,6 +152,16 @@ import androidx.compose.ui.unit.sp
         }
         app.settingsChanged()
     }
+    if (def.kind == SettingDefs.Kind.Languages) {
+        val chosen = remember(tick) { app.settings.reviewLanguages() }
+        var picking by remember { mutableStateOf(false) }
+        SettingAction(def.label, chosen.joinToString(", ") { languageLabel(it) }, "setting:${def.key}") { picking = true }
+        if (picking) ReviewLanguagePicker(chosen, { picking = false }) {
+            commit(JSONArray(it).toString())
+            picking = false
+        }
+        return
+    }
     if (def.kind == SettingDefs.Kind.Text) {
         var text by androidx.compose.runtime.remember(tick, def.key) {
             androidx.compose.runtime.mutableStateOf(app.settings.get(def.key) as String)
@@ -218,7 +237,7 @@ import androidx.compose.ui.unit.sp
                     onClick = if (v < k.max) ({ commit((v + 1).toString()) }) else null,
                 )
             }
-            SettingDefs.Kind.Text -> Unit
+            SettingDefs.Kind.Text, SettingDefs.Kind.Languages -> Unit
         }
     }
 }
@@ -239,4 +258,35 @@ fun requestHomeRole(ctx: Context) {
     }
     runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { app.launcherLog.log("warn", "home-role-failed", "error" to it.toString()) }
+}
+
+private fun languageLabel(code: String) = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
+
+@Composable internal fun ReviewLanguagePicker(selected: List<String>, dismiss: () -> Unit, save: (List<String>) -> Unit) {
+    var draft by remember(selected) { mutableStateOf(selected.toSet()) }
+    val languages = SettingDefs.studyLanguages
+    AlertDialog(onDismissRequest = dismiss, containerColor = Palette.raised,
+        modifier = Modifier.testTag("review-languages"),
+        title = { Text("Review languages", color = Palette.fg) },
+        text = {
+            Column(Modifier.heightIn(max = 384.dp).verticalScroll(rememberScrollState())) {
+                for (lang in languages) {
+                    val checked = lang in draft
+                    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                        draft = if (it) draft + lang else draft - lang
+                    }.heightIn(min = 48.dp).testTag("review-language:$lang"),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(
+                            checkedColor = Palette.accent, uncheckedColor = Palette.label, checkmarkColor = Palette.bg))
+                        Text(languageLabel(lang), color = Palette.fg, modifier = Modifier.padding(start = 14.dp))
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", color = Palette.label) } },
+        confirmButton = {
+            TextButton(enabled = draft.isNotEmpty(), onClick = { save(languages.filter { it in draft }) }) {
+                Text("Save", color = if (draft.isEmpty()) Palette.dim else Palette.accent)
+            }
+        })
 }

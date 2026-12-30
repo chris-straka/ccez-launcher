@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.HomeCard
@@ -45,12 +46,24 @@ object Words {
         runCatching { App.instance.launcherLog.log("error", event, "error" to e.javaClass.simpleName) }
     }
 
-    /** The launcher's word settings, kept in the core's own settings too. */
-    fun applyWordSettings(ctx: Context, e: Engine) {
+    // Only this app's private engine changes order. Keep every language
+    // available for sync, dictionary downloads and the lock wallpaper.
+    internal fun reviewLanguages(e: Engine, selected: List<String>) {
+        val all = e.settingStrings("languages.learning")
+        val ordered = (selected + SettingDefs.studyLanguages + all).distinct()
+        if (ordered != all) e.setSetting("languages.learning", JSONArray(ordered).toString())
+        e.setSetting("learning.screen_langs", selected.size.toString())
+    }
+
+    private var appliedVersion = -1
+    @Synchronized fun applyWordSettings(ctx: Context, e: Engine) {
         val app = ctx as? App ?: (ctx.applicationContext as? App) ?: return
-        runCatching { e.setSetting("learning.screen", app.settings.number("words.count").toString()) }
-        runCatching { e.setSetting("learning.screen_langs", app.settings.number("words.langs").toString()) }
-        runCatching { e.setSetting("words.server", org.json.JSONObject.quote(app.settings.get("words.server") as String)) }
+        val version = app.settings.version.value
+        if (version == appliedVersion && e === engine) return
+        reviewLanguages(e, app.settings.reviewLanguages())
+        e.setSetting("learning.screen", app.settings.number("words.count").toString())
+        e.setSetting("words.server", org.json.JSONObject.quote(app.settings.get("words.server") as String))
+        if (e === engine) appliedVersion = version
     }
 
     /**
@@ -61,6 +74,7 @@ object Words {
     fun screenWords(ctx: Context, up: List<ScreenWord>): List<ScreenWord> {
         val e = engineOrNull() ?: return emptyList()
         return runCatching {
+            applyWordSettings(ctx, e)
             e.launcherScreenWords(up.map { LearningWord(it.lang, it.word) })
         }.onFailure { failed("screen-words-failed", it) }.getOrDefault(emptyList())
     }
@@ -72,6 +86,7 @@ object Words {
     fun review(turn: ULong, skip: HomeCard?): HomeCard? {
         val e = engineOrNull() ?: return null
         return runCatching {
+            applyWordSettings(App.instance, e)
             val now = ZonedDateTime.now()
             val midnight = now.toLocalDate().atStartOfDay(now.zone)
             e.homeCard(turn, skip, midnight.toEpochSecond().toULong())

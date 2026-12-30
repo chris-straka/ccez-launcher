@@ -17,6 +17,7 @@ object SettingDefs {
         data object Bool : Kind()
         data class IntRange(val min: Int, val max: Int) : Kind()
         data object Text : Kind()
+        data object Languages : Kind()
     }
 
     /**
@@ -25,6 +26,10 @@ object SettingDefs {
      * schema`).
      */
     data class Def(val key: String, val kind: Kind, val default: Any, val label: String, val about: String)
+
+    // Launcher supports the core's study languages in their usual order.
+    val studyLanguages = "fr de es zh ja ko pt ar hi ru pl id tr it no cs el fa th vi ro bg hu hy".split(" ")
+    const val REVIEW_LANGUAGES = "words.review_languages"
 
     val ALL: List<Def> = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
@@ -35,7 +40,8 @@ object SettingDefs {
         Def("gestures.notifications", Kind.Bool, true, "Swipe down for notifications", "Swipe down on home pulls the notifications down."),
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),
         Def("words.count", Kind.IntRange(0, 12), 4, "Review batch size", "How many due words to request for app gates and the screen command. Zero also turns off home review."),
-        Def("words.langs", Kind.IntRange(0, 24), 0, "Word languages", "Use the first N study languages (0: all). French gets four turns in five when available."),
+        Def(REVIEW_LANGUAGES, Kind.Languages, JSONArray(listOf("fr")), "Review languages",
+            "Languages for Home, app gates and the screen command. Choose one or more language codes."),
         Def("words.app_name_langs", Kind.Bool, false, "Translated app names", "App names in the learning languages (Stage 5)."),
         Def("words.clock_lang", Kind.Bool, false, "Clock in words", "The clock written out in a learning language (Stage 5)."),
         Def("updates.self", Kind.Bool, false, "Self-update", "The launcher installs releases itself from GitHub."),
@@ -55,6 +61,12 @@ object SettingDefs {
                 require(n in k.min..k.max) { "${def.key} takes a number from ${k.min} to ${k.max}" }
                 n
             }
+            Kind.Languages -> {
+                require(v is JSONArray && v.length() in 1..studyLanguages.size) { "Choose one or more review languages" }
+                val codes = List(v.length()) { v.getString(it) }
+                require(codes.all { it in studyLanguages }) { "Choose supported review languages" }
+                JSONArray(studyLanguages.filter { it in codes })
+            }
             Kind.Text -> v as? String ?: error("${def.key} takes a string")
         }
     }
@@ -65,6 +77,7 @@ object SettingDefs {
             val kind: Any = when (val k = d.kind) {
                 Kind.Bool -> "bool"
                 is Kind.IntRange -> JSONObject().put("int", JSONArray().put(k.min).put(k.max))
+                Kind.Languages -> JSONObject().put("languages", JSONArray(studyLanguages))
                 Kind.Text -> "string"
             }
             a.put(JSONObject().put("key", d.key).put("kind", kind).put("default", d.default).put("about", d.about))
@@ -78,8 +91,8 @@ object SettingDefs {
         val keys = o.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            // Backups from before apps-only search always include this retired setting.
-            if (key == "search.contacts") continue
+            // Older backups may contain retired settings, including the first-N language limit.
+            if (key == "search.contacts" || key == "words.langs") continue
             val d = def(key) ?: error("no setting called $key; `launcher schema` lists them")
             out[key] = checked(d, o.get(key))
         }
@@ -113,6 +126,11 @@ class LauncherSettings(dir: File, private val log: LauncherLog) {
     fun getJson(key: String): String {
         val v = get(key)
         return if (v is String) JSONObject.quote(v) else v.toString()
+    }
+
+    fun reviewLanguages(): List<String> {
+        val codes = get(SettingDefs.REVIEW_LANGUAGES) as JSONArray
+        return List(codes.length()) { codes.getString(it) }
     }
 
     fun bool(key: String): Boolean = get(key) as Boolean

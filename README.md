@@ -2,12 +2,15 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
-- Home shows one Learning word at a time. French gets four turns in
-  five when available. Due French reviews come first, then French
-  practice from earlier days. The fifth turn rotates through the other
-  languages in study order. They fill in when French is exhausted or
-  excluded by **Word languages**. App gates and the screen command use
-  the same mix for due words with a separate turn counter. Changes to
+- Home shows one Learning word at a time. **Settings → Review languages**
+  starts with French only. Choose one or more languages and tap **Save**.
+  The selection also applies to app gates and the screen command.
+  Other languages stay in your vocabulary. When French and other
+  languages are selected, French gets four turns in five when available.
+  Due French reviews come first, then French practice from earlier days.
+  Other selected languages rotate on the fifth turn and fill in when
+  French is exhausted. Gates and the screen command use the same mix
+  for due words with a separate turn counter. Changes to
   study order in Tube stay in Tube. Home and drawer search omit
   language labels. On Home,
   Chinese words show tone-marked pinyin above the characters
@@ -18,8 +21,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   there. The headword stays on the front for a single meaning or when
   there’s no usable sentence. Tap the prompt to hear it and reveal
   the English meaning and example in place. Use the speaker to replay a sentence.
-  Tap a grammar icon for a short
-  explanation. Tap elsewhere or go Back to hide the answer and tools.
+  After revealing a word, tap a Korean syllable to see its jamo or a
+  Hindi cluster to see its consonants, vowels and marks. Arabic shows
+  letter forms and marks. Chinese characters and Japanese kanji show
+  available components. Tap another letter in the heading to switch,
+  or use the speaker to replay the word. The same details appear
+  when you tap a letter in an example.
+  Tap a grammar icon for a short explanation. Tap elsewhere or go Back to hide the answer and tools.
   **Again**, **Good** and **Easy** work before and after the reveal.
   Each grade gives one short vibration. Swipe sideways to skip
   without grading. Press or swipe **Back** to revisit up to three words
@@ -103,7 +111,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Swiping to other examples and syncing your deck never order pictures.
 - After revealing a card, tap a word in its sentence to see its
   meanings full screen. The speaker plays the word. The chat bubble
-  asks about it in context. Back returns to the same review.
+  opens chat about it in context. Choose **Is this example sentence
+  correct?** to ask about the displayed sentence and its translation.
+  Back returns to the same review.
   **Mark known** saves the whole tapped word as Known across apps,
   including other forms that share its dictionary headword.
   **Add to Learning** saves it for review. Neither action grades the card.

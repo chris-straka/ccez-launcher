@@ -73,7 +73,7 @@ out after 90 s (never under a finger — a held word shows its meaning);
 tap Good, hold Again, double-tap Easy; grades sync through ccez-words
 (`words.server` setting; `launcher sync`); dictionaries download per
 language from the ccez-lang-core release, checked by SHA-256.
-Settings: `words.count` (0–12) and `words.langs`, mirrored into the
+Settings include `words.count` (0–12) and `words.review_languages`, mirrored into the
 core. Verified on launcher_avd with a live French dictionary
 ("parvenir à" → "to reach").
 
@@ -176,6 +176,13 @@ isn't installed there.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-30 — Settings → Review languages starts with French only.
+The selection filters Home, gates and the screen command. The setting
+`words.review_languages` takes a list of codes such as `["fr","ko"]`.
+Revealed words and tapped examples share Keys' breakdowns for Hangul,
+Devanagari, Arabic and Han characters. Word chat can ask whether the
+displayed example is correct.
 
 2026-12-30 — Sentence lookup fills the screen. The word, audio,
 meanings and bilingual example stay together. Chat uses the bubble
@@ -457,7 +464,7 @@ hold Easy for Known. The Keys core supplies
 one word through `homeReview`, due words first and then extra practice
 excluding today's grades. `words.count` controls the due batch size for
 app gates and `launcher screen`. Zero turns home review and gates off.
-`words.langs` still limits the languages. Shared vocabulary and
+`words.review_languages` controls the languages. Shared vocabulary and
 review history require the same reachable Words server as Keys.
 When only the Mac has access, `launcher pull-words` streams its downloads
 to the core via adb (`syncWordsVia`). Local changes stay pending until

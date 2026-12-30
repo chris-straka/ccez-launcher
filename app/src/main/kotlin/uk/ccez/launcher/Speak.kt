@@ -39,9 +39,16 @@ object LangOfDay {
         return langs[i]
     }
 
+    // Home moves the selected review languages to the front of its private
+    // engine. Keep the clock and translated labels on the original rotation.
+    fun studyOrder(e: uk.ccez.keys.core.Engine): List<String> {
+        val all = e.settingStrings("languages.learning")
+        return SettingDefs.studyLanguages.filter { it in all } + (all - SettingDefs.studyLanguages.toSet())
+    }
+
     fun todayFromCore(): String? {
         val e = Words.engineOrNull() ?: return null
-        val langs = runCatching { e.settingStrings("languages.learning") }.getOrDefault(emptyList())
+        val langs = runCatching { LangOfDay.studyOrder(e) }.getOrDefault(emptyList())
         return today(langs)
     }
 }
@@ -444,7 +451,7 @@ object AppNames {
     suspend fun refresh(ctx: Context) {
         val app = App.instance
         val e = Words.engine(ctx)
-        val langs = runCatching { e.settingStrings("languages.learning") }.getOrDefault(emptyList())
+        val langs = runCatching { LangOfDay.studyOrder(e) }.getOrDefault(emptyList())
         val lang = LangOfDay.today(langs) ?: return
         val target = TranslateLanguage.fromLanguageTag(lang) ?: return
         val apps = app.apps.apps.value

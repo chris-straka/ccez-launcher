@@ -367,6 +367,7 @@ private fun gradeClick(): Boolean = runCatching {
         open = false
         chat = null
     }
+    val inspect = letterActions(open, w.lang, displayed.shown, say, ::hear, ::copy)
     lookup?.let { selected ->
         SentenceWordDialog(selected, sentenceActions, answerText, dismiss = { lookup = null }) {
             lookup = null
@@ -474,8 +475,8 @@ private fun gradeClick(): Boolean = runCatching {
                                     textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
                             }
                         } else {
-                            if (w.showReadingOnHome && entry.ruby.isNotEmpty()) ReadingHead(entry.ruby, size, w.lang)
-                            else ReviewHeading(displayed.shown, size)
+                            if (w.showReadingOnHome && entry.ruby.isNotEmpty()) ReadingHead(entry.ruby, size, w.lang, inspect)
+                            else ReviewHeading(displayed.shown, size, inspect)
                             // A dictionary gloss can still arrive after the first tap.
                             val lines = if (compact || sense != null) 1 else 2
                             Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
@@ -603,12 +604,15 @@ private fun TextLayoutResult.highlightCenter(): Float? {
     return getPathForRange(match.start, end).getBounds().center.x
 }
 
-@Composable internal fun ReviewHeading(text: String, maxSize: Int) {
-    Text(
-        text, autoSize = TextAutoSize.StepBased(21.sp, maxSize.sp, 2.sp), lineHeight = 1.2.em,
-        color = Palette.fg, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
-    )
+@Composable internal fun ReviewHeading(text: String, maxSize: Int, inspect: LetterActions? = null) {
+    LetterTarget(text, inspect) { target, laidOut ->
+        Text(
+            text, autoSize = TextAutoSize.StepBased(21.sp, maxSize.sp, 2.sp), lineHeight = 1.2.em,
+            color = Palette.fg, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = target.testTag("review-spelling"), onTextLayout = laidOut,
+        )
+    }
 }
 
 @Composable internal fun ReviewGrades(

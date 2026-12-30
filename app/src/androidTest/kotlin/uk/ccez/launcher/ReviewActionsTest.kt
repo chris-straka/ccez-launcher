@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -474,7 +476,7 @@ class ReviewActionsTest {
         examplesHidden()
     }
 
-    private fun tapLetter(tag: String, index: Int) {
+    private fun tapLetter(tag: String, index: Int, waitFor: String = "lookup-word") {
         val text = rule.onNodeWithTag(tag, useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -484,7 +486,93 @@ class ReviewActionsTest {
             advanceEventTime(600L)
             click(Offset(letter.right - 1f, letter.center.y))
         }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag("lookup-word").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(waitFor).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun reviewLanguagesStartWithFrenchAndSaveOnlyTheSelection() {
+        val settings = LauncherSettings(dir, App.instance.launcherLog)
+        settings.replaceAll(SettingDefs.validated(JSONObject("""{"words.langs":0}""")))
+        assertEquals(listOf("fr"), settings.reviewLanguages())
+        val key = SettingDefs.REVIEW_LANGUAGES
+        for (invalid in listOf("[]", "0", """["zz"]""")) {
+            assertTrue(runCatching { settings.set(key, invalid) }.isFailure)
+        }
+        rule.setContent {
+            ReviewLanguagePicker(settings.reviewLanguages(), { error("Cancelled") }) {
+                settings.set(key, JSONArray(it).toString())
+            }
+        }
+        val french = rule.onNodeWithTag("review-language:fr")
+        french.assertIsOn()
+        rule.onNodeWithTag("review-language:ko").assertIsOff()
+        capture("review-languages", "review-languages.png")
+        french.performClick()
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        for (code in listOf("hi", "ko")) rule.onNodeWithTag("review-language:$code").performScrollTo().performClick()
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("ko", "hi"), LauncherSettings(dir, App.instance.launcherLog).reviewLanguages())
+    }
+
+    @Test fun revealedLettersShowJamoAndHindiMarksWithoutGrading() {
+        val term = mutableStateOf(ScreenWord("ko", "한국", "한국", "Korea", emptyList()))
+        val tools = ReviewTools(dir, dir, "")
+        val taps = ReviewTaps()
+        rule.setContent {
+            val face = term.value
+            Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                ReviewWord(face, ReviewEntry(face.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                    { error("Changed status") }, { word, lang -> spoken.add(word to lang) }, tools)
+            }
+        }
+        fun inspect() {
+            val face = term.value
+            rule.onNodeWithTag("word:${face.lang}:${face.word}").performTouchInput { click() }
+            rule.onNodeWithTag("letter-parts").assertDoesNotExist()
+            tapLetter("review-spelling", 0, "letter-parts")
+        }
+        inspect()
+        for (part in listOf("한", "ㅎ", "ㅏ", "ㄴ")) shown(part)
+        capture("letter-dialog", "review-korean.png")
+        tapLetter("lookup-word", 1)
+        shown("국")
+        shown("ㅜ")
+        rule.onNodeWithContentDescription("Back to word").performClick()
+        rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(term.value.meaning)
+        rule.runOnIdle { term.value = ScreenWord("hi", "किताब", "किताब", "book", emptyList()) }
+        inspect()
+        for (part in listOf("कि", "क", "◌ि")) shown(part)
+        capture("letter-dialog", "review-hindi.png")
+        rule.onNodeWithContentDescription("Back to word").performClick()
+        rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertIsDisplayed().assertTextEquals(term.value.meaning)
+        assertEquals(listOf("한국" to "ko", "किताब" to "hi"), spoken)
+    }
+
+    @Test fun exampleTapStartsAtTheSelectedSyllableAndAllowsSwitching() {
+        val engine = Engine(dir.resolve("letters").path)
+        val tools = ReviewTools(dir, dir, "", senseEngine = { engine })
+        val term = ScreenWord("ko", "한국", "한국", "Korea", emptyList())
+        val example = HomeExample("저는 한국에 가요.", "I am going to Korea.", "한국", "Korea")
+        val sense = HomeSense(0uL, "Korea", listOf(example))
+        val taps = ReviewTaps()
+        try {
+            rule.setContent {
+                Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                    ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                        { error("Changed status") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
+                }
+            }
+            rule.onNodeWithTag("word:ko:한국").performClick()
+            tapLetter("review-context", 4)
+            shown("국")
+            shown("ㅜ")
+            tapLetter("lookup-word", 0)
+            shown("한")
+            shown("ㅎ")
+            rule.onNodeWithContentDescription("Close lookup").performClick()
+            rule.onNodeWithTag("review-meaning").assertIsDisplayed()
+        } finally {
+            engine.close()
+        }
     }
 
     @Test fun learnFromSentencePreservesTheReviewAndRefreshesTheLookup() {
@@ -607,6 +695,7 @@ class ReviewActionsTest {
         rule.onNodeWithText("Want to go through", substring = true).assertDoesNotExist()
         capture("word-chat", "review-chat-empty.png")
         rule.runOnIdle { assertFalse(llm.bound) }
+        rule.onNodeWithText("Is this example sentence correct?").assertIsDisplayed()
         rule.onNodeWithText("Is this translation right?").performClick()
         shown("Offline")
         rule.onNodeWithText("Retry").performClick()
@@ -909,10 +998,12 @@ class ReviewActionsTest {
         assertEquals(listOf(line to "fr", "te" to "fr"), spoken)
         rule.onNodeWithContentDescription("Chat").performClick()
         assertTrue(llm.requests.isEmpty())
-        rule.onNodeWithText("Walk me through the sentence.").performClick()
+        rule.onNodeWithText("Walk me through the sentence.").assertIsDisplayed()
+        rule.onNodeWithText("Is this example sentence correct?").performClick()
         shown("Offline")
         val question = llm.requests.single().getJSONObject(0).getString("content")
         assertTrue(question.contains("French flashcard · te") && question.contains(line) && question.contains(translation))
+        assertTrue(question.contains("Is this example sentence correct?"))
         assertFalse(question.contains("to lend"))
         rule.onNodeWithContentDescription("Back to word").performClick()
         assertEquals(before, anchors())
