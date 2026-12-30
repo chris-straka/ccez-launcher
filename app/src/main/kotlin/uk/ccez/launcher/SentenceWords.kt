@@ -179,7 +179,9 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
             }
         }
     }
-    val words by produceState(emptyList<SentenceWord>(), tokens) { value = tokens.await() }
+    // Accessibility can re-read its lambda before recomposition. Capture the same
+    // immutable word list used to compute the matching statuses for this frame.
+    val words = produceState(emptyList<SentenceWord>(), tokens) { value = tokens.await() }.value
     val lookup = actions.lookup?.takeIf { it.word.hint.line == hint.line }
     // A local token carries a spelling-level estimate. Don't propagate a saved
     // sense between repeated spellings, or let a refresh undo a verified answer.
