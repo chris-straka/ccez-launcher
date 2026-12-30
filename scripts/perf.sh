@@ -36,16 +36,5 @@ for i in 1 2 3 4 5; do
 done
 home_again=$best
 echo "cold start: ${cold} ms; return to home: ${home_again} ms (am start -W, best of 5, $SERIAL)"
-python3 - "$cold" "$home_again" <<'EOF'
-import json, sys
-cold, home_again = int(sys.argv[1]), int(sys.argv[2])
-with open("perf-baseline.json") as f:
-    base = json.load(f)
-failed = False
-for name, got, want in [("cold_ms", cold, base["cold_ms"]), ("home_ms", home_again, base["home_ms"])]:
-    if got > want * 1.25:
-        print(f"perf: {name} {got} ms is over 25% slower than the baseline {want} ms")
-        failed = True
-sys.exit(1 if failed else 0)
-EOF
+scripts/tools perf "$cold" "$home_again"
 echo "perf gate passed"

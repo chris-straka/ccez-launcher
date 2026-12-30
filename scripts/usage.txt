@@ -1,0 +1,11 @@
+Usage: scripts/tools COMMAND [arguments]
+
+Run from the Launcher root to regenerate offline display annotations.
+  alphabet-readings Arabic.jsonl.gz Hindi.jsonl.gz
+  letter-readings JmdictFurigana.json.zip kanjidic2-en*.json.zip
+
+Offline checks for the emulator scripts
+  button                         Read a UI dump from stdin and print Sketchpad's center
+  count REPORT.html              Require at least one instrumented test
+  perf COLD_MS HOME_MS           Compare to perf-baseline.json
+  drawer LOG MIN_TESTS KNOWN     Check the drawer tests and other UI failures

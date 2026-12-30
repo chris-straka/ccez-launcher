@@ -71,16 +71,7 @@ button=""
 for attempt in $(seq 1 12); do
   sleep 2
   "$ADB" -s "$SERIAL" shell uiautomator dump /sdcard/launcher-home.xml >/dev/null 2>&1 || continue
-  button=$("$ADB" -s "$SERIAL" exec-out cat /sdcard/launcher-home.xml | python3 -c '
-import re, sys, xml.etree.ElementTree as ET
-try:
-    node = ET.parse(sys.stdin).find(".//node[@content-desc=\"Sketchpad\"]")
-except ET.ParseError:
-    sys.exit(1)
-if node is None:
-    sys.exit(1)
-x, y, r, b = map(int, re.findall(r"\d+", node.attrib["bounds"]))
-print((x+r)//2, (y+b)//2)') && break
+  button=$("$ADB" -s "$SERIAL" exec-out cat /sdcard/launcher-home.xml | scripts/tools button) && break
 done
 "$ADB" -s "$SERIAL" exec-out screencap -p >"$OUT/home.png" || true
 if [ -n "$button" ]; then

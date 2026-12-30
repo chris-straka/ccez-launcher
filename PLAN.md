@@ -419,7 +419,7 @@ in that language, every other turn draws from its Learning list. Without
 them all its turns practice letters. The highlight includes vowel marks
 and conjuncts. On the wallpaper, the matching sound
 shares the letter's color. Brackets mark that span in the alphabet
-examples and the offline guides built by `scripts/alphabet-readings.py`.
+examples and the offline guides built by `scripts/tools alphabet-readings`.
 They never appear in the displayed text. Unaligned readings stay neutral. A connected list with no Chinese or Japanese
 Learning words skips the corresponding language. An unconfigured
 launcher without these lists uses offline examples. Only the turn number
@@ -434,7 +434,7 @@ furigana in alternating pink and blue. Bare kana stay on the word line.
 The core selects the reading. For adjacent kanji use the exact spelling
 and reading from JmdictFurigana where available. Keep grouped readings
 together when the dictionary cannot split them. To rebuild the alignment
-and KANJIDIC2 gloss asset, see `scripts/letter-readings.py` and
+and KANJIDIC2 gloss asset, see `scripts/tools letter-readings` and
 `app/src/main/assets/licenses/letter-readings.txt`.
 
 LetterArt uses the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),

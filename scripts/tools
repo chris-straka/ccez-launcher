@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Host tools only. Keep Cargo and paths out of Gradle and the APK.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+for arg in "${@:-help}"; do
+  case "$arg" in -h|--help|help) cat "$here/usage.txt"; exit 0;; esac
+done
+exec cargo run --quiet --locked --manifest-path "$here/Cargo.toml" -- "$@"

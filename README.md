@@ -198,3 +198,25 @@ An Android home screen built around learning languages (see `PLAN.md`).
   `scripts/build.sh`, `scripts/release.sh`. Gates: `scripts/check.sh`
   (needs `LAUNCHER_SERIAL`, an emulator's); the unit and UI tests alone,
   on an emulator of their own: `scripts/fleet-check.sh` (through fleet).
+
+## Offline data and test helpers
+
+Run `scripts/tools --help` from the checkout for the Rust commands. The
+emulator checks use the same host tool for instrumentation reports, the
+Sketchpad button and performance limits. Run its offline tests with
+`cargo test --locked --manifest-path scripts/Cargo.toml`.
+
+To rebuild the lock screen annotations, download the inputs outside the
+checkout, then run the commands from the Launcher root. Review the credits
+under `app/src/main/assets/licenses/` when changing data versions.
+
+```sh
+src=$(mktemp -d)
+for lang in Arabic Hindi; do
+  curl -fLSs "https://kaikki.org/dictionary/$lang/kaikki.org-dictionary-$lang.jsonl.gz" -o "$src/$lang.jsonl.gz"
+done
+scripts/tools alphabet-readings "$src/Arabic.jsonl.gz" "$src/Hindi.jsonl.gz"
+gh release download -R Doublevil/JmdictFurigana '2.3.1+2026-12-25' -p JmdictFurigana.json.zip -D "$src"
+gh release download -R scriptin/jmdict-simplified '3.6.2+20261221203755' -p 'kanjidic2-en*.json.zip' -D "$src"
+scripts/tools letter-readings "$src/JmdictFurigana.json.zip" "$src"/kanjidic2-en*.json.zip
+```
