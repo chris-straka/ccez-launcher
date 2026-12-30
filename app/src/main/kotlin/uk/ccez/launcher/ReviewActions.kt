@@ -50,7 +50,9 @@ import uk.ccez.keys.core.ScreenWord
 @Composable internal fun rememberReviewTools(): ReviewTools {
     val app = App.instance
     val server = (app.settings.get("words.server") as String).trim().trimEnd('/')
-    return remember(server) { ReviewTools(app.filesDir, app.cacheDir, server) }
+    return remember(server) {
+        ReviewTools(app.filesDir, app.cacheDir, server, selectionSaved = { WordSync.soon(app, 0) })
+    }
 }
 
 /** Keep the current card warm across dismissals. No network call until reveal. */

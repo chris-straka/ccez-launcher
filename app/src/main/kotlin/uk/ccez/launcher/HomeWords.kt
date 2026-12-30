@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -312,12 +313,13 @@ private fun gradeClick(): Boolean = runCatching {
     val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    var lookup by remember(w, closeKey, open, showExamples, cache?.hint?.line) { mutableStateOf<SentenceLookup?>(null) }
+    val readings = remember(w, closeKey, tools) { mutableStateMapOf<SentenceSelection, SelectionState>() }
+    var lookup by remember(w, closeKey, tools, open, showExamples, cache?.hint?.line) { mutableStateOf<SentenceLookup?>(null) }
     val selected = lookup
-    val sentenceActions = SentenceActions(w.lang, tools, say, selected) {
+    val sentenceActions = SentenceActions(w.lang, tools, say, selected, readings) {
         val current = lookup?.word
         lookup = if (current?.start == it.start && current.offset == it.offset && current.hint == it.hint) null
-            else SentenceLookup(it, w.lang)
+            else SentenceLookup(it, w.lang, readings.getOrPut(it.selection(w.lang)) { SelectionState() })
     }
     if (open && cache != null && sense == null) refreshIllustration(w, tools, cache)
     val picture = if (open) cache?.picture else null

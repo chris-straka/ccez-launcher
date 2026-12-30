@@ -157,6 +157,13 @@ class ReviewActionsTest {
         }
     }
 
+    private fun lookupShows(gloss: String) {
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag("lookup-meaning") and hasText(gloss), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun shown(text: String) {
         rule.waitUntil(8_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(text).assertIsDisplayed()
@@ -339,6 +346,8 @@ class ReviewActionsTest {
     ): androidx.compose.runtime.State<Boolean> {
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
             when {
+                url.endsWith("/review/selection") ->
+                    """{"word":"lune","meaning":"the moon","status":"learning"}""".toByteArray()
                 url.endsWith("/picture/8") -> {
                     waitForPicture?.await(12, TimeUnit.SECONDS)
                     val bytes = if (validPicture) picture() else byteArrayOf(1, 2, 3)
@@ -636,7 +645,20 @@ class ReviewActionsTest {
         engine.installDictionary("fr", dictionary.path)
         engine.setWordStatus("fr", "train", WordStatus.LEARNING)
         engine.setWordStatus("fr", "arriver", WordStatus.KNOWN)
-        val tools = ReviewTools(dir, dir, "", senseEngine = { engine })
+        val shared = java.util.concurrent.ConcurrentHashMap(mapOf("train" to "learning", "arriver" to "known"))
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            check(url.endsWith("/review/selection"))
+            val data = requireNotNull(body)
+            val (head, gloss) = when (data.getString("term")) {
+                "train" -> "train" to "train"
+                "arrive" -> "arriver" to "arrives"
+                "gare" -> "gare" to "station"
+                else -> error("Unexpected word")
+            }
+            if (data.has("status")) shared[head] = data.getString("status")
+            JSONObject().put("word", head).put("meaning", gloss).put("status", shared[head] ?: "new")
+                .toString().toByteArray()
+        }, senseEngine = { engine })
         val term = ScreenWord("fr", "train", "le train", "train", emptyList())
         val line = "Le train arrive à la gare."
         val example = HomeExample(line, "The train arrives at the station.", "train", "train")
@@ -687,7 +709,7 @@ class ReviewActionsTest {
         lookup("arrive")
         saved("Known")
         // Simulate an incoming update while this inflected form stays selected.
-        engine.setWordStatus("fr", "arriver", WordStatus.NEW)
+        shared["arriver"] = "new"
         WordSync.vocabularyChanged()
         rule.waitUntil(5_000) {
             rule.onAllNodesWithTag("status-check", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
@@ -696,6 +718,7 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Learning").assertIsNotSelected()
         close()
         lookup("gare")
+        lookupShows("station")
         rule.onNodeWithTag("status-check", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithContentDescription("Known").assertIsNotSelected()
         rule.onNodeWithContentDescription("Learning").assertIsNotSelected()
@@ -721,12 +744,12 @@ class ReviewActionsTest {
         saved("Learning")
         rule.onNodeWithText("Add to Learning").assertDoesNotExist()
         close()
-        assertEquals(listOf("gare", "train"), engine.learningWords().map { it.word }.sorted())
+        assertEquals("learning", shared["gare"])
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
         lookup("arrive")
         rule.onNodeWithContentDescription("Known").performClick()
         saved("Known")
-        assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "arriver"))
+        assertEquals("known", shared["arriver"])
         capture("sentence-word", "review-known.png")
         close()
         lookup("arrive")
@@ -734,18 +757,82 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Learning").performClick()
         saved("Learning")
         close()
-        assertEquals(listOf("arriver", "gare", "train"), engine.learningWords().map { it.word }.sorted())
+        assertEquals("learning", shared["arriver"])
         lookup("gare")
         rule.onNodeWithContentDescription("Known").performClick()
         saved("Known")
         close()
-        assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "gare"))
+        assertEquals("known", shared["gare"])
+        // No local write through the dictionary. Sync is the only path back into the engine.
+        assertEquals(listOf("train"), engine.learningWords().map { it.word })
+        assertEquals(WordStatus.NEW, engine.wordStatus("fr", "gare"))
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
         assertEquals(WordStatus.LEARNING, engine.wordStatus("fr", "train"))
         assertEquals(before, Today.reviewed.value)
         assertTrue(engine.reviewDue("fr", "train"))
         prompt.assertIsDisplayed()
         engine.close()
+    }
+
+    @Test fun identicalSpellingsUseSeparateReadingsAndOnlyWordsCanChangeTheirStatus() {
+        val engine = Engine(dir.resolve("two-senses").path)
+        val line = "Je me sens perdu sans le sens du mot."
+        val first = line.indexOf("sens")
+        val last = line.lastIndexOf("sens")
+        val term = ScreenWord("fr", "perdu", "perdu", "lost", emptyList())
+        val sense = HomeSense(0uL, "lost", listOf(HomeExample(line, "I feel lost without the meaning of the word.", "perdu", "lost")))
+        val saves = AtomicInteger()
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            check(url.endsWith("/review/selection"))
+            val data = requireNotNull(body)
+            check(data.getString("term") == "sens" && data.getString("sentence") == line)
+            when (data.getInt("start")) {
+                last -> """{"word":"sens","meaning":"meaning","status":"known"}"""
+                first -> {
+                    if (data.has("status")) {
+                        if (data.getString("status") == "known") throw ReviewHttpError(503)
+                        saves.incrementAndGet()
+                    }
+                    val status = if (saves.get() == 0) "new" else "learning"
+                    """{"word":"se sentir","meaning":"feel","status":"$status"}"""
+                }
+                else -> error("Wrong occurrence")
+            }.toByteArray()
+        }, senseEngine = { engine })
+        val taps = ReviewTaps()
+        try {
+            rule.setContent {
+                Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                    ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                        { error("Changed the review word") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
+                }
+            }
+            rule.onNodeWithTag("word:fr:perdu").performClick()
+            tapLetter("review-context", last)
+            lookupShows("meaning")
+            rule.onNodeWithContentDescription("Known").assertIsSelected()
+            tapLetter("review-context", first)
+            lookupShows("feel")
+            val known = rule.onNodeWithContentDescription("Known")
+            val learning = rule.onNodeWithContentDescription("Learning")
+            known.assertIsNotSelected().performClick()
+            shown("Couldn’t save this word.")
+            known.assertIsNotSelected()
+            learning.assertIsNotSelected().performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithText("Couldn’t save this word.").fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithTag("status-check", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            learning.assertIsSelected()
+            tapLetter("review-context", last)
+            lookupShows("meaning")
+            known.assertIsSelected()
+            tapLetter("review-context", first)
+            lookupShows("feel")
+            learning.assertIsSelected()
+            assertEquals(1, saves.get())
+            assertTrue(engine.learningWords().isEmpty())
+        } finally {
+            engine.close()
+        }
     }
 
     @Test fun tapLooksUpAnExampleWordAndHoldingSelectsWithoutSpeakingOrDismissing() {
@@ -1048,8 +1135,12 @@ class ReviewActionsTest {
             it.write("vélo\t[\"\", [[\"noun\",\"\",[\"bicycle\"]]], []]\n")
         }
         engine.installDictionary("fr", dictionary.path)
-        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, _ ->
-            error("Opening a menu must not generate anything")
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            check(url.endsWith("/review/selection"))
+            val token = requireNotNull(body).getString("term")
+            val meaning = mapOf("Je" to "I", "te" to "you", "prête" to "lend", "mon" to "my", "vélo" to "bicycle")
+            JSONObject().put("word", token).put("meaning", meaning.getValue(token)).put("status", "new")
+                .toString().toByteArray()
         }, senseEngine = { engine })
         val taps = ReviewTaps()
         rule.setContent {
@@ -1089,10 +1180,11 @@ class ReviewActionsTest {
             source.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(selected) }
             val span = selected.single().layoutInput.text.spanStyles.single()
             assertEquals(token, line.substring(span.start, span.end))
-            if (token == "vélo") rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("bicycle")
+            if (token == "vélo") lookupShows("bicycle")
             if (token == "te") break
             rule.onNodeWithContentDescription("Close lookup").performClick()
         }
+        lookupShows("you")
         rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("you")
         capture("alignment", "review-lookup.png")
         rule.onNodeWithContentDescription("Hear word").performClick()

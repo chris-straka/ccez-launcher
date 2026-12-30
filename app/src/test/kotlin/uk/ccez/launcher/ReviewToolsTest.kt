@@ -7,6 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.ScreenWord
+import uk.ccez.keys.core.WordStatus
 
 class ReviewToolsTest {
     private val root = Files.createTempDirectory("word-card").toFile()
@@ -19,25 +20,55 @@ class ReviewToolsTest {
          "note":{"line":"Son école est grande.","form":"école","translation":"Her school is big.","hook":null}}]}"""
     @After fun clean() { root.deleteRecursively() }
 
-    @Test fun oneGlossUsesTheTranslationOrAsksForTheExactOccurrence() {
-        val hint = ReviewHint("Je lis ce livre.", "lis", "I read this book.")
-        val labels = listOf("pound (weight)", "book (printed work)", "book (part of a longer work)")
-        val offline = ReviewTools(root, root, "")
-        assertEquals("book", offline.contextualMeaning("fr", hint, "livre", 10, labels))
-        val unclear = hint.copy(translation = "I am reading this.")
-        assertNull(offline.contextualMeaning("fr", unclear, "livre", 10, labels))
+    @Test fun wordsResolvesTheExactOccurrenceAndOwnsTheStatusChange() {
+        val line = "🎯 Je me sens perdu sans le sens de ce mot."
+        val verb = SentenceSelection("fr", "sens", line, line.indexOf("sens"), "I feel lost without the meaning of this word.")
+        val noun = verb.copy(start = line.lastIndexOf("sens"))
+        val requests = mutableListOf<JSONObject>()
+        var pulls = 0
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
+            check(url == "https://words.invalid/review/selection")
+            val data = requireNotNull(body)
+            requests += data
+            val first = data.getInt("start") == verb.start
+            JSONObject().put("word", if (first) "se sentir" else "sens")
+                .put("meaning", if (first) "feel" else "meaning")
+                .put("status", data.optString("status", if (first) "new" else "known")).toString().toByteArray()
+        }, senseEngine = { error("No local dictionary or save") }, selectionSaved = { pulls++ })
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.NEW), tools.selection(verb))
+        assertEquals(SentenceReading("sens", "meaning", WordStatus.KNOWN), tools.selection(noun))
+        assertEquals(0, pulls)
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.LEARNING), tools.selection(verb, WordStatus.LEARNING))
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.KNOWN), tools.selection(verb, WordStatus.KNOWN))
+        assertEquals(2, pulls)
+        assertEquals(listOf(verb.start, noun.start, verb.start, verb.start), requests.map { it.getInt("start") })
+        assertEquals(listOf("", "", "learning", "known"), requests.map { it.optString("status") })
+        requests.forEach { request ->
+            assertEquals(if (request.has("status")) 6 else 5, request.length())
+            assertEquals("fr", request.getString("lang"))
+            assertEquals("sens", request.getString("term"))
+            assertEquals(line, request.getString("sentence"))
+            assertEquals(verb.translation, request.getString("translation"))
+        }
+    }
+
+    @Test fun uncertainOrUnconfirmedSelectionsNeverPretendToBeSaved() {
+        val tap = SentenceSelection("fr", "porte", "Elle porte un sac.", 5, "")
         var calls = 0
-        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { _, body ->
-            calls++
-            val json = body!!.getJSONArray("messages").getJSONObject(1).getString("content")
-            val input = JSONObject(json)
-            assertEquals("livre", input.getString("term"))
-            assertEquals("Je lis ce ", input.getString("before"))
-            assertEquals(".", input.getString("after"))
-            """{"choices":[{"message":{"content":"book"}}]}""".toByteArray()
-        })
-        repeat(2) { assertEquals("book", tools.contextualMeaning("fr", unclear, "livre", 10, labels)) }
-        assertEquals(1, calls)
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { _, _ ->
+            when (++calls) {
+                1 -> throw ReviewHttpError(503)
+                2 -> """{"word":"porter","meaning":"carries","status":"known"}"""
+                3 -> """{"word":"porter","meaning":null,"status":"learning"}"""
+                4 -> """{"word":"","meaning":"carries","status":"learning"}"""
+                else -> """{"word":"porter","meaning":"carries"}"""
+            }.toByteArray()
+        }, selectionSaved = { error("No successful save") })
+        assertNull(tools.selection(tap.copy(start = 0), WordStatus.LEARNING))
+        assertNull(tools.selection(tap, WordStatus.NEW))
+        assertEquals(0, calls)
+        repeat(5) { assertNull(tools.selection(tap, WordStatus.LEARNING)) }
+        assertNull(ReviewTools(root, root, "").selection(tap, WordStatus.KNOWN))
     }
 
     @Test fun editsUseTheSavedWordAndLanguageAndSurviveOffline() {

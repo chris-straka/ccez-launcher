@@ -177,6 +177,16 @@ isn't installed there.
 
 ## Status
 
+2026-12-30 — A tap in a sentence highlights one word in place.
+Launcher sends its exact position, sentence and available translation
+to Words at `/review/selection`. Words resolves the base form and English
+meaning with AI and reports the shared status. Learning and Known
+request a write on that same endpoint. The checkmark follows the
+confirmed answer, including for repeated spellings. Launcher pulls
+changes immediately after a save. An unavailable or uncertain reading
+leaves vocabulary unchanged. The bubble opens word chat and offers to
+check the sentence. Dictionary credits live in Settings.
+
 2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic
 and 46 Hindi letters, including when they appear above a saved word.
 Each stroke follows pressure points with repeatable bristle marks.
@@ -199,8 +209,8 @@ checked status button use this color. Learning (🌱) and Known (🧠)
 stay centered as the check moves between them. TalkBack reads each
 status by name. The highlight keeps the sentence's font weight and
 the gloss has space for a second line. Revealed sentences dim
-known words and underline words in Learning, as in Keys. Local saves
-and incoming vocabulary refresh the sentence and selection in place.
+known words and underline words in Learning, as in Keys. Synced changes
+refresh the sentence and selection in place.
 
 2026-12-30 — Tap the flags in Settings → Review languages to toggle
 each language immediately. French starts enabled. The selection filters
@@ -208,17 +218,6 @@ Home, app gates and the screen command. `words.review_languages` takes
 a list such as `["fr","ko"]`. An empty list pauses reviews.
 Revealed letters use Keys' breakdowns for Hangul, Devanagari, Arabic
 and Han characters. The character view leaves out the source word.
-
-2026-12-30 — A tap in a sentence highlights the selected word in place.
-Home shows one contextual gloss. Learning and Known replace the grade
-buttons until the selection closes. A saved answer or a match in the
-translation works locally. Ambiguous terms can use the configured
-Words AI proxy. The bubble opens chat about that word, with a starter
-to check the current sentence. Dictionary credits live in Settings.
-
-2026-12-29 — Launcher 0.1.184 embeds the Keys core at 12990f7.
-Add to Learning uses the shared sentence selector from ccez-lang-core
-v0.2.7. A selection in a passage keeps only its surrounding sentence.
 
 2026-12-29 — Home automatically requests a missing picture on reveal
 for the prompt sentence of a meaning Words flags for repeated misses.

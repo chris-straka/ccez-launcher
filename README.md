@@ -118,17 +118,17 @@ An Android home screen built around learning languages (see `PLAN.md`).
   credit. Home reuses saved pictures, including after a failed download.
   Swiping to other examples and syncing your deck never order pictures.
 - In a revealed sentence, known words are dimmer and words in Learning
-  are underlined, as in Keys. Tap a word. The highlight moves to that
-  word and Home shows one English meaning in place. It uses the saved
-  answer or a match in the translation when possible. For unclear
-  cases it can ask the configured Words server for a short translation
-  in context. Without a reliable answer, the controls still work.
+  are underlined, as in Keys. Tap a word to highlight it. Home sends
+  that occurrence, its sentence and the available translation to Words.
+  Its AI identifies the base form and one English meaning in context.
+  For example, *sens* in *je me sens bien* belongs to *se sentir*.
+  In *le sens du mot* it belongs to *sens*.
   🌱 (Learning) and 🧠 (Known) temporarily replace the grades.
-  A check marks the saved choice. Both stay dark for a new word.
-  Tap either to change the selected
-  headword across synced apps. Choosing Learning sends the containing
-  sentence to Words to help pick the sense. Neither action grades
-  the original review. Back or × returns to that review.
+  A check marks the status Words confirms for that occurrence. Both
+  stay dark for a new word. Tap either to save the change in Words
+  across synced apps. Saving requires a connection. If Words cannot
+  resolve the selection, the vocabulary stays unchanged. Neither action
+  grades the original review. Back or × returns to that review.
   The speaker plays the selected word. The chat bubble opens word chat.
   Choose **Is this example sentence correct?** to check the sentence
   and translation in view. Hold the sentence to select a phrase.

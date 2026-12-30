@@ -100,29 +100,6 @@ object Words {
         WordSync.soon(ctx)
     }
 
-    /** A lookup can close immediately. Keep the write alive without advancing the review. */
-    internal fun saveSelection(
-        lang: String, word: String, sentence: String, status: WordStatus, source: () -> Engine,
-    ): Deferred<Boolean> {
-        val app = App.instance
-        return app.scope.async(Dispatchers.IO) {
-            val saved = runCatching {
-                val engine = source()
-                when (status) {
-                    WordStatus.LEARNING -> engine.learnSentenceWord(lang, word, sentence)
-                    WordStatus.KNOWN -> {
-                        engine.setWordStatus(lang, word, status)
-                        // The core ignores selections without a usable headword.
-                        engine.wordStatus(lang, word) == status
-                    }
-                    WordStatus.NEW -> false
-                }
-            }.onFailure { failed("save-selection-failed", it) }.getOrDefault(false)
-            if (saved) statusChanged(app)
-            saved
-        }
-    }
-
     /** A word's status set on its card (Learning / Known / neither). */
     fun setStatus(ctx: Context, lang: String, word: String, status: WordStatus, scope: CoroutineScope): Job =
         scope.launch(Dispatchers.IO) {

@@ -59,14 +59,38 @@ import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
 
-internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0)
-internal class SentenceLookup(val word: SentenceWord, val lang: String) {
-    var status by mutableStateOf(word.token.status)
-    var gloss by mutableStateOf<String?>(null)
-    var head = word.token.lemma.ifBlank { word.token.text }
+internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0) {
+    fun selection(lang: String) = SentenceSelection(lang, token.text, hint.line, start, hint.translation)
+}
+
+/** One slot per occurrence in the open review. A late lookup cannot undo an explicit save. */
+internal class SelectionState {
+    var reading by mutableStateOf<SentenceReading?>(null)
+    var saving by mutableStateOf<WordStatus?>(null)
+    var failed by mutableStateOf(false)
+    var revision = 0
+
+    fun save(tools: ReviewTools, tap: SentenceSelection, target: WordStatus) {
+        if (saving != null || reading?.status == target) return
+        revision++
+        saving = target
+        failed = false
+        // Finish even if the learner closes the lookup or opens a different word.
+        App.instance.scope.launch(Dispatchers.Main.immediate) {
+            val result = withContext(Dispatchers.IO) { tools.selection(tap, target) }
+            if (result == null) failed = true else reading = result
+            saving = null
+        }
+    }
+}
+
+internal class SentenceLookup(val word: SentenceWord, val lang: String, val state: SelectionState) {
+    var fallback by mutableStateOf<String?>(null)
+    val gloss get() = state.reading?.meaning ?: fallback
     val letter = letterAt(lang, word.token.text, word.offset)
 
     fun topic(): WordTopic {
+        val head = state.reading?.word ?: word.token.text
         val w = ScreenWord(lang, head, word.token.text, gloss.orEmpty(), emptyList())
         return WordTopic(w, word.token.ruby, gloss.orEmpty(), word.hint)
     }
@@ -74,7 +98,8 @@ internal class SentenceLookup(val word: SentenceWord, val lang: String) {
 
 internal class SentenceActions(
     val lang: String, val tools: ReviewTools, val say: (String, String) -> Unit,
-    val lookup: SentenceLookup?, val select: (SentenceWord) -> Unit,
+    val lookup: SentenceLookup?, val readings: Map<SentenceSelection, SelectionState>,
+    val select: (SentenceWord) -> Unit,
 ) {
     fun sentence(hint: ReviewHint) = lookup?.word?.takeIf { it.hint.line == hint.line }?.let {
         highlightedSentence(hint.line, it.token.text, it.start)
@@ -84,34 +109,32 @@ internal class SentenceActions(
 // Keep the original line and review alive. Changing the page, the selected
 // occurrence or the review discards all late replies from the prior selection.
 @Composable internal fun loadLookup(lookup: SentenceLookup, tools: ReviewTools, answer: String) {
-    LaunchedEffect(lookup, tools, answer) {
+    val version by WordSync.vocabularyChanges.collectAsState()
+    LaunchedEffect(lookup, tools, answer, version) {
+        val state = lookup.state
+        if (state.saving != null) return@LaunchedEffect
+        val revision = state.revision
         val (token, hint, start) = lookup.word
-        val lang = lookup.lang
         val target = token.text.equals(hint.form, ignoreCase = true) &&
             start == hint.line.indexOf(hint.form, ignoreCase = true)
-        if (target && answer.isNotBlank()) lookup.gloss = answer
-        val engine = withContext(Dispatchers.IO) { runCatching { tools.senseEngine() }.getOrNull() }
-        val card = withContext(Dispatchers.IO) {
-            runCatching { engine?.wordCard(lang, token.text, token.lemma) }.getOrNull()
-        }
-        lookup.head = card?.lemma?.takeIf { it.isNotBlank() } ?: lookup.head
-        if (lookup.gloss != null) return@LaunchedEffect
-        lookup.gloss = withContext(Dispatchers.IO) {
-            val meanings = card?.meanings.orEmpty()
-            tools.contextualMeaning(lang, hint, token.text, start, meanings).orEmpty()
-        }
+        if (target && answer.isNotBlank()) lookup.fallback = answer
+        val result = withContext(Dispatchers.IO) { tools.selection(lookup.word.selection(lookup.lang)) }
+        if (revision != state.revision) return@LaunchedEffect
+        if (result != null) state.reading = result
+        else if (lookup.fallback == null) lookup.fallback = ""
     }
 }
 
 // Follow Keys' strip. Preserve the accent and the original text offsets
 // for the aligned gloss, tapping, selection and line wrapping.
-private fun AnnotatedString.withStatuses(words: List<SentenceWord>): AnnotatedString {
+private fun AnnotatedString.withStatuses(words: List<SentenceWord>, statuses: List<WordStatus>): AnnotatedString {
     val focus = spanStyles.firstOrNull()
     return buildAnnotatedString {
         append(this@withStatuses)
-        for ((token, _, start) in words) {
+        for ((index, word) in words.withIndex()) {
+            val (token, _, start) = word
             val end = start + token.text.length
-            when (token.status) {
+            when (statuses[index]) {
                 WordStatus.KNOWN -> if (focus == null || end <= focus.start || start >= focus.end) {
                     addStyle(SpanStyle(color = Palette.dim), start, end)
                 }
@@ -158,14 +181,16 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     }
     val words by produceState(emptyList<SentenceWord>(), tokens) { value = tokens.await() }
     val lookup = actions.lookup?.takeIf { it.word.hint.line == hint.line }
-    // Use the same lemma-aware result for the sentence and both buttons,
-    // including changes synced while the lookup is open.
-    LaunchedEffect(words, lookup) {
-        if (lookup == null) return@LaunchedEffect
-        words.firstOrNull { it.start == lookup.word.start && it.token.text == lookup.word.token.text }
-            ?.let { lookup.status = it.token.status }
+    // A local token carries a spelling-level estimate. Don't propagate a saved
+    // sense between repeated spellings, or let a refresh undo a verified answer.
+    val counts = remember(words) { words.groupingBy { it.token.text.lowercase() }.eachCount() }
+    val statuses = words.map { item ->
+        actions.readings[item.selection(actions.lang)]?.reading?.status
+            ?: if (counts[item.token.text.lowercase()] == 1) item.token.status else WordStatus.NEW
     }
-    val sentence = remember(hint, lookup, words, Palette.accent) { actions.sentence(hint).withStatuses(words) }
+    val sentence = remember(hint, lookup, words, statuses, Palette.accent) {
+        actions.sentence(hint).withStatuses(words, statuses)
+    }
     var layout by remember(hint.line) { mutableStateOf<TextLayoutResult?>(null) }
     var down by remember(hint.line) { mutableStateOf<Offset?>(null) }
     val taps = Modifier.pointerInput(hint.line) {
@@ -183,8 +208,8 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
             else actions.select(match.copy(offset = index - match.start))
         }
     }.semantics {
-        customActions = words.map { item ->
-            val label = when (item.token.status) {
+        customActions = words.mapIndexed { index, item ->
+            val label = when (statuses[index]) {
                 WordStatus.LEARNING -> ", Learning"
                 WordStatus.KNOWN -> ", Known"
                 WordStatus.NEW -> ""
@@ -218,31 +243,21 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
 @Composable internal fun LookupActions(
     lookup: SentenceLookup, actions: SentenceActions, modifier: Modifier,
 ) {
-    val scope = rememberCoroutineScope()
-    var saving by remember(lookup) { mutableStateOf<WordStatus?>(null) }
-    var failed by remember(lookup) { mutableStateOf(false) }
-    fun save(target: WordStatus) {
-        if (saving != null || lookup.status == target) return
-        saving = target
-        failed = false
-        val (token, hint) = lookup.word
-        val result = Words.saveSelection(lookup.lang, token.text, hint.line, target, actions.tools.senseEngine)
-        scope.launch {
-            if (result.await()) lookup.status = target else failed = true
-            saving = null
-        }
-    }
+    val state = lookup.state
+    val saving = state.saving
     Column(modifier.widthIn(max = 356.dp).fillMaxWidth().testTag("sentence-word"),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (failed) Text("Couldn’t save this word.", color = Palette.label)
+        if (state.failed) Text("Couldn’t save this word.", color = Palette.label)
         if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun choice(target: WordStatus, label: String, symbol: String) {
-                val active = lookup.status == target
+                val active = state.reading?.status == target
                 val enabled = saving == null && !active
                 Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (active) Palette.accent else Palette.raised)
                     .semantics { selected = active; contentDescription = label }
-                    .clickable(enabled = enabled, role = Role.Button) { save(target) },
+                    .clickable(enabled = enabled, role = Role.Button) {
+                        state.save(actions.tools, lookup.word.selection(lookup.lang), target)
+                    },
                     contentAlignment = Alignment.Center) {
                     // Keep each symbol centered as the check moves between buttons.
                     Text(symbol, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
