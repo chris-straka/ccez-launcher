@@ -92,6 +92,7 @@ class LetterWallpaper : WallpaperService() {
     }
 
     private inner class LetterEngine : Engine() {
+        private val wordBrush = WordBrush()
         private var targetsLock = false
         private var listening = false
         // A lock-only wallpaper can disappear before the unlock broadcast arrives.
@@ -191,7 +192,7 @@ class LetterWallpaper : WallpaperService() {
                     }
                     else -> locked() ?: return
                 }
-                LetterArt.draw(canvas, example)
+                LetterArt.draw(canvas, example, wordBrush)
                 if (!isPreview) lockPronunciation.shown(example)
             } finally {
                 holder.unlockCanvasAndPost(canvas)

@@ -26,12 +26,16 @@ class LetterArtTest {
         for (card in LetterExamples.arabic) assertTrue(card.letter, LetterBrush().arabic(card.letter))
         for (card in LetterExamples.hindi) assertTrue(card.letter, LetterBrush().hindi(card.letter))
 
+        val brush = WordBrush()
         fun render(card: LockLetter) = Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888).also {
             it.eraseColor(Color.BLACK)
-            LetterArt.draw(Canvas(it), card)
+            LetterArt.draw(Canvas(it), card, brush)
         }
         for (card in listOf(LetterExamples.arabic.first(), LetterExamples.hindi.first())) {
             val first = render(card)
+            assertTrue(first.sameAs(render(card)))
+            // Repaint after a different highlight has replaced the cached word.
+            assertTrue(!first.sameAs(render(card.copy(highlight = card.word.takeLast(1)))))
             assertTrue(first.sameAs(render(card)))
             // The brush leaves shades within the stroke, beyond antialiasing against black.
             val accent = requireNotNull(card.style.accent)

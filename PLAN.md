@@ -180,8 +180,10 @@ isn't installed there.
 2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic
 and 46 Hindi letters, including when they appear above a saved word.
 Each stroke follows pressure points with repeatable bristle marks.
-Lateef and Hind still draw the complete words and any letter outside
-the two alphabets. Chinese and Japanese keep their existing brush fonts.
+The brush follows the contours of complete words, including saved
+vocabulary. Android shapes each word before painting so Arabic joins
+and Hindi vowel signs stay in place across the color change.
+Chinese and Japanese keep their existing brush fonts.
 
 2026-12-30 — Examples should make the intended sense clear from
 the sentence alone. When the editor uses a direct AI suggestion, it
@@ -456,12 +458,12 @@ together when the dictionary cannot split them. To rebuild the alignment
 and KANJIDIC2 gloss asset, see `scripts/tools letter-readings` and
 `app/src/main/assets/licenses/letter-readings.txt`.
 
-LetterArt uses the regular faces of [Lateef](https://github.com/google/fonts/tree/main/ofl/lateef),
-[Hind](https://github.com/google/fonts/tree/main/ofl/hind),
-[Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)
-and [Yuji Syuku](https://github.com/google/fonts/tree/main/ofl/yujisyuku).
-OFL notices ship in `app/src/main/assets/licenses`. The two brush fonts
-include their full character sets for words added after installation.
+LetterArt shapes Arabic words with [Lateef Bold](https://github.com/google/fonts/tree/main/ofl/lateef)
+and Hindi words with [Tillana SemiBold](https://github.com/google/fonts/tree/main/ofl/tillana).
+Chinese uses [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)
+and Japanese uses [Yuji Syuku](https://github.com/google/fonts/tree/main/ofl/yujisyuku).
+The bundled fonts include their full character sets for words added after
+installation. OFL notices ship in `app/src/main/assets/licenses`.
 
 The wallpaper leaves room above the system sensor. Previews do not
 move the sequence. Lock screen examples have no effect on grades.

@@ -17,8 +17,8 @@ import kotlin.math.min
 
 // Match the apparent size of the ink across fonts with very different em boxes.
 internal enum class LetterStyle(@FontRes val font: Int, val accent: Int?, val size: Float, val wordSize: Float) {
-    Arabic(R.font.lateef, 0xffffbe98.toInt(), .54f, .18f),
-    Hindi(R.font.hind, 0xff9ddcd2.toInt(), .39f, .147f),
+    Arabic(R.font.lateef, 0xffffbe98.toInt(), .54f, .212f),
+    Hindi(R.font.tillana, 0xff9ddcd2.toInt(), .39f, .164f),
     Chinese(R.font.mashanzheng, null, .388f, .152f),
     Japanese(R.font.yujisyuku, null, .388f, .152f);
 
@@ -37,7 +37,7 @@ internal val LockLetter.style: LetterStyle
 /** Centre the ink, not the font metrics. This keeps ب and ا in the same space.
  * Shape the word in a single layout so joined Arabic and reordered Hindi vowels survive. */
 internal object LetterArt {
-    fun draw(canvas: Canvas, example: LockLetter) {
+    fun draw(canvas: Canvas, example: LockLetter, wordBrush: WordBrush = WordBrush()) {
         val w = canvas.width.toFloat()
         val h = canvas.height.toFloat()
         // Keep the art between the clock and the fingerprint reader.
@@ -52,7 +52,7 @@ internal object LetterArt {
         }
         val accent = requireNotNull(style.accent)
 
-        fun line(text: CharSequence, y: Float, size: Float, maxHeight: Float, color: Int, lang: String) {
+        fun line(text: CharSequence, y: Float, size: Float, maxHeight: Float, color: Int, lang: String, brushWord: Boolean = false) {
             val plain = text.toString()
             paint.textLocale = Locale.forLanguageTag(lang)
             paint.typeface = if (lang == "en") null else style.face
@@ -71,7 +71,8 @@ internal object LetterArt {
                 .build()
             canvas.save()
             canvas.translate(0f, y - bounds.exactCenterY() - layout.getLineBaseline(0))
-            layout.draw(canvas)
+            if (brushWord && layout.lineCount == 1) wordBrush.draw(canvas, layout, bounds, example)
+            else layout.draw(canvas)
             canvas.restore()
         }
 
@@ -91,7 +92,7 @@ internal object LetterArt {
         val word = SpannableString(example.word).apply {
             setSpan(ForegroundColorSpan(accent), start, start + example.highlight.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        line(word, center + unit * .125f, style.wordSize, .18f, 0xfff4f4f5.toInt(), example.lang)
+        line(word, center + unit * .125f, style.wordSize, .18f, 0xfff4f4f5.toInt(), example.lang, brushWord = true)
         val caption = listOf(example.reading, example.meaning).filter { it.isNotBlank() }
             .joinToString("  ·  ").ifBlank { example.sound }
         if (caption.isNotBlank()) {
