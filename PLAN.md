@@ -179,7 +179,7 @@ isn't installed there.
 
 2026-12-29 — Home and word chat use one answer per example. Synonyms
 remain in the editor. Cards with multiple meanings use a sentence
-prompt in every source language, including English. Whisper listens
+prompt for the language being learned. English is the answer language. Whisper listens
 for changes in quiet speech while ignoring steady low-level noise.
 
 2026-12-29 — Word chat fills the screen. Back returns to the same
