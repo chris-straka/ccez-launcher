@@ -386,12 +386,15 @@ infinitive, imperfect and transitivity in place of the verb bolt. A tap
 explains a symbol. Translation suggestions try the Words server's
 Command Code route to DeepSeek first, then the API key. Ask is unchanged.
 
-2026-12-30 — After unlock, tapping an empty Home Ask field shows the
-last word drawn on the lock screen. It stays in memory until screen off
-or wallpaper removal. A speaker replays it. Mark known uses the saved
-spelling and syncs the whole word. I know this hides a built-in example
-on this phone. Either action offers Undo. Settings can restore all hidden
-examples. Opening Ask sends nothing and leaves drafts and grades alone.
+2026-12-30 — After unlock, the last lock screen word replaces the date
+while Home Ask has focus and the keyboard is visible. Typing keeps it
+there. Closing the keyboard restores the usual row. The last app stays
+available on the right. The word stays in memory until screen off or
+wallpaper removal. Tap the word or speaker to hear it. The checkmark
+marks a saved word Known across apps using the saved spelling, or hides
+a built-in example locally. It becomes an undo arrow. Settings can
+restore all hidden examples. Opening Ask sends nothing and leaves
+drafts and grades alone.
 
 2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.

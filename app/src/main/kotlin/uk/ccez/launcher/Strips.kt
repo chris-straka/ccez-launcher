@@ -7,9 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,23 +59,22 @@ import kotlinx.coroutines.withContext
     return last?.takeUnless { it.key in layout.privateApps || it.key in layout.hidden }
 }
 
-@Composable fun ContinueStrip(showDate: Boolean, resumed: Int, entry: AppEntry?, onLaunch: (AppEntry) -> Unit) {
-    val date = if (showDate) rememberHomeTime(resumed).toLocalDate() else null
-    DateAndLastApp(date, entry, onLaunch)
-}
-
 private val shortDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 /** The date is read-only. Only the app side can launch anything. */
-@Composable internal fun DateAndLastApp(date: LocalDate?, entry: AppEntry?, onLaunch: (AppEntry) -> Unit) {
-    if (entry == null && date == null) return
+@Composable internal fun DateAndLastApp(
+    date: LocalDate?, entry: AppEntry?, word: UnlockedWord? = null, onLaunch: (AppEntry) -> Unit,
+) {
+    if (entry == null && date == null && word == null) return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Look.margin, vertical = 4.dp).testTag("date-and-app"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val bubble = Modifier.weight(1f).clip(RoundedCornerShape(Look.radius)).background(Palette.cell)
-        if (date != null) {
+        if (word != null) {
+            AskLockWord(word, bubble)
+        } else if (date != null) {
             BoxWithConstraints(bubble.testTag("home-date"), contentAlignment = Alignment.Center) {
                 val showIcon = maxWidth >= 54.dp + with(LocalDensity.current) { 98.sp.toDp() }
                 Row(
@@ -148,16 +150,20 @@ object LastApp {
     }.getOrNull()
 }
 
-/** The Ask field: answered on home by ccez-llm's AskService (Ask.kt), else through its `ccez-llm://send?text=` link. */
-@Composable internal fun LlmAskStrip(modifier: Modifier, homePresses: Int, draft: AskDraft, tools: @Composable () -> Unit) {
+/** Back can hide the keyboard without clearing focus. Require both to replace the date. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun LlmAskStrip(
+    modifier: Modifier, homePresses: Int, draft: AskDraft, date: LocalDate?, lastApp: AppEntry?,
+    onLaunch: (AppEntry) -> Unit, tools: @Composable () -> Unit,
+) {
     val ctx = LocalContext.current
     val turns by Ask.turns.collectAsState()
     var focused by remember { mutableStateOf(false) }
     Column(modifier) {
-        if (focused && turns.isEmpty() && draft.text.value.isBlank()) {
-            lastLockWord.recent?.let { AskLockWord(it) }
-        }
-        AskInput(Modifier.fillMaxWidth(), homePresses, turns.any { !it.done }, turns.isEmpty(), tools, draft,
+        val word = if (focused && WindowInsets.isImeVisible) lastLockWord.recent else null
+        DateAndLastApp(date, lastApp, word, onLaunch)
+        AskInput(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses,
+            turns.any { !it.done }, turns.isEmpty(), tools, draft,
             onFieldFocus = { focused = it }) { question ->
             if (Ask.send(ctx, question)) true else runCatching {
                 ctx.startActivity(

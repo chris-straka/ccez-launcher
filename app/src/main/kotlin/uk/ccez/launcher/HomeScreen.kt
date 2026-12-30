@@ -379,18 +379,19 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
         if (showControls) Column(Modifier.fillMaxWidth().homeControls(pictureVisible, true, reviewTaps.pictureOpacity)) {
             WidgetStrip(maxHeight = widgetCap, closeKey = homePresses)
             DashStrip(onOpen = onOpenDash)
-            Column(Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top }) {
-                ContinueStrip(showDate = !showClock, resumed = resumed, entry = lastApp, onLaunch = onLaunch)
-                LlmAskStrip(Modifier.fillMaxWidth().padding(horizontal = Look.margin), homePresses, askDraft) {
-                    if (showSketchpad) {
-                        IconAction(
-                            icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
-                            name = if (canDraw) "Back to words" else "Sketchpad",
-                            modifier = Modifier.padding(start = 8.dp).size(Look.field)
-                                .background(Palette.cell, RoundedCornerShape(Look.radius)).testTag("sketchpad"),
-                            tint = if (canDraw) Palette.accent else Palette.label,
-                        ) { canDraw = !canDraw }
-                    }
+            val date = if (showClock) null else rememberHomeTime(resumed).toLocalDate()
+            LlmAskStrip(
+                Modifier.fillMaxWidth().onGloballyPositioned { overAsk = it.boundsInRoot().top },
+                homePresses, askDraft, date, lastApp, onLaunch,
+            ) {
+                if (showSketchpad) {
+                    IconAction(
+                        icon = if (canDraw) LauncherIcons.Check else LauncherIcons.Sketchpad,
+                        name = if (canDraw) "Back to words" else "Sketchpad",
+                        modifier = Modifier.padding(start = 8.dp).size(Look.field)
+                            .background(Palette.cell, RoundedCornerShape(Look.radius)).testTag("sketchpad"),
+                        tint = if (canDraw) Palette.accent else Palette.label,
+                    ) { canDraw = !canDraw }
                 }
             }
             Spacer(Modifier.height(4.dp))
