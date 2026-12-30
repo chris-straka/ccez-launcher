@@ -177,6 +177,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Launcher 0.1.184 embeds the Keys core at 12990f7.
+Add to Learning uses the shared sentence selector from ccez-lang-core
+v0.2.7. A selection in a passage keeps only its surrounding sentence.
+
 2026-12-29 — Home automatically requests a missing picture on reveal
 for the prompt sentence of a meaning Words flags for repeated misses.
 Words rechecks eligibility and the sentence before drawing. Saved picture
