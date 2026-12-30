@@ -3,6 +3,7 @@ package uk.ccez.launcher
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import java.nio.file.Files
 import java.util.zip.GZIPOutputStream
 import kotlin.math.abs
@@ -66,7 +67,7 @@ class LockVocabularyTest {
                 // flat text with antialiased edges against black.
                 val word = IntArray(720 * 140)
                 image.getPixels(word, 0, 720, 0, 800, 720, 140)
-                val accent = requireNotNull(card.style.accent)
+                val accent = Palette.accent.toArgb()
                 assertTrue(card.word, word.any { Color.red(it) > 244 && Color.blue(it) > 245 })
                 assertTrue(card.highlight, word.any {
                     Color.green(it) > Color.green(accent) && abs(Color.red(it) - Color.blue(it)) > 35
@@ -74,7 +75,7 @@ class LockVocabularyTest {
                 // Only the pronunciation prefix has the same ink as the letter.
                 val caption = IntArray(720 * 80)
                 image.getPixels(caption, 0, 720, 0, 950, 720, 80)
-                val colored = caption.indices.filter { caption[it] == card.style.accent }
+                val colored = caption.indices.filter { caption[it] == accent }
                 assertTrue(colored.isNotEmpty() && colored.all { it % 720 < 360 })
                 assertTrue(0xffccccd1.toInt() in caption)
                 app.filesDir.resolve("learning-${card.lang}.png").outputStream().use {

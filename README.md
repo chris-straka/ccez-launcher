@@ -188,9 +188,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   home reviews only cover other languages. Arabic and Hindi start
   with their alphabet examples. Once you save words in either
   language, its turns alternate between letters and your words.
-  The large letters and the words beneath them both have brush strokes.
-  The letter, its place in the word and the matching sound in the
-  pronunciation share a color, peach for Arabic and mint for Hindi.
+  All four scripts have painted strokes on the large character and
+  the word beneath it. In Arabic and Hindi, the letter, its place in
+  the word and the matching sound in the pronunciation share the
+  accent you choose in Home settings. Chinese and Japanese keep
+  the reading colors described above.
   New words appear after sync. Mark one Known to remove it from
   the personal rotation. The wallpaper works offline from the last sync.
   Lock screen examples stay on the lock screen. Seeing one never

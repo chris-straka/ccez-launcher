@@ -33,7 +33,7 @@ object SettingDefs {
     const val REVIEW_LANGUAGES = "words.review_languages"
     const val ACCENT = "home.accent"
 
-    val accent = Def(ACCENT, Kind.Accent, "blue", "Accent", "The highlight color for words, translations and controls.")
+    val accent = Def(ACCENT, Kind.Accent, "blue", "Accent", "Highlights words and controls on Home and Arabic and Hindi letters on the lock screen.")
     val rows = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
         Def("home.draw", Kind.Bool, true, "Sketchpad button", "Show the button beside Ask that switches between word review and drawing."),

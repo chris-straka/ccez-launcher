@@ -3,9 +3,26 @@ package uk.ccez.launcher
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.random.Random
+
+/** Keep the selected swatch or reading colour in the middle of the stroke. */
+internal class BrushInk(val base: Int) {
+    val deep: Int
+    val light: Int
+    val pearl: Int
+
+    init {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(base, hsl)
+        val (hue, saturation, lightness) = hsl
+        deep = ColorUtils.HSLToColor(floatArrayOf(hue, saturation * .85f, lightness * .47f))
+        light = ColorUtils.HSLToColor(floatArrayOf(hue, saturation, lightness + (1f - lightness) * .72f))
+        pearl = ColorUtils.HSLToColor(floatArrayOf(hue, saturation * .2f, .48f))
+    }
+}
 
 /** A pen stroke is a series of (x, y, width) knots in the artist's coordinates.
  * Follow the changing pressure with a band of paint and finer groups of bristles. */
@@ -51,7 +68,7 @@ internal class LetterBrush {
         strokes += samples
     }
 
-    fun draw(canvas: Canvas, x: Float, y: Float, unit: Float, style: LetterStyle) {
+    fun draw(canvas: Canvas, x: Float, y: Float, unit: Float, colors: BrushInk) {
         val ink = strokes.flatten()
         val left = ink.minOf { it.x - abs(it.nx) }
         val right = ink.maxOf { it.x + abs(it.nx) }
@@ -64,10 +81,9 @@ internal class LetterBrush {
         canvas.translate(-(left + right) / 2, -(top + bottom) / 2)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val path = Path()
-        val accent = requireNotNull(style.accent)
-        val warm = style == LetterStyle.Arabic
-        val deep = if (warm) 0xd7512c else 0x126482
-        val light = if (warm) 0xfff4bf else 0xe7ffdf
+        val accent = colors.base
+        val deep = colors.deep and 0xffffff
+        val light = colors.light and 0xffffff
         // The same brush on every wake. Each strand follows the normal to the
         // centre line and can run dry independently of its neighbours.
         val hairs = Random(strokes.first().first().x.toInt())

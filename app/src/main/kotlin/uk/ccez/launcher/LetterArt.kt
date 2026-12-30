@@ -12,15 +12,16 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import androidx.annotation.FontRes
+import androidx.compose.ui.graphics.toArgb
 import java.util.Locale
 import kotlin.math.min
 
 // Match the apparent size of the ink across fonts with very different em boxes.
-internal enum class LetterStyle(@FontRes val font: Int, val accent: Int?, val size: Float, val wordSize: Float) {
-    Arabic(R.font.lateef, 0xffffbe98.toInt(), .54f, .212f),
-    Hindi(R.font.tillana, 0xff9ddcd2.toInt(), .39f, .164f),
-    Chinese(R.font.mashanzheng, null, .388f, .152f),
-    Japanese(R.font.yujisyuku, null, .388f, .152f);
+internal enum class LetterStyle(@FontRes val font: Int, val size: Float, val wordSize: Float) {
+    Arabic(R.font.lateef, .54f, .212f),
+    Hindi(R.font.tillana, .39f, .164f),
+    Chinese(R.font.mashanzheng, .388f, .152f),
+    Japanese(R.font.yujisyuku, .388f, .152f);
 
     val face by lazy { App.instance.resources.getFont(font) }
 }
@@ -47,10 +48,11 @@ internal object LetterArt {
         val bounds = Rect()
         val center = h * .5f
         if (example.parts.isNotEmpty()) {
-            drawCompound(canvas, example, center, unit, paint)
+            drawCompound(canvas, example, center, unit, paint, wordBrush)
             return
         }
-        val accent = requireNotNull(style.accent)
+        val accent = Palette.accent.toArgb()
+        val ink = BrushInk(accent)
 
         fun line(text: CharSequence, y: Float, size: Float, maxHeight: Float, color: Int, lang: String, brushWord: Boolean = false) {
             val plain = text.toString()
@@ -71,7 +73,7 @@ internal object LetterArt {
                 .build()
             canvas.save()
             canvas.translate(0f, y - bounds.exactCenterY() - layout.getLineBaseline(0))
-            if (brushWord && layout.lineCount == 1) wordBrush.draw(canvas, layout, bounds, example)
+            if (brushWord && layout.lineCount == 1) wordBrush.draw(canvas, layout, bounds, example, ink)
             else layout.draw(canvas)
             canvas.restore()
         }
@@ -85,7 +87,7 @@ internal object LetterArt {
             LetterStyle.Hindi -> brush.hindi(example.letter)
             else -> false
         }
-        if (painted) brush.draw(canvas, w / 2, letterY, unit, style)
+        if (painted) brush.draw(canvas, w / 2, letterY, unit, ink)
         else line(example.letter, letterY, style.size, .35f, accent, example.lang)
 
         val start = example.word.indexOf(example.highlight)
@@ -111,18 +113,19 @@ internal object LetterArt {
 
     /** Pinyin and furigana sit over the characters they pronounce. Leave room for
      * longer readings like xiōng and for any unannotated kana after the kanji. */
-    private fun drawCompound(canvas: Canvas, example: LockLetter, center: Float, unit: Float, paint: TextPaint) {
+    private fun drawCompound(
+        canvas: Canvas, example: LockLetter, center: Float, unit: Float, paint: TextPaint, brush: WordBrush,
+    ) {
         val x = canvas.width / 2f
-        val bounds = Rect()
         val style = example.style
-        paint.textAlign = Paint.Align.CENTER
 
         fun glyph(text: String, ink: Int, cx: Float, cy: Float, size: Float) {
             paint.typeface = style.face
             paint.color = ink
             paint.textSize = size * unit
-            paint.getTextBounds(text, 0, text.length, bounds)
-            canvas.drawText(text, cx, cy - bounds.exactCenterY(), paint)
+            paint.textAlign = Paint.Align.LEFT
+            brush.glyph(canvas, text, paint, cx, cy)
+            paint.textAlign = Paint.Align.CENTER
         }
 
         glyph(example.letter, requireNotNull(example.focusInk), x, center - unit * .268f, style.size)
