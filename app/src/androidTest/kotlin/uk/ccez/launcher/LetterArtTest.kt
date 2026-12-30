@@ -7,14 +7,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LetterArtTest {
-    @Test fun renderGardenAndFireworksForTheScreenshotCheck() {
+    @Test fun renderAllScriptsForTheScreenshotCheck() {
         val wallpaper = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
-        for ((word, name) in listOf("花园" to "letter-art.png", "花火" to "kanji-art.png")) {
+        val examples = listOf(
+            "كَوْكَب" to "arabic-art.png", "कमल" to "hindi-art.png",
+            "花园" to "letter-art.png", "花火" to "kanji-art.png",
+        )
+        for ((word, name) in examples) {
             wallpaper.eraseColor(Color.BLACK)
             LetterArt.draw(Canvas(wallpaper), LetterExamples.decks.flatten().single { it.word == word })
             App.instance.filesDir.resolve(name).outputStream().use {
                 assertTrue(wallpaper.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
+        }
+    }
+
+    @Test fun brushCoversBothAlphabetsAndRedrawsTheSameLetterConsistently() {
+        for (card in LetterExamples.arabic) assertTrue(card.letter, LetterBrush().arabic(card.letter))
+        for (card in LetterExamples.hindi) assertTrue(card.letter, LetterBrush().hindi(card.letter))
+
+        fun render(card: LockLetter) = Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888).also {
+            it.eraseColor(Color.BLACK)
+            LetterArt.draw(Canvas(it), card)
+        }
+        for (card in listOf(LetterExamples.arabic.first(), LetterExamples.hindi.first())) {
+            val first = render(card)
+            assertTrue(first.sameAs(render(card)))
+            // The brush leaves shades within the stroke, beyond antialiasing against black.
+            val accent = requireNotNull(card.style.accent)
+            val pixels = IntArray(360 * 150)
+            first.getPixels(pixels, 0, 360, 0, 232, 360, 150)
+            assertTrue(pixels.any { Color.red(it) > Color.red(accent) || Color.green(it) > Color.green(accent) })
         }
     }
 

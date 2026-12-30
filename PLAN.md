@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic
+and 46 Hindi letters, including when they appear above a saved word.
+Each stroke follows pressure points with repeatable bristle marks.
+Lateef and Hind still draw the complete words and any letter outside
+the two alphabets. Chinese and Japanese keep their existing brush fonts.
+
 2026-12-30 — Examples should make the intended sense clear from
 the sentence alone. When the editor uses a direct AI suggestion, it
 checks for a clue outside the target and drops that field before display.

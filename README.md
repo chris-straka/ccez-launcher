@@ -186,7 +186,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Japanese kana appear above the matching kanji in pink and blue.
   All four languages use your ccez-words Learning lists, even if
   home reviews only cover other languages. Arabic and Hindi start
-  with their alphabet examples. Once you save words in either
+  with their alphabet examples. The large letters use original brush
+  lettering in peach for Arabic and mint for Hindi. The example word
+  below keeps its usual typeface so you can compare the two forms.
+  Once you save words in either
   language, its turns alternate between letters and your words.
   The matching sound in the pronunciation shares the letter's color
   on the lock screen.

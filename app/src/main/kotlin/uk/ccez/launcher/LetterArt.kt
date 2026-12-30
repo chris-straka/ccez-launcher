@@ -75,7 +75,18 @@ internal object LetterArt {
             canvas.restore()
         }
 
-        line(example.letter, center - unit * .23f, style.size, .35f, accent, example.lang)
+        // The large letter has its own brushwork. Keep the word in one
+        // shaped run, including the selected letter and any vowel signs.
+        val letterY = center - unit * .23f
+        val brush = LetterBrush()
+        val painted = when (style) {
+            LetterStyle.Arabic -> brush.arabic(example.letter)
+            LetterStyle.Hindi -> brush.hindi(example.letter)
+            else -> false
+        }
+        if (painted) brush.draw(canvas, w / 2, letterY, unit, style)
+        else line(example.letter, letterY, style.size, .35f, accent, example.lang)
+
         val start = example.word.indexOf(example.highlight)
         val word = SpannableString(example.word).apply {
             setSpan(ForegroundColorSpan(accent), start, start + example.highlight.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
