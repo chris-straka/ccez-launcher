@@ -32,6 +32,10 @@ data class LockLetter(
     // The saved spelling can differ from the painted word, especially in Arabic.
     val savedWord: String? = null,
 ) {
+    // Arabic examples have vowel marks added for display. Personal entries
+    // always keep their exact original spelling, including any marks.
+    internal val vocabularyWord get() = savedWord ?: if (lang == "ar") word.filter(Char::isLetter) else word
+
     // Each built-in deck has one example per letter. Never persist a personal word here.
     internal val exampleId get() = "$lang:$letter"
 }

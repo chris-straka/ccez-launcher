@@ -12,91 +12,111 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uk.ccez.keys.core.WordStatus
 
-/** One unlock, kept in memory. Leaving Ask while a save runs must not lose the
- * write or apply its result to the word from a subsequent unlock. */
+/** Keep an in-flight save with the card, even if the keyboard closes or
+ * a different lock screen appears before the write finishes. */
 internal class UnlockedWord(val card: LockLetter) {
-    var marked by mutableStateOf(false)
+    var status by mutableStateOf<WordStatus?>(null)
         private set
-    var saving by mutableStateOf(false)
+    var saving by mutableStateOf<WordStatus?>(null)
         private set
 
-    fun resetExample() { marked = false }
-
-    fun toggle() {
-        if (saving || lastLockWord.recent !== this) return
-        val known = !marked
-        if (card.savedWord == null) {
-            val hidden = LockVocabulary.hiddenExamples
-            LockVocabulary.hiddenExamples = if (known) hidden + card.exampleId else hidden - card.exampleId
-            marked = known
-            return
+    suspend fun refresh() {
+        if (saving != null) return
+        val latest = withContext(Dispatchers.IO) {
+            runCatching { Words.engine(App.instance).wordStatus(card.lang, card.vocabularyWord) }.getOrNull()
         }
-        saving = true
+        if (saving == null) status = latest
+    }
+
+    fun choose(target: WordStatus) {
+        val before = status ?: return
+        if (target == before || saving != null || lastLockWord.recent !== this) return
+        saving = target
         val app = App.instance
         app.scope.launch(Dispatchers.Main) {
-            val saved = withContext(Dispatchers.IO) { Words.saveLockStatus(card, known) }
-            saving = false
-            if (saved) marked = known
-            else Toast.makeText(app, "Couldn’t change this word. Check Words.", Toast.LENGTH_SHORT).show()
+            val saved = withContext(Dispatchers.IO) { Words.saveLockStatus(card, before, target) }
+            saving = null
+            if (saved) status = target else {
+                refresh()
+                Toast.makeText(app, "Couldn’t change this word. Check Words.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }
 
-/** Share the date bubble's footprint. The word and speaker form one large play target. */
-@Composable internal fun AskLockWord(word: UnlockedWord, modifier: Modifier) {
-    val card = word.card
-    val status = when {
-        !word.marked -> card.meaning.ifBlank { card.reading }
-        card.savedWord == null -> "Hidden"
-        else -> "Known"
-    }
-    val action = when {
-        word.saving -> "Saving…"
-        word.marked -> "Undo"
-        card.savedWord == null -> "I know this"
-        else -> "Mark known"
-    }
-    Row(modifier.height(Look.field).testTag("ask-lock-word"), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button) {
-                val spoken = card.spoken()
-                Speaker.say(App.instance, spoken.text, spoken.lang)
-            }.padding(start = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(LauncherIcons.Speaker, "Hear lock screen word", Modifier.size(18.dp), tint = Palette.accent)
-            Column(Modifier.weight(1f).padding(start = 7.dp)) {
-                Text(card.word, color = Palette.fg, fontWeight = FontWeight.Medium,
-                    autoSize = TextAutoSize.StepBased(12.sp, 18.sp, 1.sp), lineHeight = 1.25.em,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (status.isNotBlank()) Text(status, color = Palette.label, fontSize = 12.sp,
-                    lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+@Composable private fun LockStatusButton(word: UnlockedWord, target: WordStatus, label: String, symbol: String) {
+    val active = word.status == target
+    val enabled = word.status != null && word.saving == null && !active
+    Box(Modifier.size(48.dp).clip(CircleShape)
+        .semantics { selected = active; contentDescription = label }
+        .clickable(enabled = enabled, role = Role.Button) { word.choose(target) },
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(37.dp).background(if (active) Palette.accent else Palette.line, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Text(symbol, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+            if (active) {
+                Icon(LauncherIcons.Check, null, Modifier.align(Alignment.BottomEnd)
+                    .size(14.dp).background(Palette.accent, CircleShape).padding(1.dp), tint = Palette.bg)
+            } else if (word.saving == target) {
+                CircularProgressIndicator(Modifier.size(35.dp), color = Palette.accent, strokeWidth = 2.dp)
             }
         }
-        Box(Modifier.size(48.dp).clickable(enabled = !word.saving, role = Role.Button, onClick = word::toggle),
-            contentAlignment = Alignment.Center) {
-            Icon(if (word.marked) LauncherIcons.Undo else LauncherIcons.Check, action,
-                Modifier.size(30.dp).background(Palette.accent.copy(alpha = .14f), CircleShape).padding(5.dp),
-                tint = if (word.saving) Palette.dim else Palette.accent)
+    }
+}
+
+/** The word plays its pronunciation. Both choices stay in the date bubble. */
+@Composable internal fun AskLockWord(word: UnlockedWord, modifier: Modifier) {
+    val card = word.card
+    LaunchedEffect(word) {
+        WordSync.vocabularyChanges.collectLatest { word.refresh() }
+    }
+    Row(modifier.height(Look.field).testTag("ask-lock-word"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button) {
+            val spoken = card.spoken()
+            Speaker.say(App.instance, spoken.text, spoken.lang)
+        }.padding(start = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+            Text(card.word, color = Palette.fg, fontWeight = FontWeight.Medium,
+                autoSize = TextAutoSize.StepBased(11.sp, 18.sp, 1.sp), lineHeight = 1.25.em,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(LauncherIcons.Speaker, "Hear lock screen word", Modifier.size(13.dp), tint = Palette.accent)
+                val gloss = card.meaning.ifBlank { card.reading }
+                if (gloss.isNotBlank()) Text(gloss, modifier = Modifier.padding(start = 2.dp), color = Palette.label,
+                    autoSize = TextAutoSize.StepBased(10.sp, 12.sp, 1.sp), lineHeight = 15.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
+        LockStatusButton(word, WordStatus.LEARNING, "Learning", "🌱")
+        LockStatusButton(word, WordStatus.KNOWN, "Known", "🧠")
     }
 }

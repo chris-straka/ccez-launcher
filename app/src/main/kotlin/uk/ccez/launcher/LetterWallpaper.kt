@@ -57,6 +57,13 @@ internal class LockCycle(
 
     fun unlocked() { ready = true }
 
+    fun retiredBy(decks: LockDecks): Boolean {
+        val card = selected ?: return false
+        if (ready || decks.contains(card)) return false
+        selected = null
+        return true
+    }
+
     fun locked(decks: LockDecks = LockDecks()): LockLetter {
         val advance = ready || turn < 0
         if (advance) {
@@ -92,8 +99,10 @@ class LetterWallpaper : WallpaperService() {
         if (watch != null) return
         watch = LockVocabulary.watch { updated ->
             val first = decks == null
+            val retired = cycle.retiredBy(updated)
+            if (retired) lastLockWord.clear()
             decks = updated
-            if (first) active.forEach { it.onDecksReady() }
+            if (first || retired) active.forEach { it.onDecksReady() }
         }
     }
 

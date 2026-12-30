@@ -10,6 +10,7 @@ import org.json.JSONObject
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.LearningWord
 import uk.ccez.keys.core.Ruby
+import uk.ccez.keys.core.WordStatus
 
 internal val lockLanguages = setOf("ar", "hi", "zh", "ja")
 
@@ -25,6 +26,13 @@ internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null, hi
         if (examples.isEmpty() && saved.isEmpty()) null else Deck(examples, saved)
     }
     val isEmpty get() = decks.isEmpty()
+
+    /** A sync can retire a word while it is still visible. New glosses and
+     * changes to the order don't invalidate the word already on the screen. */
+    fun contains(card: LockLetter): Boolean = decks.any { deck ->
+        deck.examples.any { it.lang == card.lang && it.vocabularyWord == card.vocabularyWord } ||
+            deck.saved.any { it.lang == card.lang && it.vocabularyWord == card.vocabularyWord }
+    }
 
     fun at(turn: Long): LockLetter {
         val deck = decks[(turn % decks.size).toInt()]
@@ -65,29 +73,44 @@ internal object LockVocabulary {
             WordSync.vocabularyChanged()
         }
 
-    private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean,
-        val hidden: Set<String>)
+    private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean)
+
+    /** Read on IO even if the Learning list hasn't changed. A built-in
+     * example can go straight from New to Known on another device. */
+    private fun excludedExamples(engine: Engine, offlineExamples: Boolean): Set<String> = buildSet {
+        addAll(hiddenExamples)
+        for (deck in LetterExamples.decks) {
+            if (!offlineExamples && deck.first().lang !in listOf("ar", "hi")) continue
+            for (example in deck) {
+                // Learning entries already have a turn in the personal list.
+                if (engine.wordStatus(example.lang, example.vocabularyWord) != WordStatus.NEW ||
+                    (example.word != example.vocabularyWord && engine.wordStatus(example.lang, example.word) != WordStatus.NEW)) {
+                    add(example.exampleId)
+                }
+            }
+        }
+    }
 
     fun watch(loaded: (LockDecks) -> Unit): Job = App.instance.scope.launch {
         val app = App.instance
         var previous: Source? = null
         WordSync.vocabularyChanges.collect {
-            val hidden = hiddenExamples
             val decks = try {
                 val engine = Words.engine(app)
                 val words = learning(engine)
                 val source = Source(words, words.map { it.lang }.toSet().filterTo(mutableSetOf()) { engine.dictionaryReady(it) },
-                    (app.settings.get("words.server") as String).isNotBlank(), hidden)
-                if (source == previous) return@collect
-                val prepared = if (words.isEmpty() && !source.connected) LockDecks(hidden = hidden)
-                    else prepare(engine, words, hidden)
+                    (app.settings.get("words.server") as String).isNotBlank())
+                val prepared = if (source == previous && current != null) {
+                    val personal = current?.personal
+                    LockDecks(personal, excludedExamples(engine, personal == null))
+                } else prepare(engine, words, offlineExamples = words.isEmpty() && !source.connected)
                 previous = source
                 prepared
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 app.launcherLog.log("warn", "lock-words", "error" to error.javaClass.simpleName)
-                // Keep the last working set or just the alphabets until the next sync.
-                LockDecks(current?.personal.orEmpty(), hidden)
+                // Never fall back to unfiltered examples on a failed lookup.
+                return@collect
             }
             withContext(Dispatchers.Main) {
                 current = decks
@@ -103,7 +126,9 @@ internal object LockVocabulary {
     }
 
     internal fun prepare(engine: Engine, words: List<LearningWord> = learning(engine),
-        hidden: Set<String> = emptySet()): LockDecks {
+        offlineExamples: Boolean = false): LockDecks {
+        val hidden = excludedExamples(engine, offlineExamples)
+        if (offlineExamples) return LockDecks(hidden = hidden)
         val japanese = words.filter { it.lang == "ja" }.mapTo(mutableSetOf()) { it.word }
         val annotations = JapaneseAnnotations.forWords(japanese)
         val alphabet = AlphabetReadings(words)

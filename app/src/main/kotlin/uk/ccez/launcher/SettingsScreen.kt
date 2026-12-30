@@ -100,14 +100,13 @@ import org.json.JSONObject
                 SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
             item {
-                SettingAction(ctx.getString(R.string.letter_wallpaper), "Tap Ask after unlocking to hear or mark the last word known.", "setting-letters") {
+                SettingAction(ctx.getString(R.string.letter_wallpaper), "Tap Ask after unlocking to hear the word or choose 🌱 Learning or 🧠 Known.", "setting-letters") {
                     chooseLetterWallpaper(ctx)
                 }
                 if (hiddenExamples.isNotEmpty()) {
-                    SettingAction("Restore hidden examples", "Show all built-in lock screen examples again.", "restore-lock-examples") {
+                    SettingAction("Restore hidden examples", "Restore previously hidden examples. Known words stay off the lock screen.", "restore-lock-examples") {
                         LockVocabulary.hiddenExamples = emptySet()
                         hiddenExamples = emptySet()
-                        lastLockWord.recent?.takeIf { it.card.savedWord == null }?.resetExample()
                     }
                 }
             }

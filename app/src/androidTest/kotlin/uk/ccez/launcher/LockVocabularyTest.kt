@@ -103,15 +103,44 @@ class LockVocabularyTest {
             val school = LockVocabulary.prepare(engine).at(2)
             assertEquals("مَدْرَسَة", school.word)
             assertEquals("مدرسة", school.savedWord)
-            assertTrue(Words.changeLockStatus(engine, school, true))
+            assertTrue(Words.changeLockStatus(engine, school, WordStatus.LEARNING, WordStatus.KNOWN))
             assertEquals(WordStatus.KNOWN, engine.wordStatus("ar", "مدرسة"))
             assertTrue(engine.learningWords().isEmpty())
-            assertFalse(Words.changeLockStatus(engine, school, true))
-            assertTrue(Words.changeLockStatus(engine, school, false))
+            assertFalse(Words.changeLockStatus(engine, school, WordStatus.LEARNING, WordStatus.KNOWN))
+            assertTrue(Words.changeLockStatus(engine, school, WordStatus.KNOWN, WordStatus.LEARNING))
             assertEquals("مدرسة", engine.learningWords().single().word)
-            assertFalse(Words.changeLockStatus(engine, LetterExamples.hindi.first(), true))
             engine.setWordStatus("ar", "مدرسة", WordStatus.NEW)
-            assertFalse(Words.changeLockStatus(engine, school, true))
+            assertFalse(Words.changeLockStatus(engine, school, WordStatus.LEARNING, WordStatus.KNOWN))
+        } finally {
+            engine.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun newExamplesCanGoStraightToKnownAndSyncedChangesRemoveTheCurrentWord() {
+        val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "known-examples").toFile()
+        val engine = Engine(dir.path)
+        try {
+            val cycle = LockCycle()
+            val planet = cycle.locked(LockVocabulary.prepare(engine))
+            assertEquals("كوكب", planet.vocabularyWord)
+            assertTrue(Words.changeLockStatus(engine, planet, WordStatus.NEW, WordStatus.KNOWN))
+            assertEquals(WordStatus.KNOWN, engine.wordStatus("ar", "كوكب"))
+            val lake = LetterExamples.hindi.single { it.word == "झील" }
+            val offline = LetterExamples.decks.map { it.first() }
+            for (card in offline.drop(1) + lake) engine.setWordStatus(card.lang, card.word, WordStatus.KNOWN)
+            val filtered = LockVocabulary.prepare(engine, offlineExamples = true)
+            assertTrue(cycle.retiredBy(filtered))
+            assertEquals(LetterExamples.arabic[1], cycle.locked(filtered))
+            assertEquals(0L, cycle.turn)
+            for (card in offline + lake) assertFalse(filtered.contains(card))
+            assertTrue(Words.changeLockStatus(engine, planet, WordStatus.KNOWN, WordStatus.LEARNING))
+            val learned = LockVocabulary.prepare(engine)
+            assertTrue(learned.contains(planet))
+            assertEquals("كوكب", learned.at(2).savedWord)
+            assertTrue((0L..120L).map(learned::at).none { it.savedWord == null && it.word == planet.word })
+            engine.setWordStatus("ar", "كوكب", WordStatus.KNOWN)
+            assertFalse(LockVocabulary.prepare(engine).contains(planet))
         } finally {
             engine.close()
             dir.deleteRecursively()

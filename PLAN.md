@@ -390,11 +390,13 @@ Command Code route to DeepSeek first, then the API key. Ask is unchanged.
 while Home Ask has focus and the keyboard is visible. Typing keeps it
 there. Closing the keyboard restores the usual row. The last app stays
 available on the right. The word stays in memory until screen off or
-wallpaper removal. Tap the word or speaker to hear it. The checkmark
-marks a saved word Known across apps using the saved spelling, or hides
-a built-in example locally. It becomes an undo arrow. Settings can
-restore all hidden examples. Opening Ask sends nothing and leaves
-drafts and grades alone.
+wallpaper removal. Tap the word or speaker to hear it. 🌱 Learning
+and 🧠 Known set the shared word status for both saved words and
+built-in examples. Ask shows the current selection and preserves
+the draft. A sync removes Known words, even the current wallpaper
+example. Learning words take one turn in the personal rotation.
+Settings can restore examples hidden locally by older versions
+without overriding Known. Opening Ask sends nothing.
 
 2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.
@@ -447,9 +449,9 @@ reading and meaning on black. Android owns the clock, lock and fingerprint
 reader. Use the small top clock. One turn per lock cycle, unchanged on a
 second wake while locked. All four scripts use local ccez-words Learning
 lists independently of home review filters and dates. Arabic (28) and
-Hindi (46) each cycle through the whole alphabet deck. With saved words
-in that language, every other turn draws from its Learning list. Without
-them all its turns practice letters. The highlight includes vowel marks
+Hindi (46) cycle through their remaining new alphabet examples. With
+saved words in that language, every other turn draws from its Learning
+list. Either list can run alone. The highlight includes vowel marks
 and conjuncts. On the wallpaper, the matching sound
 shares the letter's color. Brackets mark that span in the alphabet
 examples and the offline guides built by `scripts/tools alphabet-readings`.
@@ -458,7 +460,8 @@ Learning words skips the corresponding language. An unconfigured
 launcher without these lists uses offline examples. Wallpaper preferences
 keep the turn, unlock state, shuffled accents and hidden example IDs.
 Changes to words and dictionary installs refresh the in-memory cards on
-a background thread. A word already on screen stays through unlock.
+a background thread. A word already on screen stays through unlock
+unless a vocabulary update removes it from rotation.
 `launcher status` reports counts in `lock_words`, without vocabulary.
 
 Chinese pairs each character with pinyin in the ccez-lang tone colors

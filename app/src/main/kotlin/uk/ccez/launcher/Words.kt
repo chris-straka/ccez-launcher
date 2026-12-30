@@ -100,19 +100,18 @@ object Words {
         WordSync.soon(ctx)
     }
 
-    /** Undo only a change to the same entry. A sync may have removed it since unlock. */
-    internal fun changeLockStatus(e: Engine, card: LockLetter, known: Boolean): Boolean {
-        val word = card.savedWord ?: return false
-        val from = if (known) WordStatus.LEARNING else WordStatus.KNOWN
-        val to = if (known) WordStatus.KNOWN else WordStatus.LEARNING
+    /** Check the status that was shown. A sync may have changed it since unlock. */
+    internal fun changeLockStatus(e: Engine, card: LockLetter, from: WordStatus, to: WordStatus): Boolean {
+        val word = card.vocabularyWord
+        if (to == WordStatus.NEW || to == from) return false
         if (e.wordStatus(card.lang, word) != from) return false
         e.setWordStatus(card.lang, word, to)
         return e.wordStatus(card.lang, word) == to
     }
 
-    internal fun saveLockStatus(card: LockLetter, known: Boolean): Boolean {
+    internal fun saveLockStatus(card: LockLetter, from: WordStatus, to: WordStatus): Boolean {
         val app = App.instance
-        val saved = runCatching { changeLockStatus(engine(app), card, known) }
+        val saved = runCatching { changeLockStatus(engine(app), card, from, to) }
             .onFailure { failed("lock-status-failed", it) }.getOrDefault(false)
         if (saved) statusChanged(app)
         return saved

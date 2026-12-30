@@ -184,10 +184,13 @@ An Android home screen built around learning languages (see `PLAN.md`).
   meaning. In Chinese, pinyin sits above each character. The two
   share a tone color (red, orange, green, blue or neutral gray).
   Japanese kana appear above the matching kanji in pink and blue.
-  All four languages use your ccez-words Learning lists, even if
-  home reviews only cover other languages. Arabic and Hindi start
-  with their alphabet examples. Once you save words in either
-  language, its turns alternate between letters and your words.
+  All four languages use your Words Learning lists, even if Home
+  reviews only cover other languages. Each language cycles through
+  its saved words in spelling order, regardless of their review dates.
+  Arabic and Hindi alternate saved words with built-in letter examples
+  when both are available. A saved word gets just its Learning turn.
+  Known words stay out of the rotation, including matching examples.
+  While connected to Words, languages with no eligible cards are skipped.
   All four scripts have painted strokes on the large character and
   the word beneath it. Arabic and Hindi share a shuffle of all six
   accent colors. Each new Arabic or Hindi lock uses the next color
@@ -199,11 +202,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   After unlocking, tap **Ask** on Home. While the keyboard is open,
   the last lock screen word takes the date's place. The last app stays
   on the right. Close the keyboard to bring back the date.
-  Tap the word or speaker to hear it. Tap **✓** to mark a saved word
-  Known across synced apps or hide a built-in example just on this
-  phone. The checkmark becomes an undo arrow. To bring back all
-  hidden examples, hold Home and tap
-  **Restore hidden examples** in Settings.
+  Tap the word or speaker to hear it. Tap **🌱 Learning** to add
+  the word to your list or **🧠 Known** to take it out of rotation.
+  Both actions work on built-in examples and saved words. The selected
+  status is highlighted. Tap the other icon to switch back. Changes
+  sync through Words and leave grades alone. Launcher checks for
+  updates on unlock if the last sync was over five minutes ago.
   The word clears when the screen turns off. Unlocking never grades a
   word, starts a chat or sends anything to the AI.
   To hear the displayed word on a Galaxy, hold the lock screen, unlock

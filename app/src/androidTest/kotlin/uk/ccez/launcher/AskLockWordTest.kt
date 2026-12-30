@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import uk.ccez.keys.core.WordStatus
 
 class AskLockWordTest {
     @get:Rule val rule = createComposeRule()
@@ -44,9 +47,12 @@ class AskLockWordTest {
         }
     }
 
-    @Test fun tapAskAfterUnlockToSeeHideAndUndoTheWordWithoutSendingAnything() {
-        val original = LockVocabulary.hiddenExamples
+    @Test fun bothVocabularyButtonsWorkInTheDateBubbleWithoutSendingAnything() {
+        val engine = Words.engine(App.instance)
         val lake = LetterExamples.hindi.single { it.word == "झील" }
+        val fireworks = LetterExamples.japanese.first()
+        val original = engine.wordStatus("hi", lake.word)
+        val originalJapanese = engine.wordStatus("ja", fireworks.word)
         val draft = AskDraft()
         val apps = App.instance.apps.apps
         rule.waitUntil(10_000) { apps.value.any { it.id.pkg == "com.android.settings" } }
@@ -54,10 +60,9 @@ class AskLockWordTest {
         val ime = shell("settings get secure show_ime_with_hard_keyboard")
         try {
             shell("settings put secure show_ime_with_hard_keyboard 1")
-            rule.runOnIdle {
-                LockVocabulary.hiddenExamples = emptySet()
-                lastLockWord.shown(lake)
-            }
+            engine.setWordStatus("hi", lake.word, WordStatus.NEW)
+            engine.setWordStatus("ja", fireworks.word, WordStatus.LEARNING)
+            rule.runOnIdle { lastLockWord.shown(lake) }
             rule.setContent {
                 Box(Modifier.width(360.dp).background(Palette.bg).testTag("ask-test")) {
                     LlmAskStrip(Modifier, 0, draft, LocalDate.of(2026, 12, 30), app, {}) {}
@@ -83,14 +88,28 @@ class AskLockWordTest {
             assertEquals(appBounds.left, right.fetchSemanticsNode().boundsInRoot.left)
             rule.onNodeWithText("झील").assertIsDisplayed()
             rule.onNodeWithContentDescription("Hear lock screen word").assertIsDisplayed()
+            val learning = rule.onNodeWithContentDescription("Learning")
+            val known = rule.onNodeWithContentDescription("Known")
+            fun expect(status: WordStatus) {
+                rule.waitUntil(10_000) { lastLockWord.recent?.status == status }
+                assertEquals(status, engine.wordStatus("hi", lake.word))
+            }
+            expect(WordStatus.NEW)
+            learning.assertIsNotSelected()
+            known.assertIsNotSelected()
             capture("ask-lake.png")
-            rule.onNodeWithContentDescription("I know this").performClick()
-            rule.onNodeWithText("Hidden").assertExists()
-            assertEquals(setOf(lake.exampleId), LockVocabulary.hiddenExamples)
-            capture("ask-undo.png")
-            rule.onNodeWithContentDescription("Undo").performClick()
+            learning.performClick()
+            expect(WordStatus.LEARNING)
+            learning.assertIsSelected()
+            capture("ask-learning.png")
+            known.performClick()
+            expect(WordStatus.KNOWN)
+            known.assertIsSelected()
+            learning.assertIsNotSelected()
+            capture("ask-known.png")
+            learning.performClick()
+            expect(WordStatus.LEARNING)
             rule.runOnIdle {
-                assertTrue(LockVocabulary.hiddenExamples.isEmpty())
                 assertTrue(draft.text.value.isEmpty())
             }
             field.performTextInput("A draft")
@@ -99,16 +118,21 @@ class AskLockWordTest {
             waitFor("home-date")
             suggestion.assertDoesNotExist()
             rule.runOnIdle {
-                lastLockWord.shown(LetterExamples.japanese.first().copy(savedWord = "火山"))
+                lastLockWord.shown(fireworks.copy(savedWord = fireworks.word))
                 lastLockWord.unlocked(2)
                 assertEquals("A draft", draft.text.value)
             }
             suggestion.assertDoesNotExist()
             field.performClick()
             waitFor("ask-lock-word")
-            rule.onNodeWithContentDescription("Mark known").assertIsDisplayed()
+            rule.waitUntil(10_000) { lastLockWord.recent?.status == WordStatus.LEARNING }
+            learning.assertIsSelected()
             field.performTextReplacement("")
             capture("ask-saved.png")
+            engine.setWordStatus("ja", fireworks.word, WordStatus.KNOWN)
+            WordSync.vocabularyChanged()
+            rule.waitUntil(10_000) { lastLockWord.recent?.status == WordStatus.KNOWN }
+            known.assertIsSelected()
             rule.runOnIdle { lastLockWord.clear() }
             suggestion.assertDoesNotExist()
             date.assertIsDisplayed()
@@ -116,10 +140,9 @@ class AskLockWordTest {
         } finally {
             if (ime == "null") shell("settings delete secure show_ime_with_hard_keyboard")
             else shell("settings put secure show_ime_with_hard_keyboard $ime")
-            rule.runOnIdle {
-                lastLockWord.clear()
-                LockVocabulary.hiddenExamples = original
-            }
+            rule.runOnIdle { lastLockWord.clear() }
+            engine.setWordStatus("hi", lake.word, original)
+            engine.setWordStatus("ja", fireworks.word, originalJapanese)
         }
     }
 }
