@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,6 +69,7 @@ internal class AskDraft {
     tools: @Composable () -> Unit = {},
     draft: AskDraft = remember { AskDraft() },
     placeholder: String = "Ask",
+    onFieldFocus: (Boolean) -> Unit = {},
     newMic: (Context, (VoiceState?) -> Unit, (String) -> Unit) -> AskMic = ::AskVoice,
     send: (String) -> Boolean,
 ) {
@@ -206,7 +208,7 @@ internal class AskDraft {
                             if (voice != null) cancel()
                         },
                         placeholder = placeholder,
-                        modifier = Modifier.weight(1f).testTag("llm-ask"),
+                        modifier = Modifier.weight(1f).testTag("llm-ask").onFocusChanged { onFieldFocus(it.isFocused) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { submit() }),
                         maxLines = if (dictated) 3 else 1,

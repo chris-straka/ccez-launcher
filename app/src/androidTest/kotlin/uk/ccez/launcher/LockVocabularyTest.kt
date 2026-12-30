@@ -94,6 +94,30 @@ class LockVocabularyTest {
         }
     }
 
+    @Test fun markKnownAndUndoUseTheSavedSpellingAndLeaveOtherWordsAlone() {
+        val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "lock-status").toFile()
+        val engine = Engine(dir.path)
+        try {
+            engine.install("ar", """مدرسة	["", [["noun","",["school"]]], []]""")
+            engine.setWordStatus("ar", "مدرسة", WordStatus.LEARNING)
+            val school = LockVocabulary.prepare(engine).at(2)
+            assertEquals("مَدْرَسَة", school.word)
+            assertEquals("مدرسة", school.savedWord)
+            assertTrue(Words.changeLockStatus(engine, school, true))
+            assertEquals(WordStatus.KNOWN, engine.wordStatus("ar", "مدرسة"))
+            assertTrue(engine.learningWords().isEmpty())
+            assertFalse(Words.changeLockStatus(engine, school, true))
+            assertTrue(Words.changeLockStatus(engine, school, false))
+            assertEquals("مدرسة", engine.learningWords().single().word)
+            assertFalse(Words.changeLockStatus(engine, LetterExamples.hindi.first(), true))
+            engine.setWordStatus("ar", "مدرسة", WordStatus.NEW)
+            assertFalse(Words.changeLockStatus(engine, school, true))
+        } finally {
+            engine.close()
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun missingPronunciationPreservesTheSpellingAndCanStillBeDrawn() {
         val readings = AlphabetReadings(emptyList())
         for ((lang, word) in listOf("ar" to "شَمْس", "hi" to "स्कूल", "hi" to "ज़मीन")) {

@@ -29,7 +29,12 @@ data class LockLetter(
     val parts: List<LetterPart> = emptyList(),
     val trailingKana: String = "",
     val readingHighlight: IntRange = IntRange.EMPTY,
-)
+    // The saved spelling can differ from the painted word, especially in Arabic.
+    val savedWord: String? = null,
+) {
+    // Each built-in deck has one example per letter. Never persist a personal word here.
+    internal val exampleId get() = "$lang:$letter"
+}
 
 /** Both the alphabet examples and dictionary guides bracket the exact
  * reading span. Never pass those markers on to text layout or speech. */

@@ -1,5 +1,6 @@
 package uk.ccez.launcher
 
+import android.content.Context
 import java.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,23 +14,28 @@ import uk.ccez.keys.core.Ruby
 internal val lockLanguages = setOf("ar", "hi", "zh", "ja")
 
 /** The core owns Learning membership and ordering. No due-card or grading calls. */
-internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null) {
-    private val decks = if (personal == null) LetterExamples.decks else
-        listOfNotNull(LetterExamples.arabic, LetterExamples.hindi, personal["zh"], personal["ja"])
-            .filter { it.isNotEmpty() }
+internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null, hidden: Set<String> = emptySet()) {
+    private class Deck(val examples: List<LockLetter>, val saved: List<LockLetter>)
+    private val decks = LetterExamples.decks.mapNotNull { all ->
+        val lang = all.first().lang
+        val examples = if (personal == null || lang == "ar" || lang == "hi") {
+            if (hidden.isEmpty()) all else all.filterNot { it.exampleId in hidden }
+        } else emptyList()
+        val saved = personal?.get(lang).orEmpty()
+        if (examples.isEmpty() && saved.isEmpty()) null else Deck(examples, saved)
+    }
+    val isEmpty get() = decks.isEmpty()
 
     fun at(turn: Long): LockLetter {
         val deck = decks[(turn % decks.size).toInt()]
         val round = turn / decks.size
-        val lang = deck.first().lang
-        val saved = personal?.get(lang)
-        // Each alphabet keeps all its letters, even if the two lists have
-        // different lengths or only one language has saved words.
-        if ((lang == "ar" || lang == "hi") && !saved.isNullOrEmpty()) {
-            val source = if (round % 2 == 0L) deck else saved
-            return source[(round / 2 % source.size).toInt()]
+        val alternate = deck.examples.isNotEmpty() && deck.saved.isNotEmpty()
+        val source = when {
+            deck.examples.isEmpty() || (alternate && round % 2 != 0L) -> deck.saved
+            else -> deck.examples
         }
-        return deck[(round % deck.size).toInt()]
+        val index = if (alternate) round / 2 else round
+        return source[(index % source.size).toInt()]
     }
 
     /** Verify sync and dictionary coverage without disclosing the words. */
@@ -51,26 +57,37 @@ internal object LockVocabulary {
     @Volatile var current: LockDecks? = null
         private set
 
-    private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean)
+    private val prefs get() = App.instance.getSharedPreferences("letter-wallpaper", Context.MODE_PRIVATE)
+    var hiddenExamples: Set<String>
+        get() = prefs.getStringSet("hidden-examples", null).orEmpty()
+        set(ids) {
+            prefs.edit().putStringSet("hidden-examples", ids).apply()
+            WordSync.vocabularyChanged()
+        }
+
+    private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean,
+        val hidden: Set<String>)
 
     fun watch(loaded: (LockDecks) -> Unit): Job = App.instance.scope.launch {
         val app = App.instance
         var previous: Source? = null
         WordSync.vocabularyChanges.collect {
+            val hidden = hiddenExamples
             val decks = try {
                 val engine = Words.engine(app)
                 val words = learning(engine)
                 val source = Source(words, words.map { it.lang }.toSet().filterTo(mutableSetOf()) { engine.dictionaryReady(it) },
-                    (app.settings.get("words.server") as String).isNotBlank())
+                    (app.settings.get("words.server") as String).isNotBlank(), hidden)
                 if (source == previous) return@collect
-                val prepared = if (words.isEmpty() && !source.connected) LockDecks() else prepare(engine, words)
+                val prepared = if (words.isEmpty() && !source.connected) LockDecks(hidden = hidden)
+                    else prepare(engine, words, hidden)
                 previous = source
                 prepared
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 app.launcherLog.log("warn", "lock-words", "error" to error.javaClass.simpleName)
                 // Keep the last working set or just the alphabets until the next sync.
-                current ?: LockDecks(emptyMap())
+                LockDecks(current?.personal.orEmpty(), hidden)
             }
             withContext(Dispatchers.Main) {
                 current = decks
@@ -85,13 +102,14 @@ internal object LockVocabulary {
         it.lang in lockLanguages && it.word.isNotBlank()
     }
 
-    internal fun prepare(engine: Engine, words: List<LearningWord> = learning(engine)): LockDecks {
+    internal fun prepare(engine: Engine, words: List<LearningWord> = learning(engine),
+        hidden: Set<String> = emptySet()): LockDecks {
         val japanese = words.filter { it.lang == "ja" }.mapTo(mutableSetOf()) { it.word }
         val annotations = JapaneseAnnotations.forWords(japanese)
         val alphabet = AlphabetReadings(words)
         val cards = words.map { (lang, word) ->
             if (lang == "ar" || lang == "hi") {
-                return@map alphabet.example(lang, word, engine.cardMeaning(lang, word))
+                return@map alphabet.example(lang, word, engine.cardMeaning(lang, word)).copy(savedWord = word)
             }
             val entry = engine.wordCard(lang, word, "")
             val reading = entry?.takeIf { it.lemma.isEmpty() || it.lemma == word }
@@ -102,9 +120,9 @@ internal object LockVocabulary {
                 if (lang == "zh") engine.cardMeaning(lang, glyph)
                 else glyph.codePoints().toArray().asList().mapNotNull { annotations.gloss[String(Character.toChars(it))] }
                     .joinToString(" · ")
-            }
+            }.copy(savedWord = word)
         }
-        return LockDecks(cards.groupBy { it.lang })
+        return LockDecks(cards.groupBy { it.lang }, hidden)
     }
 }
 

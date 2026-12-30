@@ -7,8 +7,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LockCycleTest {
+    @Test fun askGetsTheDisplayedCardOnlyAfterUnlockEvenIfTheShortcutAlreadyPlayed() {
+        val session = LastLockWord()
+        val card = LetterExamples.japanese.first().copy(savedWord = "火山")
+        session.shown(card)
+        assertEquals(null, session.recent)
+        assertEquals(SpokenWord(card.reading, "ja"), session.take(10))
+        session.unlocked(12)
+        val shown = session.recent
+        assertEquals(card, shown?.card)
+        session.unlocked(40)
+        assertTrue(shown === session.recent)
+        assertEquals(null, session.take(50))
+        session.shown(LetterExamples.hindi.first())
+        assertEquals(null, session.recent)
+        session.clear()
+        session.unlocked(60)
+        assertEquals(null, session.recent)
+    }
+
+    @Test fun hidingExamplesKeepsSavedWordsEvenIfAnEntireAlphabetIsHidden() {
+        val gone = LetterExamples.arabic.map { it.exampleId }.toSet()
+        val hindi = LetterExamples.hindi
+        val cards = LockDecks(emptyMap(), gone + hindi.first().exampleId)
+        repeat(hindi.size * 2) { i -> assertEquals(hindi[1 + i % (hindi.size - 1)], cards.at(i.toLong())) }
+        val all = gone + hindi.map { it.exampleId }
+        assertTrue(LockDecks(emptyMap(), all).isEmpty)
+        val saved = LetterExamples.arabic.first().copy(savedWord = "كوكب")
+        val personal = LockDecks(mapOf("ar" to listOf(saved)), all)
+        assertEquals(saved, personal.at(123))
+    }
+
     @Test fun shortcutSpeaksJustTheVisibleWordOnceAndExpiresWithoutChangingTheTurn() {
-        val audio = LockPronunciation()
+        val audio = LastLockWord()
         val cycle = LockCycle()
         val first = cycle.locked()
         audio.shown(first)

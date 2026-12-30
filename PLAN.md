@@ -386,9 +386,12 @@ infinitive, imperfect and transitivity in place of the verb bolt. A tap
 explains a symbol. Translation suggestions try the Words server's
 Command Code route to DeepSeek first, then the API key. Ask is unchanged.
 
-2026-12-28 — The last lock screen word stays on the wallpaper.
-Home has no shortcut or popup for it. Ask and its mic fill the space
-beside Sketchpad, or the entire row when the pencil is hidden.
+2026-12-30 — After unlock, tapping an empty Home Ask field shows the
+last word drawn on the lock screen. It stays in memory until screen off
+or wallpaper removal. A speaker replays it. Mark known uses the saved
+spelling and syncs the whole word. I know this hides a built-in example
+on this phone. Either action offers Undo. Settings can restore all hidden
+examples. Opening Ask sends nothing and leaves drafts and grades alone.
 
 2026-12-28 — With Clock off, two equal rounded bubbles above Ask show
 the local weekday and date on the left and the last app on the right.
@@ -449,8 +452,8 @@ shares the letter's color. Brackets mark that span in the alphabet
 examples and the offline guides built by `scripts/tools alphabet-readings`.
 They never appear in the displayed text. Unaligned readings stay neutral. A connected list with no Chinese or Japanese
 Learning words skips the corresponding language. An unconfigured
-launcher without these lists uses offline examples. Only the turn number
-and whether the next turn is ready are saved in wallpaper preferences.
+launcher without these lists uses offline examples. Wallpaper preferences
+keep the turn, unlock state, shuffled accents and hidden example IDs.
 Changes to words and dictionary installs refresh the in-memory cards on
 a background thread. A word already on screen stays through unlock.
 `launcher status` reports counts in `lock_words`, without vocabulary.
@@ -472,7 +475,7 @@ The bundled fonts include their full character sets for words added after
 installation. OFL notices ship in `app/src/main/assets/licenses`.
 
 The wallpaper leaves room above the system sensor. Previews do not
-move the sequence. Lock screen examples have no effect on grades.
+move the sequence or populate Ask. Lock screen examples have no effect on grades.
 
 2026-12-27 — Home shows Chinese and Japanese words in large type with
 readings in place of the language label. Home puts tone-marked

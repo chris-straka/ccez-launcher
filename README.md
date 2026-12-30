@@ -195,10 +195,16 @@ An Android home screen built around learning languages (see `PLAN.md`).
   pronunciation. Waking the phone again while locked keeps that color.
   The Home accent and the Chinese and Japanese reading colors stay
   independent.
-  New words appear after sync. Mark one Known to remove it from
-  the personal rotation. The wallpaper works offline from the last sync.
-  Lock screen examples stay on the lock screen. Seeing one never
-  grades it or moves its review.
+  New words appear after sync. The wallpaper works offline from the last sync.
+  After unlocking, tap the empty **Ask** field on Home. The last lock
+  screen word appears above the field until you start typing. Tap the
+  speaker to hear it. **Mark known** moves a saved word from Learning
+  to Known across synced apps. **I know this** hides a built-in example
+  just on this phone. Tap **Undo** in the same row to reverse either
+  action. To bring back all hidden examples, hold Home and tap
+  **Restore hidden examples** in Settings.
+  The row clears when the screen turns off. Unlocking never grades a
+  word, starts a chat or sends anything to the AI.
   To hear the displayed word on a Galaxy, hold the lock screen, unlock
   to edit, tap a bottom corner, select **Hear word**, then tap **Done**.
   Swipe that corner and unlock normally to hear the word once. Ordinary

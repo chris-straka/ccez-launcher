@@ -101,7 +101,7 @@ class LetterWallpaper : WallpaperService() {
 
     private fun unlocked() {
         if (!cycle.ready) {
-            lockPronunciation.unlocked(SystemClock.elapsedRealtime())
+            lastLockWord.unlocked(SystemClock.elapsedRealtime())
             cycle.unlocked()
             WordSync.maybe(App.instance)
             prefs.edit().putBoolean("ready", true).apply()
@@ -109,7 +109,7 @@ class LetterWallpaper : WallpaperService() {
     }
 
     private fun locked(): LockLetter? {
-        val available = decks ?: return null
+        val available = decks?.takeUnless { it.isEmpty } ?: return null
         val last = cycle.turn
         val accents = cycle.accents
         val example = cycle.locked(available)
@@ -135,7 +135,7 @@ class LetterWallpaper : WallpaperService() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (!listening) return
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                    lockPronunciation.clear()
+                    lastLockWord.clear()
                 } else if (intent.action == Intent.ACTION_USER_PRESENT) {
                     unlocked()
                     if (isVisible) render(clear = true)
@@ -177,7 +177,7 @@ class LetterWallpaper : WallpaperService() {
                 watch?.cancel()
                 watch = null
                 decks = null
-                lockPronunciation.clear()
+                lastLockWord.clear()
                 LockVocabulary.detached()
             }
         }
@@ -222,7 +222,7 @@ class LetterWallpaper : WallpaperService() {
                     else -> locked() ?: return
                 }
                 LetterArt.draw(canvas, example, wordBrush, if (isPreview) null else cycle.accents.firstOrNull())
-                if (!isPreview) lockPronunciation.shown(example)
+                if (!isPreview) lastLockWord.shown(example)
             } finally {
                 holder.unlockCanvasAndPost(canvas)
             }

@@ -66,6 +66,7 @@ import org.json.JSONObject
     val resumed = rememberResumeTick()
     val isHome = remember(tick, resumed) { app.apps.isDefaultHome() }
     val lockReady = remember(tick, resumed) { LockService.enabled(ctx) }
+    var hiddenExamples by remember { mutableStateOf(LockVocabulary.hiddenExamples) }
     var credits by remember { mutableStateOf(false) }
     if (credits) AlertDialog(onDismissRequest = { credits = false }, containerColor = Palette.raised,
         title = { Text("Dictionary credits", color = Palette.fg) },
@@ -99,8 +100,15 @@ import org.json.JSONObject
                 SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
             item {
-                SettingAction(ctx.getString(R.string.letter_wallpaper), "", "setting-letters") {
+                SettingAction(ctx.getString(R.string.letter_wallpaper), "Tap Ask after unlocking to hear or mark the last word known.", "setting-letters") {
                     chooseLetterWallpaper(ctx)
+                }
+                if (hiddenExamples.isNotEmpty()) {
+                    SettingAction("Restore hidden examples", "Show all built-in lock screen examples again.", "restore-lock-examples") {
+                        LockVocabulary.hiddenExamples = emptySet()
+                        hiddenExamples = emptySet()
+                        lastLockWord.recent?.takeIf { it.card.savedWord == null }?.resetExample()
+                    }
                 }
             }
             items(SettingDefs.rows, key = { it.key }) { def ->

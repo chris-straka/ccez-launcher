@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -149,14 +152,21 @@ object LastApp {
 @Composable internal fun LlmAskStrip(modifier: Modifier, homePresses: Int, draft: AskDraft, tools: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val turns by Ask.turns.collectAsState()
-    AskInput(modifier, homePresses, turns.any { !it.done }, turns.isEmpty(), tools, draft) { question ->
-        if (Ask.send(ctx, question)) true else runCatching {
-            ctx.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("ccez-llm://send?text=${Uri.encode(question)}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.onFailure {
-            App.instance.launcherLog.log("warn", "llm-ask-failed", "error" to it.javaClass.simpleName, "chars" to question.length)
-        }.isSuccess
+    var focused by remember { mutableStateOf(false) }
+    Column(modifier) {
+        if (focused && turns.isEmpty() && draft.text.value.isBlank()) {
+            lastLockWord.recent?.let { AskLockWord(it) }
+        }
+        AskInput(Modifier.fillMaxWidth(), homePresses, turns.any { !it.done }, turns.isEmpty(), tools, draft,
+            onFieldFocus = { focused = it }) { question ->
+            if (Ask.send(ctx, question)) true else runCatching {
+                ctx.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("ccez-llm://send?text=${Uri.encode(question)}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure {
+                App.instance.launcherLog.log("warn", "llm-ask-failed", "error" to it.javaClass.simpleName, "chars" to question.length)
+            }.isSuccess
+        }
     }
 }
