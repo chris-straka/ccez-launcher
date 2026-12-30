@@ -95,7 +95,7 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
 
 @Composable internal fun ReviewMenu(
     w: ScreenWord, tools: ReviewTools, hint: ReviewHint, meaning: String, corrected: Boolean,
-    known: Boolean, thisMeaningOnly: Boolean, onToggleKnown: () -> Unit, modifier: Modifier,
+    known: Boolean, onToggleKnown: () -> Unit, modifier: Modifier,
     sense: HomeSense?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
@@ -113,15 +113,7 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
             containerColor = Color(0xFF242424), shape = RoundedCornerShape(18.dp),
         ) {
             DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(if (known) "Return to learning" else "Mark known", color = Palette.fg)
-                        if (!known && (cards?.size ?: 0) > 1) {
-                            Text(if (thisMeaningOnly) "This meaning" else "Whole word",
-                                color = Palette.label, fontSize = 12.sp, lineHeight = 16.sp)
-                        }
-                    }
-                },
+                text = { Text(if (known) "Return to learning" else "Mark known", color = Palette.fg) },
                 leadingIcon = {
                     Icon(painterResource(R.drawable.ic_word_brain), null, Modifier.size(21.dp),
                         tint = if (known) Palette.accent else Color(0xFFFFAEC1))

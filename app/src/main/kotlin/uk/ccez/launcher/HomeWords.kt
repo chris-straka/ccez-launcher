@@ -423,7 +423,7 @@ private fun gradeClick(): Boolean = runCatching {
                             IconAction(LauncherIcons.Speaker, "Hear sentence", taps.inside, Palette.accent) { say(line, w.lang) }
                         }
                         ReviewMenu(displayed, tools, cache.hint, meaning, cache.correction != null,
-                            known = known, thisMeaningOnly = onMeaningKnown != null,
+                            known = known,
                             onToggleKnown = { if (known) status(WordStatus.LEARNING) else markKnown() },
                             modifier = taps.inside, sense = sense,
                             onCardsSaved = { rows ->
