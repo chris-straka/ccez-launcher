@@ -5,15 +5,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +36,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -41,9 +45,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineStart
@@ -203,12 +207,12 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     }
 }
 
-@Composable internal fun LookupMeaning(lookup: SentenceLookup, modifier: Modifier = Modifier) {
+@Composable internal fun LookupMeaning(lookup: SentenceLookup, modifier: Modifier = Modifier, size: TextUnit = 18.sp) {
     val gloss = lookup.gloss
     Text(when (gloss) { null -> "…"; "" -> "Meaning unavailable"; else -> gloss },
         modifier = modifier.testTag("lookup-meaning"), color = if (gloss.isNullOrBlank()) Palette.label else Palette.accent,
         textAlign = TextAlign.Center,
-        fontSize = 18.sp, lineHeight = 23.sp)
+        fontSize = size, lineHeight = 23.sp)
 }
 
 @Composable internal fun LookupActions(
@@ -232,27 +236,26 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (failed) Text("Couldn’t save this word.", color = Palette.label)
         if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            @Composable fun choice(target: WordStatus, label: String) {
+            @Composable fun choice(target: WordStatus, label: String, symbol: String) {
                 val active = lookup.status == target
                 val enabled = saving == null && !active
-                val ink = if (active) Palette.bg else Palette.fg
-                Row(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+                Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (active) Palette.accent else Palette.raised)
-                    .semantics { selected = active }
-                    .clickable(enabled = enabled, role = Role.Button) { save(target) }.padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (active && target == WordStatus.KNOWN) {
-                        Icon(LauncherIcons.Check, label, Modifier.size(26.dp), tint = ink)
-                    } else {
-                        if (active) Icon(LauncherIcons.Check, null, Modifier.size(22.dp), tint = ink)
-                        Text(if (saving == target) "Saving…" else label, color = ink, fontSize = 16.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                    .semantics { selected = active; contentDescription = label }
+                    .clickable(enabled = enabled, role = Role.Button) { save(target) },
+                    contentAlignment = Alignment.Center) {
+                    // Keep each symbol centered as the check moves between buttons.
+                    Text(symbol, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
+                    val mark = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
+                    if (active) {
+                        Icon(LauncherIcons.Check, null, mark.size(22.dp).testTag("status-check"), tint = Palette.bg)
+                    } else if (saving == target) {
+                        CircularProgressIndicator(mark.size(18.dp), color = Palette.accent, strokeWidth = 2.dp)
                     }
                 }
             }
-            choice(WordStatus.LEARNING, "Learning")
-            choice(WordStatus.KNOWN, "Known")
+            choice(WordStatus.LEARNING, "Learning", "🌱")
+            choice(WordStatus.KNOWN, "Known", "🧠")
         }
     }
 }

@@ -38,7 +38,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,7 +145,8 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
 internal fun highlightedSentence(line: String, form: String, start: Int = line.indexOf(form, ignoreCase = true)) = buildAnnotatedString {
     append(line)
     if (start >= 0 && form.isNotEmpty()) {
-        addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + form.length)
+        // Changing weight on a tap can rewrap the sentence under the finger.
+        addStyle(SpanStyle(color = Palette.accent), start, start + form.length)
     }
 }
 
@@ -176,10 +176,17 @@ internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNo
             } else sentence(actions.sentence(hint), label)
         }
         val selected = actions.lookup?.takeIf { visible && it.word.hint.line == hint.line }
-        if (selected != null) LookupMeaning(selected)
-        else if (hint.translation.isNotBlank()) Text(hint.translation,
-            modifier = if (visible) Modifier.testTag("example-translation") else label,
-            color = Palette.label, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+        if (hint.translation.isNotBlank() || hint.line.isNotBlank()) {
+            // Keep the translation's space even if the tapped word has a shorter gloss.
+            Box(contentAlignment = Alignment.TopCenter) {
+                val showTranslation = visible && selected == null && hint.translation.isNotBlank()
+                Text(hint.translation, minLines = if (hint.line.isBlank()) 1 else 2,
+                    modifier = if (showTranslation) Modifier.testTag("example-translation")
+                        else Modifier.clearAndSetSemantics {}.drawWithContent {},
+                    color = Palette.label, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                if (selected != null) LookupMeaning(selected, size = 17.sp)
+            }
+        }
         if (hint.hook.isNotBlank()) Text(hint.hook, modifier = label, color = Palette.dim, fontSize = 14.sp,
             lineHeight = 19.sp, textAlign = TextAlign.Center)
     }

@@ -661,15 +661,24 @@ class ReviewActionsTest {
         prompt.performClick()
         rule.waitUntil(5_000) { spans().any { it.start == line.indexOf("arrive") && it.item.color == Palette.dim } }
         assertTrue(spans().any { it.start == line.indexOf("train") && it.item.textDecoration == TextDecoration.Underline })
+        fun sourceBounds() = rule.onNodeWithTag("review-context", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun letters() = layout("review-context").let { text -> line.indices.map { text.getBoundingBox(it) } }
+        val source = sourceBounds()
+        val glyphs = letters()
         fun lookup(text: String) = tapLetter("review-context", line.indexOf(text) + text.lastIndex)
         fun close() = rule.onNodeWithContentDescription("Close lookup").performClick()
         fun saved(label: String) {
-            val match = if (label == "Known") hasContentDescription(label) else hasText(label)
+            val match = hasContentDescription(label)
             rule.waitUntil(5_000) {
                 rule.onAllNodes(match).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Selected) && it.config[SemanticsProperties.Selected] }
             }
-            if (label == "Known") rule.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
-            val button = rule.onNode(match).assertIsSelected().assertIsNotEnabled().captureToImage().asAndroidBitmap()
+            rule.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
+            val active = rule.onNode(match).assertIsSelected().assertIsNotEnabled()
+            val check = rule.onNodeWithTag("status-check", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue(active.fetchSemanticsNode().boundsInRoot.contains(check.center))
+            assertEquals(source, sourceBounds())
+            assertEquals(glyphs, letters())
+            val button = active.captureToImage().asAndroidBitmap()
             assertEquals(Palette.accent.toArgb(), button.getPixel(button.width / 10, button.height / 2))
         }
         lookup("train")
@@ -681,14 +690,15 @@ class ReviewActionsTest {
         engine.setWordStatus("fr", "arriver", WordStatus.NEW)
         WordSync.vocabularyChanged()
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("Known").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithTag("status-check", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
-        rule.onNodeWithText("Known").assertIsNotSelected()
-        rule.onNodeWithText("Learning").assertIsNotSelected()
+        rule.onNodeWithContentDescription("Known").assertIsNotSelected()
+        rule.onNodeWithContentDescription("Learning").assertIsNotSelected()
         close()
         lookup("gare")
-        rule.onNodeWithText("Known").assertIsNotSelected()
-        rule.onNodeWithText("Learning").assertIsNotSelected()
+        rule.onNodeWithTag("status-check", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Known").assertIsNotSelected()
+        rule.onNodeWithContentDescription("Learning").assertIsNotSelected()
         rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("station")
         val focus = spans().single { it.start == line.indexOf("gare") }
         assertEquals(Palette.accent, focus.item.color)
@@ -701,7 +711,7 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("Chat").assertIsDisplayed()
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "gare"))
         capture("sentence-word", "review-add-learning.png")
-        rule.onNodeWithText("Learning").performClick()
+        rule.onNodeWithContentDescription("Learning").performClick()
         saved("Learning")
         capture("sentence-word", "review-in-learning.png")
         close()
@@ -714,19 +724,19 @@ class ReviewActionsTest {
         assertEquals(listOf("gare", "train"), engine.learningWords().map { it.word }.sorted())
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
         lookup("arrive")
-        rule.onNodeWithText("Known").performClick()
+        rule.onNodeWithContentDescription("Known").performClick()
         saved("Known")
         assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "arriver"))
         capture("sentence-word", "review-known.png")
         close()
         lookup("arrive")
         saved("Known")
-        rule.onNodeWithText("Learning").performClick()
+        rule.onNodeWithContentDescription("Learning").performClick()
         saved("Learning")
         close()
         assertEquals(listOf("arriver", "gare", "train"), engine.learningWords().map { it.word }.sorted())
         lookup("gare")
-        rule.onNodeWithText("Known").performClick()
+        rule.onNodeWithContentDescription("Known").performClick()
         saved("Known")
         close()
         assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "gare"))

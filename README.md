@@ -120,9 +120,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   answer or a match in the translation when possible. For unclear
   cases it can ask the configured Words server for a short translation
   in context. Without a reliable answer, the controls still work.
-  **Learning** and **Known** temporarily replace the grades.
-  A check alone means Known. Learning keeps its label beside the check.
-  Both stay dark for a new word. Tap either to change the selected
+  🌱 (Learning) and 🧠 (Known) temporarily replace the grades.
+  A check marks the saved choice. Both stay dark for a new word.
+  Tap either to change the selected
   headword across synced apps. Choosing Learning sends the containing
   sentence to Words to help pick the sense. Neither action grades
   the original review. Back or × returns to that review.

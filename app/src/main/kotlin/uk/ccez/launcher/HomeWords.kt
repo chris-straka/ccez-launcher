@@ -478,8 +478,9 @@ private fun gradeClick(): Boolean = runCatching {
                             if (showExamples || picture != null) focus else null)
                         if (prompt != null) {
                             SentencePrompt(prompt, open, compact, sentenceActions) {
-                                if (selected != null) LookupMeaning(selected, Modifier.padding(vertical = 6.dp))
-                                else Text(glossText, color = Palette.accent, fontSize = if (compact) 16.sp else 18.sp,
+                                val glossSize = if (compact) 16.sp else 18.sp
+                                if (selected != null) LookupMeaning(selected, Modifier.padding(vertical = 6.dp), glossSize)
+                                else Text(glossText, color = Palette.accent, fontSize = glossSize, lineHeight = 23.sp,
                                     textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
                             }
                         } else {
@@ -601,17 +602,20 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
     }) { children, limits ->
         val source = children[0].measure(limits)
         val label = children[1].measure(limits.copy(minWidth = 0))
-        layout(source.width, label.height + source.height) {
+        // Anchor the last line of the gloss just above the word. A second
+        // line grows upward into the reserved space instead of moving the text.
+        val room = maxOf(label.height, 46.sp.roundToPx() + 12.dp.roundToPx())
+        layout(source.width, room + source.height) {
             val x = (center.value ?: (source.width / 2f)) - label.width / 2f
             // Text layout reports physical positions, including for RTL runs.
-            label.place(x.roundToInt().coerceIn(0, source.width - label.width), 0)
-            source.place(0, label.height)
+            label.place(x.roundToInt().coerceIn(0, source.width - label.width), room - label.height)
+            source.place(0, room)
         }
     }
 }
 
 private fun TextLayoutResult.highlightCenter(): Float? {
-    val match = layoutInput.text.spanStyles.firstOrNull { it.item.fontWeight == FontWeight.SemiBold } ?: return null
+    val match = layoutInput.text.spanStyles.firstOrNull { it.item.color == Palette.accent } ?: return null
     val line = getLineForOffset(match.start)
     val end = minOf(match.end, getLineEnd(line, visibleEnd = true))
     if (end <= match.start) return null
