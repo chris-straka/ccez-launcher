@@ -179,8 +179,9 @@ isn't installed there.
 
 2026-12-30 — Settings has six accent swatches (`home.accent`). Blue
 remains the default. The highlighted word, its translation and the
-checked status button use this color. Revealed sentences follow Keys
-by dimming known words and underlining words in Learning. Local saves
+checked status button use this color. Known shows just a checkmark
+when selected. TalkBack still reads its name. Revealed sentences dim
+known words and underline words in Learning, as in Keys. Local saves
 and incoming vocabulary refresh the sentence and selection in place.
 
 2026-12-30 — Tap the flags in Settings → Review languages to toggle

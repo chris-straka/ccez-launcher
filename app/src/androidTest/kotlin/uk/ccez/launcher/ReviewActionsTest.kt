@@ -39,6 +39,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -663,11 +664,12 @@ class ReviewActionsTest {
         fun lookup(text: String) = tapLetter("review-context", line.indexOf(text) + text.lastIndex)
         fun close() = rule.onNodeWithContentDescription("Close lookup").performClick()
         fun saved(label: String) {
+            val match = if (label == "Known") hasContentDescription(label) else hasText(label)
             rule.waitUntil(5_000) {
-                rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Selected) && it.config[SemanticsProperties.Selected] }
+                rule.onAllNodes(match).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Selected) && it.config[SemanticsProperties.Selected] }
             }
-            rule.onNodeWithText(label).assertIsSelected().assertIsNotEnabled()
-            val button = rule.onNodeWithText(label).captureToImage().asAndroidBitmap()
+            if (label == "Known") rule.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
+            val button = rule.onNode(match).assertIsSelected().assertIsNotEnabled().captureToImage().asAndroidBitmap()
             assertEquals(Palette.accent.toArgb(), button.getPixel(button.width / 10, button.height / 2))
         }
         lookup("train")
@@ -679,8 +681,9 @@ class ReviewActionsTest {
         engine.setWordStatus("fr", "arriver", WordStatus.NEW)
         WordSync.vocabularyChanged()
         rule.waitUntil(5_000) {
-            !rule.onNodeWithText("Known").fetchSemanticsNode().config[SemanticsProperties.Selected]
+            rule.onAllNodesWithText("Known").fetchSemanticsNodes().isNotEmpty()
         }
+        rule.onNodeWithText("Known").assertIsNotSelected()
         rule.onNodeWithText("Learning").assertIsNotSelected()
         close()
         lookup("gare")
@@ -713,7 +716,6 @@ class ReviewActionsTest {
         lookup("arrive")
         rule.onNodeWithText("Known").performClick()
         saved("Known")
-        rule.onNodeWithText("Known").assertIsNotEnabled()
         assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "arriver"))
         capture("sentence-word", "review-known.png")
         close()

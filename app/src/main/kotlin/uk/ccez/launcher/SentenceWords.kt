@@ -242,9 +242,13 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
                     .clickable(enabled = enabled, role = Role.Button) { save(target) }.padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (active) Icon(LauncherIcons.Check, null, Modifier.size(22.dp), tint = ink)
-                    Text(if (saving == target) "Saving…" else label, color = ink, fontSize = 16.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                    if (active && target == WordStatus.KNOWN) {
+                        Icon(LauncherIcons.Check, label, Modifier.size(26.dp), tint = ink)
+                    } else {
+                        if (active) Icon(LauncherIcons.Check, null, Modifier.size(22.dp), tint = ink)
+                        Text(if (saving == target) "Saving…" else label, color = ink, fontSize = 16.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                    }
                 }
             }
             choice(WordStatus.LEARNING, "Learning")
