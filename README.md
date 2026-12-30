@@ -46,9 +46,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   to previews in **Edit translation**. The first meaning keeps
   the original review history. After you grade it, the next meaning can
   appear the following day. Extra meanings keep independent review schedules.
-  Words syncs saved cards, examples, picture references, known meanings
-  and grades. A device without a connection keeps its copy and retries
-  later. On first sync Launcher uses the Words definitions and keeps
+  Routine sync downloads cards and exchanges grades. Saving an edit
+  or marking a meaning known sends that change separately to Words.
+  Offline saves keep the version you edited until Words responds.
+  On first sync Launcher uses the Words definitions and keeps
   older local drafts on the device for recovery. If the cards change
   while you edit all meanings, reopen the editor before saving.
 - Tap the word, then **⋮ → Mark known**, or hold **Easy**. If more

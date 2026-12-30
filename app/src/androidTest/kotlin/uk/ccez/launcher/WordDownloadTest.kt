@@ -16,6 +16,59 @@ import uk.ccez.keys.core.WordStatus
 
 @RunWith(AndroidJUnit4::class)
 class WordDownloadTest {
+    @Test fun pollsNeverContainCardsAndOnlyAnExplicitSaveRetriesAsAnEdit() {
+        val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "edit").toFile()
+        val tools = ReviewTools(dir, dir, "https://words.invalid")
+        val group = JSONObject("""{"lang":"fr","word":"voler","status":"learning","rev":4,"token":"v4","cards":[
+            {"id":0,"sid":12,"primary":true,"meaning":"to fly","examples":[
+            {"line":"Il vole.","translation":"He flies.","form":"vole","focus":"to fly"}]},
+            {"id":0,"sid":13,"meaning":"to steal","examples":[
+            {"line":"Il vole un sac.","translation":"He steals a bag.","form":"vole","focus":"to steal"}]}]}""")
+        val calls = mutableListOf<String>()
+        fun round(engine: Engine, offline: Boolean = false) {
+            tools.syncStudy(engine) { url, body ->
+                val path = url.substringAfter("/deck/")
+                calls.add(path)
+                when (path) {
+                    "study" -> {
+                        val row = body.getJSONArray("words").getJSONObject(0)
+                        assertFalse(row.has("cards") || row.has("remove"))
+                        (if (row.has("token")) "[]" else "[$group]").toByteArray()
+                    }
+                    "edit" -> {
+                        assertEquals("launcher", body.getString("source"))
+                        assertEquals(4, body.getInt("rev"))
+                        assertEquals(12, body.getJSONArray("cards").getJSONObject(0).getInt("sid"))
+                        assertEquals(13, body.getJSONArray("remove").getInt(0))
+                        assertFalse(body.has("reviews") || body.has("words"))
+                        if (offline) throw ReviewHttpError(404)
+                        group.getJSONArray("cards").remove(1)
+                        group.put("rev", 5).put("token", "v5").toString().toByteArray()
+                    }
+                    else -> error("Unexpected request")
+                }
+            }
+        }
+        try {
+            Engine(dir.path).use { engine ->
+                engine.setWordStatus("fr", "voler", WordStatus.LEARNING)
+                round(engine)
+                val rows = engine.homeSenses("fr", "voler")
+                assertTrue(engine.replaceHomeSenses("fr", "voler", rows, rows.take(1)))
+                round(engine, offline = true)
+            }
+            Engine(dir.path).use { engine ->
+                round(engine)
+                round(engine)
+                assertEquals(1, engine.homeSenses("fr", "voler").size)
+                assertEquals("[]", engine.homeStudyEdits())
+                assertEquals(listOf("study", "study", "edit", "study", "edit", "study"), calls)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun firstLinkAndStaleOverviewNeverRepublishLocalCards() {
         val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "link").toFile()
         val tools = ReviewTools(dir, dir, "https://words.invalid")

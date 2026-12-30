@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Routine study sync sends grades without card content.
+Explicit saves and Mark known for a meaning use the Words edit endpoint
+with the original revision. Removed meanings are listed by ID. An
+unavailable edit endpoint leaves the save queued locally.
+
 2026-12-29 — The first sync uses the cards from Words. Launcher keeps
 unlinked drafts locally and checks the original cards before saving the
 full set. An edit stays tied to the revision the user saw.

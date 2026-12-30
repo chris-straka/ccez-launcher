@@ -23,6 +23,9 @@ private const val TARGET = "en"
 // WordSync and Home use separate ReviewTools instances. Serialize only
 // the final local checks and writes, never an HTTP request.
 private val cardWrites = Any()
+// A second round must see the first save's acknowledgement. Keep the
+// network lock separate from the one used by local editors.
+private val studyRequests = Any()
 
 internal data class ReviewHint(
     val line: String = "",
@@ -112,10 +115,9 @@ internal class ReviewTools(
     private fun editFile(lang: String, word: String) = files.resolve("translations/" + fileId("$TARGET\t$lang\t$word"))
     private fun editFile(w: ScreenWord) = editFile(w.lang, w.word)
 
-    /** The core owns IDs, edit revisions and schedule reconciliation. Only
-     * saved cards go to the configured Words server. Keep device overrides. */
+    /** Polls carry grades. Only explicit, revision-bound changes go to edit. */
     fun syncStudy(engine: uk.ccez.keys.core.Engine, post: (String, JSONObject) -> ByteArray =
-        { url, body -> request(url, body) }): Boolean {
+        { url, body -> request(url, body) }): Boolean = synchronized(studyRequests) {
         if (!connected) return false
         fun eligible(rows: JSONArray): JSONArray {
             val result = JSONArray()
@@ -133,11 +135,27 @@ internal class ReviewTools(
             if (e.code == 404) return syncCards(engine)
             throw e
         }
-        val changed = synchronized(cardWrites) {
+        var changed = synchronized(cardWrites) {
             engine.mergeHomeStudy(query.toString(), eligible(JSONArray(bytes.decodeToString())).toString())
         }
+        val edits = eligible(JSONArray(engine.homeStudyEdits()))
+        for (i in 0 until edits.length()) {
+            val edit = edits.getJSONObject(i)
+            if (editFile(edit.getString("lang"), edit.getString("word")).exists()) continue
+            val reply = try {
+                JSONObject(post("$server/deck/edit", edit).decodeToString())
+            } catch (e: IOException) {
+                // Keep the original revision on disk. Never send edits via a poll.
+                if (e is ReviewHttpError && e.code in listOf(400, 422)) continue
+                break
+            }
+            synchronized(cardWrites) {
+                val result = eligible(JSONArray().put(reply))
+                if (engine.mergeHomeStudy(JSONArray().put(edit).toString(), result.toString())) changed = true
+            }
+        }
         if (changed) WordSync.studyChanged()
-        return changed || engine.missingHomeSenses().any { !editFile(it.lang, it.word).exists() }
+        changed || engine.missingHomeSenses().any { !editFile(it.lang, it.word).exists() }
     }
 
     /** Download ready sets in the background. Empty responses just mean the worker
