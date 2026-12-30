@@ -35,16 +35,21 @@ class ReviewToolsTest {
                 .put("meaning", if (first) "feel" else "meaning")
                 .put("status", data.optString("status", if (first) "new" else "known")).toString().toByteArray()
         }, senseEngine = { error("No local dictionary or save") }, selectionSaved = { pulls++ })
-        assertEquals(SentenceReading("se sentir", "feel", WordStatus.NEW), tools.selection(verb))
+        val shown = requireNotNull(tools.selection(verb))
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.NEW), shown)
         assertEquals(SentenceReading("sens", "meaning", WordStatus.KNOWN), tools.selection(noun))
         assertEquals(0, pulls)
-        assertEquals(SentenceReading("se sentir", "feel", WordStatus.LEARNING), tools.selection(verb, WordStatus.LEARNING))
-        assertEquals(SentenceReading("se sentir", "feel", WordStatus.KNOWN), tools.selection(verb, WordStatus.KNOWN))
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.LEARNING), tools.saveSelection(verb, WordStatus.LEARNING, shown).reading)
+        assertEquals(SentenceReading("se sentir", "feel", WordStatus.KNOWN), tools.saveSelection(verb, WordStatus.KNOWN, shown).reading)
         assertEquals(2, pulls)
         assertEquals(listOf(verb.start, noun.start, verb.start, verb.start), requests.map { it.getInt("start") })
         assertEquals(listOf("", "", "learning", "known"), requests.map { it.optString("status") })
         requests.forEach { request ->
-            assertEquals(if (request.has("status")) 6 else 5, request.length())
+            assertEquals(if (request.has("status")) 8 else 5, request.length())
+            if (request.has("status")) {
+                assertEquals("se sentir", request.getString("expectedWord"))
+                assertEquals("feel", request.getString("expectedMeaning"))
+            }
             assertEquals("fr", request.getString("lang"))
             assertEquals("sens", request.getString("term"))
             assertEquals(line, request.getString("sentence"))
@@ -64,11 +69,29 @@ class ReviewToolsTest {
                 else -> """{"word":"porter","meaning":"carries"}"""
             }.toByteArray()
         }, selectionSaved = { error("No successful save") })
-        assertNull(tools.selection(tap.copy(start = 0), WordStatus.LEARNING))
-        assertNull(tools.selection(tap, WordStatus.NEW))
+        val shown = SentenceReading("porter", "carries", WordStatus.NEW)
+        assertNull(tools.saveSelection(tap.copy(start = 0), WordStatus.LEARNING, shown).reading)
+        assertNull(tools.saveSelection(tap, WordStatus.NEW, shown).reading)
         assertEquals(0, calls)
-        repeat(5) { assertNull(tools.selection(tap, WordStatus.LEARNING)) }
-        assertNull(ReviewTools(root, root, "").selection(tap, WordStatus.KNOWN))
+        repeat(5) { assertNull(tools.saveSelection(tap, WordStatus.LEARNING, shown).reading) }
+        assertEquals(5, calls)
+        assertNull(ReviewTools(root, root, "").saveSelection(tap, WordStatus.KNOWN, shown).reading)
+    }
+
+    @Test fun changedMeaningOnlyRefreshesThePreview() {
+        val tap = SentenceSelection("fr", "porte", "Elle porte un sac.", 5, "")
+        val requests = mutableListOf<JSONObject>()
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { _, body ->
+            requests += requireNotNull(body)
+            if (requests.size == 1) throw ReviewHttpError(409)
+            """{"word":"porter","meaning":"carries","status":"new"}""".toByteArray()
+        }, selectionSaved = { error("No successful save") })
+        val result = tools.saveSelection(tap, WordStatus.KNOWN, SentenceReading("porte", "door", WordStatus.NEW))
+        assertTrue(result.changed)
+        assertEquals("carries", result.reading?.meaning)
+        assertEquals(listOf("known", ""), requests.map { it.optString("status") })
+        assertEquals("door", requests.first().getString("expectedMeaning"))
+        assertFalse(requests.last().has("expectedMeaning"))
     }
 
     @Test fun editsUseTheSavedWordAndLanguageAndSurviveOffline() {

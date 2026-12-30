@@ -71,14 +71,16 @@ internal class SelectionState {
     var revision = 0
 
     fun save(tools: ReviewTools, tap: SentenceSelection, target: WordStatus) {
-        if (saving != null || reading?.status == target) return
+        val shown = reading ?: return
+        if (saving != null || shown.status == target) return
         revision++
         saving = target
         failed = false
         // Finish even if the learner closes the lookup or opens a different word.
         App.instance.scope.launch(Dispatchers.Main.immediate) {
-            val result = withContext(Dispatchers.IO) { tools.selection(tap, target) }
-            if (result == null) failed = true else reading = result
+            val result = withContext(Dispatchers.IO) { tools.saveSelection(tap, target, shown) }
+            failed = result.changed || result.reading == null
+            if (result.changed || result.reading != null) reading = result.reading
             saving = null
         }
     }
@@ -86,7 +88,7 @@ internal class SelectionState {
 
 internal class SentenceLookup(val word: SentenceWord, val lang: String, val state: SelectionState) {
     var fallback by mutableStateOf<String?>(null)
-    val gloss get() = state.reading?.meaning ?: fallback
+    val gloss get() = state.reading?.meaning ?: if (state.failed) "" else fallback
     val letter = letterAt(lang, word.token.text, word.offset)
 
     fun topic(): WordTopic {
@@ -117,11 +119,10 @@ internal class SentenceActions(
         val (token, hint, start) = lookup.word
         val target = token.text.equals(hint.form, ignoreCase = true) &&
             start == hint.line.indexOf(hint.form, ignoreCase = true)
-        if (target && answer.isNotBlank()) lookup.fallback = answer
         val result = withContext(Dispatchers.IO) { tools.selection(lookup.word.selection(lookup.lang)) }
         if (revision != state.revision) return@LaunchedEffect
         if (result != null) state.reading = result
-        else if (lookup.fallback == null) lookup.fallback = ""
+        else lookup.fallback = if (target && start == hint.line.lastIndexOf(hint.form, ignoreCase = true)) answer else ""
     }
 }
 
@@ -253,7 +254,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun choice(target: WordStatus, label: String, symbol: String) {
                 val active = state.reading?.status == target
-                val enabled = saving == null && !active
+                val enabled = state.reading != null && saving == null && !active
                 Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (active) Palette.accent else Palette.raised)
                     .semantics { selected = active; contentDescription = label }

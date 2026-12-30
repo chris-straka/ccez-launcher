@@ -181,7 +181,8 @@ isn't installed there.
 Launcher sends its exact position, sentence and available translation
 to Words at `/review/selection`. Words resolves the base form and English
 meaning with AI and reports the shared status. Learning and Known
-request a write on that same endpoint. The checkmark follows the
+send the displayed headword and meaning through the shared client.
+A conflict refreshes the preview and waits for a new tap. The checkmark follows the
 confirmed answer, including for repeated spellings. Launcher pulls
 changes immediately after a save. An unavailable or uncertain reading
 leaves vocabulary unchanged. The bubble opens word chat and offers to

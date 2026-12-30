@@ -16,6 +16,9 @@ import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
+import uk.ccez.words.client.Reading
+import uk.ccez.words.client.Selection
+import uk.ccez.words.client.WordsClient
 
 /** The review heading and its dictionary gloss are in English. The identity
  * is always the saved headword, never the displayed article or reading. */
@@ -214,32 +217,41 @@ internal class ReviewTools(
 
     fun correction(w: ScreenWord) = editFile(w).takeIf(File::exists)?.readText()
 
-    /** Words resolves the exact occurrence and owns the write. A lookup has no status field. */
-    fun selection(tap: SentenceSelection, save: WordStatus? = null): SentenceReading? {
-        if (!connected || tap.term.isBlank() || !tap.sentence.startsWith(tap.term, tap.start)) return null
-        val body = JSONObject().put("lang", tap.lang).put("term", tap.term)
-            .put("sentence", tap.sentence).put("start", tap.start)
-        if (tap.translation.isNotBlank()) body.put("translation", tap.translation)
-        when (save) {
-            WordStatus.LEARNING -> body.put("status", "learning")
-            WordStatus.KNOWN -> body.put("status", "known")
-            WordStatus.NEW -> return null
-            null -> Unit
+    private val words = WordsClient { path, body ->
+        JSONObject(fetch("$server$path", body).decodeToString())
+    }
+
+    fun selection(tap: SentenceSelection) = resolve(tap, null, null)
+
+    /** On conflict show the new preview. Only a new tap can authorize another write. */
+    data class SelectionSave(val reading: SentenceReading?, val changed: Boolean = false)
+
+    fun saveSelection(tap: SentenceSelection, target: WordStatus, shown: SentenceReading): SelectionSave =
+        try {
+            SelectionSave(resolve(tap, target, shown))
+        } catch (e: ReviewHttpError) {
+            if (e.code == 409) SelectionSave(selection(tap), changed = true) else SelectionSave(null)
         }
-        val result = runCatching {
-            val json = JSONObject(fetch("$server/review/selection", body).decodeToString())
-            val word = (json.opt("word") as? String)?.trim()?.takeIf { it.isNotBlank() } ?: return null
-            val meaning = (json.opt("meaning") as? String)?.trim()?.takeIf { it.isNotBlank() && it != "-" } ?: return null
-            val status = when (json.opt("status")) {
-                "new" -> WordStatus.NEW
-                "learning" -> WordStatus.LEARNING
-                "known" -> WordStatus.KNOWN
-                else -> return null
+
+    private fun resolve(tap: SentenceSelection, target: WordStatus?, shown: SentenceReading?): SentenceReading? {
+        if (!connected || target == WordStatus.NEW) return null
+        val result = try {
+            val selection = Selection(tap.lang, tap.term, tap.sentence, tap.start, tap.translation)
+            val reading = if (target == null) words.preview(selection) else {
+                requireNotNull(shown)
+                words.save(selection, target.name.lowercase(),
+                    Reading(shown.word, shown.meaning, shown.status.name.lowercase()))
             }
-            if (save != null && save != status) return null
-            SentenceReading(word, meaning, status)
-        }.getOrNull() ?: return null
-        if (save != null) selectionSaved()
+            val status = WordStatus.valueOf(reading.status.uppercase())
+            if (reading.meaning == "-" || target != null && target != status) return null
+            SentenceReading(reading.word, reading.meaning, status)
+        } catch (e: ReviewHttpError) {
+            if (target != null) throw e
+            return null
+        } catch (_: Exception) {
+            return null
+        }
+        if (target != null) selectionSaved()
         return result
     }
 

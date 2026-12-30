@@ -790,6 +790,7 @@ class ReviewActionsTest {
                 last -> """{"word":"sens","meaning":"meaning","status":"known"}"""
                 first -> {
                     if (data.has("status")) {
+                        check(data.getString("expectedWord") == "se sentir" && data.getString("expectedMeaning") == "feel")
                         if (data.getString("status") == "known") throw ReviewHttpError(503)
                         saves.incrementAndGet()
                     }
@@ -841,7 +842,7 @@ class ReviewActionsTest {
         shown("the moon")
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
         tapLetter("example-sentence", 5)
-        rule.onNodeWithTag("lookup-meaning").assertTextEquals("the moon")
+        lookupShows("the moon")
         sentence.assertIsDisplayed()
         rule.onNodeWithContentDescription("Close lookup").performClick()
         rule.onNodeWithContentDescription("Hear sentence").performClick()

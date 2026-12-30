@@ -126,7 +126,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   🌱 (Learning) and 🧠 (Known) temporarily replace the grades.
   A check marks the status Words confirms for that occurrence. Both
   stay dark for a new word. Tap either to save the change in Words
-  across synced apps. Saving requires a connection. If Words cannot
+  across synced apps. The shared Words client includes the displayed
+  headword and meaning when saving. If either changes, the new preview
+  appears and you can tap again to accept it. Saving requires a
+  connection. If Words cannot
   resolve the selection, the vocabulary stays unchanged. Neither action
   grades the original review. Back or × returns to that review.
   The speaker plays the selected word. The chat bubble opens word chat.
