@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +49,15 @@ import androidx.compose.ui.unit.sp
     val resumed = rememberResumeTick()
     val isHome = remember(tick, resumed) { app.apps.isDefaultHome() }
     val lockReady = remember(tick, resumed) { LockService.enabled(ctx) }
+    var credits by remember { mutableStateOf(false) }
+    if (credits) AlertDialog(onDismissRequest = { credits = false }, containerColor = Palette.raised,
+        title = { Text("Dictionary credits", color = Palette.fg) },
+        text = {
+            Text("Wiktionary contributors via kaikki.org\nJMdict (EDRDG)\nCC-CEDICT (MDBG)\n\nCC BY-SA 4.0",
+                color = Palette.label)
+        },
+        confirmButton = { TextButton(onClick = { credits = false }) { Text("Close", color = Palette.accent) } },
+    )
 
     Column(Modifier.fillMaxSize().background(Palette.bg).testTag("settings")) {
         Row(
@@ -95,6 +106,9 @@ import androidx.compose.ui.unit.sp
                 SettingAction("Check for update", "", "setting-update") {
                     Updater.force(ctx)
                 }
+            }
+            item {
+                SettingAction("Dictionary credits", "", "setting-dictionaries") { credits = true }
             }
             item {
                 Text(

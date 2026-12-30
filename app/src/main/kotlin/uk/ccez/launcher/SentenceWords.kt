@@ -5,13 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -25,13 +28,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -138,10 +142,10 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
     val here = meaning.takeIf {
         token.text.equals(hint.form, ignoreCase = true) && hint.line.indexOf(hint.form, ignoreCase = true) == start
     }.orEmpty()
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val scope = rememberCoroutineScope()
         var status by remember(selected) { mutableStateOf(selected.status) }
-        var saving by remember(selected) { mutableStateOf(false) }
+        var saving by remember(selected) { mutableStateOf<WordStatus?>(null) }
         var failed by remember(selected) { mutableStateOf(false) }
         var loading by remember(selected) { mutableStateOf(selected.needsDictionary) }
         var card by remember(selected) { mutableStateOf(selected.card) }
@@ -154,60 +158,100 @@ private fun TextLayoutResult.glyph(point: Offset): Int? {
             }
             loading = false
         }
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp)
-            .clip(RoundedCornerShape(26.dp)).background(Palette.raised).testTag("sentence-word")) {
-            Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 12.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(token.text, color = Palette.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f).testTag("lookup-word"))
-                IconAction(LauncherIcons.Speaker, "Hear word", tint = Palette.accent) { actions.say(token.text, lang) }
-                IconAction(LauncherIcons.Close, "Close lookup", tint = Palette.label, onClick = dismiss)
+        fun save(target: WordStatus) {
+            if (saving != null || status == target) return
+            saving = target
+            failed = false
+            val result = Words.saveSelection(lang, token.text, hint.line, target, actions.tools.senseEngine)
+            scope.launch {
+                if (result.await()) status = target else failed = true
+                saving = null
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(start = 22.dp, end = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val info = listOf(card?.lemma.orEmpty().ifBlank { token.lemma }.takeUnless { it == token.text }.orEmpty(),
-                    card?.reading.orEmpty(), card?.pos.orEmpty().joinToString(", ")).filter { it.isNotBlank() }
-                if (info.isNotEmpty()) Text(info.joinToString(" · "), color = Palette.label, fontSize = 15.sp)
-                if (here.isNotBlank()) Text(here, color = Palette.accent, fontSize = 19.sp)
-                val definitions = card?.meanings.orEmpty().filterNot { it == here }
-                if (here.isEmpty() && definitions.isEmpty()) {
-                    Text(if (loading) "Looking up…" else "No dictionary entry", color = Palette.label)
-                }
-                for (definition in definitions) Text(definition, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp)
-                card?.credit?.takeIf { it.isNotBlank() }?.let { Text(it, color = Palette.dim, fontSize = 12.sp) }
-                Hairline()
-                Text(highlightedSentence(hint.line, token.text, start), color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp)
-                if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 16.sp)
-            }
-            if (failed) Text("Couldn’t add this word to Learning.", color = Palette.label,
-                modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val canLearn = lang != "en"
-                if (canLearn) {
-                    val learned = status == WordStatus.LEARNING
-                    val label = when {
-                        saving -> "Adding…"
-                        learned -> "In Learning"
-                        status == WordStatus.KNOWN -> "Return to learning"
-                        else -> "Add to Learning"
-                    }
-                    SenseButton(label, if (learned) LauncherIcons.Check else LauncherIcons.Add,
-                        Modifier.weight(1f), primary = !learned, enabled = !learned && !saving) {
-                        saving = true
-                        failed = false
-                        val result = Words.learnSelection(lang, token.text, hint.line, actions.tools.senseEngine)
-                        scope.launch {
-                            if (result.await()) status = WordStatus.LEARNING else failed = true
-                            saving = false
-                        }
-                    }
-                }
-                SenseButton("Chat", LauncherIcons.Chat, if (canLearn) Modifier else Modifier.fillMaxWidth(), !canLearn, true) {
+        }
+
+        Column(Modifier.fillMaxSize().background(Palette.bg).testTag("sentence-word")
+            .safeDrawingPadding().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                IconAction(LauncherIcons.Back, "Close lookup", onClick = dismiss)
+                IconAction(LauncherIcons.Chat, "Chat") {
                     val head = card?.lemma.orEmpty().ifBlank { token.lemma }.ifBlank { token.text }
                     val word = ScreenWord(lang, head, token.text, here, emptyList())
                     chat(WordTopic(word, token.ruby, here, hint))
                 }
+            }
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(token.text, color = Palette.fg, fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f, fill = false).testTag("lookup-word").semantics { heading() })
+                    IconAction(LauncherIcons.Speaker, "Hear word", Modifier.padding(start = 6.dp), tint = Palette.accent) {
+                        actions.say(token.text, lang)
+                    }
+                }
+                val lemma = card?.lemma.orEmpty().ifBlank { token.lemma }
+                val info = listOf(lemma.takeUnless { it == token.text }.orEmpty(), card?.reading.orEmpty())
+                    .filter { it.isNotBlank() }
+                if (info.isNotEmpty()) Text(info.joinToString(" · "), color = Palette.label, fontSize = 16.sp)
+                Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (here.isNotBlank()) Text(here, color = Palette.accent, fontSize = 20.sp, lineHeight = 26.sp)
+                    val definitions = card?.meanings.orEmpty().filterNot { it == here }
+                    if (here.isEmpty() && definitions.isEmpty()) {
+                        Text(if (loading) "Looking up…" else "No dictionary entry", color = Palette.label)
+                    }
+                    definitions.forEachIndexed { index, definition ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (definitions.size > 1) Text((index + 1).toString(), color = Palette.dim,
+                                fontSize = 14.sp, modifier = Modifier.alignByBaseline())
+                            Text(definition, color = Palette.fg, fontSize = 18.sp, lineHeight = 26.sp,
+                                modifier = Modifier.alignByBaseline())
+                        }
+                    }
+                }
+                Hairline(Modifier.padding(vertical = 24.dp))
+                Text(highlightedSentence(hint.line, token.text, start), color = Palette.fg, fontSize = 18.sp, lineHeight = 26.sp)
+                if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 16.sp,
+                    lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            if (failed) Text("Couldn’t save this word.", color = Palette.label,
+                modifier = Modifier.padding(horizontal = Look.margin))
+            if (lang != "en") LookupButtons(status, saving, ::save)
+        }
+    }
+}
+
+@Composable private fun LookupButtons(status: WordStatus, saving: WordStatus?, save: (WordStatus) -> Unit) {
+    val learned = status == WordStatus.LEARNING
+    val known = status == WordStatus.KNOWN
+    val learnLabel = when {
+        saving == WordStatus.LEARNING -> "Adding…"
+        learned -> "In Learning"
+        known -> "Return to learning"
+        else -> "Add to Learning"
+    }
+    val knownLabel = when {
+        saving == WordStatus.KNOWN -> "Saving…"
+        known -> "Known"
+        else -> "Mark known"
+    }
+    @Composable fun learnButton(modifier: Modifier) {
+        SenseButton(learnLabel, if (learned) LauncherIcons.Check else LauncherIcons.Add,
+            modifier, primary = !learned, enabled = !learned && saving == null) { save(WordStatus.LEARNING) }
+    }
+    @Composable fun knownButton(modifier: Modifier) {
+        SenseButton(knownLabel, LauncherIcons.Check, modifier, primary = learned,
+            enabled = !known && saving == null) { save(WordStatus.KNOWN) }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Look.margin, end = Look.margin, top = 12.dp, bottom = 20.dp)) {
+        if (maxWidth < 310.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                learnButton(Modifier.fillMaxWidth())
+                knownButton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                learnButton(Modifier.weight(1f))
+                knownButton(Modifier)
             }
         }
     }

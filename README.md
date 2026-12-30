@@ -101,14 +101,20 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the sentence and meaning still match the card. New pictures use image
   credit. Home reuses saved pictures, including after a failed download.
   Swiping to other examples and syncing your deck never order pictures.
-- After revealing a card, tap a word in its sentence for dictionary
-  meanings, pronunciation and **Chat** about that word in context.
-  **Add to Learning** saves the tapped word to the shared list without
-  grading the card. Launcher uses the same sentence selection as Keys
+- After revealing a card, tap a word in its sentence to see its
+  meanings full screen. The speaker plays the word. The chat bubble
+  asks about it in context. Back returns to the same review.
+  **Mark known** saves the whole tapped word as Known across apps,
+  including other forms that share its dictionary headword.
+  **Add to Learning** saves it for review. Neither action grades the card.
+  Words prefers new examples with fewer words marked Known, allowing
+  common grammar words. Existing examples stay as saved.
+  Launcher uses the same sentence selection as Keys
   and Words. Only the sentence containing the tapped form goes with
   the word. Words uses it to prioritize the meaning you saw and writes
   fresh examples. Saved words show **In Learning**. For a known word,
   choose **Return to learning** to study it again.
+  Dictionary sources are in **Settings → Dictionary credits**.
   The speaker beside **⋮** plays the full sentence.
   Hold a word in the sentence to select it, then drag the handles to
   select a phrase. When a picture appears, the grade buttons stay in

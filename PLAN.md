@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+2026-12-30 — Sentence lookup fills the screen. The word, audio,
+meanings and bilingual example stay together. Chat uses the bubble
+icon. Dictionary credits live in Settings. Mark known saves the
+selected headword through the shared core without grading the review.
+
 2026-12-29 — Launcher 0.1.184 embeds the Keys core at 12990f7.
 Add to Learning uses the shared sentence selector from ccez-lang-core
 v0.2.7. A selection in a passage keeps only its surrounding sentence.
