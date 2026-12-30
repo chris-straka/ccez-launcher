@@ -63,9 +63,10 @@ import uk.ccez.keys.core.senseTerms
 ) {
     val scope = rememberCoroutineScope()
     var translation by remember { mutableStateOf(TextFieldValue(meaning, TextRange(0, meaning.length))) }
-    var current by remember { mutableStateOf(cards) }
     // Freeze the identity and text we opened. The group can change on sync.
-    val original = remember { cards.firstOrNull { it.id == sense?.id } ?: sense }
+    val opened = remember { cards.toList() }
+    var current by remember { mutableStateOf(opened) }
+    val original = remember { opened.firstOrNull { it.id == sense?.id } ?: sense }
     var single by remember { mutableStateOf(original) }
     var overview by remember { mutableStateOf(false) }
     var proposals by remember { mutableStateOf(emptyList<HomeSense>()) }
@@ -129,7 +130,7 @@ import uk.ccez.keys.core.senseTerms
             val result = withContext(Dispatchers.IO) {
                 val engine = tools.senseEngine()
                 val ok = if (original != null && !overview) engine.saveHomeSense(w.lang, w.word, original, next.single())
-                    else engine.saveHomeSenses(w.lang, w.word, next)
+                    else engine.replaceHomeSenses(w.lang, w.word, opened, next)
                 if (ok) engine.homeSenses(w.lang, w.word) else null
             }
             saving = false
@@ -268,7 +269,7 @@ import uk.ccez.keys.core.senseTerms
                 if (card != null) {
                     val link = if (cards.size > 1) "View all ${cards.size} meanings" else "Manage cards"
                     TextButton(enabled = !saving, modifier = Modifier.weight(1.3f), onClick = {
-                        current = cards.map { if (it.id == card.id) card else it }
+                        current = opened.map { if (it.id == card.id) card else it }
                         error = null
                         overview = true
                     }) { Text(link, color = Palette.accent) }

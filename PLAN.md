@@ -177,6 +177,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — The first sync uses the cards from Words. Launcher keeps
+unlinked drafts locally and checks the original cards before saving the
+full set. An edit stays tied to the revision the user saw.
+
 2026-12-29 — Home and word chat use one answer per example. Synonyms
 remain in the editor. Cards with multiple meanings use a sentence
 prompt for the language being learned. English is the answer language. Whisper listens
@@ -212,8 +216,7 @@ prompt. Tapping the meaning hides or shows the example. A late download
 refreshes the same closed card and leaves an open answer alone.
 
 2026-12-29 — The first download can include grades on secondary
-meanings even with an empty profile. Retiring one meaning on a previous
-version keeps newer meanings added by Words.
+meanings even with an empty profile.
 
 2026-12-29 — Home exchanges saved cards and newer split schedules with
 Words at `/deck/study`. Stable server IDs map to existing on-device

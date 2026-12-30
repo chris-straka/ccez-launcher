@@ -48,8 +48,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   appear the following day. Extra meanings keep independent review schedules.
   Words syncs saved cards, examples, picture references, known meanings
   and grades. A device without a connection keeps its copy and retries
-  later. On a conflict the server keeps the newer revision and archives
-  the competing edit.
+  later. On first sync Launcher uses the Words definitions and keeps
+  older local drafts on the device for recovery. If the cards change
+  while you edit all meanings, reopen the editor before saving.
 - Tap the word, then **⋮ → Mark known**, or hold **Easy**. If more
   meanings remain, this retires the current meaning and unlocks the next
   one immediately. On the last meaning, it marks the word known across
