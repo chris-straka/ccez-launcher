@@ -70,7 +70,14 @@ object Palette {
     /** A menu above everything. */
     val raised = Color(0xFF161616)
     val line = Color(0xFF222222)
-    val accent = Color(0xFF8AB4F8)
+    val accents = mapOf(
+        "blue" to Color(0xFF8AB4F8), "lavender" to Color(0xFFC4A7FF), "pink" to Color(0xFFFFA6CF),
+        "peach" to Color(0xFFFFAD93), "gold" to Color(0xFFFFD575), "mint" to Color(0xFF82DEBD),
+    )
+    var accent by mutableStateOf(accents.getValue("blue"))
+        private set
+
+    internal fun applyAccent(name: String) { accent = accents.getValue(name) }
 }
 
 /**

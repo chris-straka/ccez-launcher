@@ -2,6 +2,10 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
+- Long-press empty space on Home to open Settings. Tap a color swatch
+  to change the accent immediately. The word, its translation and the
+  selected controls share that color. Blue is the default. The
+  `home.accent` choices are blue, lavender, pink, peach, gold and mint.
 - Home shows one Learning word at a time. **Settings → Review languages**
   starts with French only. Tap the flags to toggle languages immediately.
   Turn them all off to pause review.
@@ -110,13 +114,15 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the sentence and meaning still match the card. New pictures use image
   credit. Home reuses saved pictures, including after a failed download.
   Swiping to other examples and syncing your deck never order pictures.
-- Tap a word in the revealed sentence. The highlight moves to that
+- In a revealed sentence, known words are dimmer and words in Learning
+  are underlined, as in Keys. Tap a word. The highlight moves to that
   word and Home shows one English meaning in place. It uses the saved
   answer or a match in the translation when possible. For unclear
   cases it can ask the configured Words server for a short translation
   in context. Without a reliable answer, the controls still work.
   **Learning** and **Known** temporarily replace the grades.
-  A check shows the saved status. Tap either to change the selected
+  A filled button with a check shows the saved status. Both stay dark
+  for a new word. Tap either to change the selected
   headword across synced apps. Choosing Learning sends the containing
   sentence to Words to help pick the sense. Neither action grades
   the original review. Back or × returns to that review.

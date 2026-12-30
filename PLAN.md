@@ -172,10 +172,16 @@ isn't installed there.
 
 ## Not doing
 
-- Icon packs, themes, a launcher settings maze. One look, chosen here.
+- Icon packs and full themes. Keep the dark background and one accent.
 - Anything that needs Google Play services.
 
 ## Status
+
+2026-12-30 — Settings has six accent swatches (`home.accent`). Blue
+remains the default. The highlighted word, its translation and the
+checked status button use this color. Revealed sentences follow Keys
+by dimming known words and underlining words in Learning. Local saves
+and incoming vocabulary refresh the sentence and selection in place.
 
 2026-12-30 — Tap the flags in Settings → Review languages to toggle
 each language immediately. French starts enabled. The selection filters

@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -36,8 +37,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineStart
@@ -51,7 +57,7 @@ import uk.ccez.keys.core.WordStatus
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0)
 internal class SentenceLookup(val word: SentenceWord, val lang: String) {
-    var status by mutableStateOf<WordStatus?>(null)
+    var status by mutableStateOf(word.token.status)
     var gloss by mutableStateOf<String?>(null)
     var head = word.token.lemma.ifBlank { word.token.text }
     val letter = letterAt(lang, word.token.text, word.offset)
@@ -85,13 +91,29 @@ internal class SentenceActions(
             runCatching { engine?.wordCard(lang, token.text, token.lemma) }.getOrNull()
         }
         lookup.head = card?.lemma?.takeIf { it.isNotBlank() } ?: lookup.head
-        if (lookup.status == null) lookup.status = withContext(Dispatchers.IO) {
-            runCatching { engine?.wordStatus(lang, token.text) }.getOrNull() ?: token.status
-        }
         if (lookup.gloss != null) return@LaunchedEffect
         lookup.gloss = withContext(Dispatchers.IO) {
             val meanings = card?.meanings.orEmpty()
             tools.contextualMeaning(lang, hint, token.text, start, meanings).orEmpty()
+        }
+    }
+}
+
+// Follow Keys' strip. Preserve the accent and the original text offsets
+// for the aligned gloss, tapping, selection and line wrapping.
+private fun AnnotatedString.withStatuses(words: List<SentenceWord>): AnnotatedString {
+    val focus = spanStyles.firstOrNull()
+    return buildAnnotatedString {
+        append(this@withStatuses)
+        for ((token, _, start) in words) {
+            val end = start + token.text.length
+            when (token.status) {
+                WordStatus.KNOWN -> if (focus == null || end <= focus.start || start >= focus.end) {
+                    addStyle(SpanStyle(color = Palette.dim), start, end)
+                }
+                WordStatus.LEARNING -> addStyle(SpanStyle(textDecoration = TextDecoration.Underline), start, end)
+                WordStatus.NEW -> Unit
+            }
         }
     }
 }
@@ -114,10 +136,11 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
  * selection. Keep the entire sentence in one Text for wrapping and selection. */
 @Composable internal fun SelectableSentence(
     hint: ReviewHint, actions: SentenceActions,
-    content: @Composable (Modifier, (TextLayoutResult) -> Unit) -> Unit,
+    content: @Composable (AnnotatedString, Modifier, (TextLayoutResult) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val tokens = remember(hint, actions.lang, actions.tools) {
+    val version by WordSync.vocabularyChanges.collectAsState()
+    val tokens = remember(hint, actions.lang, actions.tools, version) {
         scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val parts = runCatching { actions.tools.senseEngine().stripWords(actions.lang, hint.line) }
                 .getOrDefault(emptyList())
@@ -130,6 +153,15 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         }
     }
     val words by produceState(emptyList<SentenceWord>(), tokens) { value = tokens.await() }
+    val lookup = actions.lookup?.takeIf { it.word.hint.line == hint.line }
+    // Use the same lemma-aware result for the sentence and both buttons,
+    // including changes synced while the lookup is open.
+    LaunchedEffect(words, lookup) {
+        if (lookup == null) return@LaunchedEffect
+        words.firstOrNull { it.start == lookup.word.start && it.token.text == lookup.word.token.text }
+            ?.let { lookup.status = it.token.status }
+    }
+    val sentence = remember(hint, lookup, words, Palette.accent) { actions.sentence(hint).withStatuses(words) }
     var layout by remember(hint.line) { mutableStateOf<TextLayoutResult?>(null) }
     var down by remember(hint.line) { mutableStateOf<Offset?>(null) }
     val taps = Modifier.pointerInput(hint.line) {
@@ -148,10 +180,15 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         }
     }.semantics {
         customActions = words.map { item ->
-            CustomAccessibilityAction("Look up ${item.token.text}") { scope.launch { actions.select(item) }; true }
+            val label = when (item.token.status) {
+                WordStatus.LEARNING -> ", Learning"
+                WordStatus.KNOWN -> ", Known"
+                WordStatus.NEW -> ""
+            }
+            CustomAccessibilityAction("Look up ${item.token.text}$label") { scope.launch { actions.select(item) }; true }
         }
     }
-    SelectionContainer { content(taps) { layout = it } }
+    SelectionContainer { content(sentence, taps) { layout = it } }
 }
 
 @Composable internal fun LookupToolbar(
@@ -169,7 +206,8 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
 @Composable internal fun LookupMeaning(lookup: SentenceLookup, modifier: Modifier = Modifier) {
     val gloss = lookup.gloss
     Text(when (gloss) { null -> "…"; "" -> "Meaning unavailable"; else -> gloss },
-        modifier = modifier.testTag("lookup-meaning"), color = Palette.label, textAlign = TextAlign.Center,
+        modifier = modifier.testTag("lookup-meaning"), color = if (gloss.isNullOrBlank()) Palette.label else Palette.accent,
+        textAlign = TextAlign.Center,
         fontSize = 18.sp, lineHeight = 23.sp)
 }
 
@@ -180,7 +218,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     var saving by remember(lookup) { mutableStateOf<WordStatus?>(null) }
     var failed by remember(lookup) { mutableStateOf(false) }
     fun save(target: WordStatus) {
-        if (saving != null || lookup.status == null || lookup.status == target) return
+        if (saving != null || lookup.status == target) return
         saving = target
         failed = false
         val (token, hint) = lookup.word
@@ -196,16 +234,17 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun choice(target: WordStatus, label: String) {
                 val active = lookup.status == target
-                val enabled = lookup.status != null && saving == null && !active
+                val enabled = saving == null && !active
+                val ink = if (active) Palette.bg else Palette.fg
                 Row(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (active) Palette.accent.copy(alpha = 0.18f) else Palette.fg.copy(alpha = 0.09f))
+                    .background(if (active) Palette.accent else Palette.raised)
                     .semantics { selected = active }
                     .clickable(enabled = enabled, role = Role.Button) { save(target) }.padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (active) Icon(LauncherIcons.Check, null, Modifier.size(18.dp), tint = Palette.accent)
-                    Text(if (saving == target) "Saving…" else label,
-                        color = if (active) Palette.accent else Palette.fg, fontSize = 16.sp)
+                    if (active) Icon(LauncherIcons.Check, null, Modifier.size(22.dp), tint = ink)
+                    Text(if (saving == target) "Saving…" else label, color = ink, fontSize = 16.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             choice(WordStatus.LEARNING, "Learning")

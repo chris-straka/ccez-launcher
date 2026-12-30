@@ -57,7 +57,8 @@ class Ink(val pen: Int, val points: FloatArray) {
 /** How wide a line is drawn. */
 const val INK_DP = 4f
 
-val Pens = listOf(Palette.fg, Color(0xFFFF6B6B), Color(0xFFFFD166), Color(0xFF6FCF97), Palette.accent)
+// Saved strokes refer to these colors by index. Keep them independent of the UI accent.
+val Pens = listOf(Palette.fg, Color(0xFFFF6B6B), Color(0xFFFFD166), Color(0xFF6FCF97), Palette.accents.getValue("blue"))
 
 /** What's drawn on home. [cleared] is the page Clear took, which Undo brings back. */
 data class Drawing(val inks: List<Ink> = emptyList(), val pen: Int = 0, val cleared: List<Ink>? = null) {

@@ -17,7 +17,7 @@ class App : Application() {
     private val dir by lazy { File(filesDir, "launcher").also { it.mkdirs() } }
 
     val launcherLog by lazy { LauncherLog(dir) }
-    val settings by lazy { LauncherSettings(dir, launcherLog) }
+    val settings by lazy { LauncherSettings(dir, launcherLog, Palette::applyAccent) }
     val layout by lazy {
         LayoutStore(dir, launcherLog, legacyLocked = settings.bool("hidden.biometric")) {
             android.os.Handler(mainLooper).post {

@@ -18,6 +18,7 @@ object SettingDefs {
         data class IntRange(val min: Int, val max: Int) : Kind()
         data object Text : Kind()
         data object Languages : Kind()
+        data object Accent : Kind()
     }
 
     /**
@@ -30,8 +31,10 @@ object SettingDefs {
     // Launcher supports the core's study languages in their usual order.
     val studyLanguages = "fr de es zh ja ko pt ar hi ru pl id tr it no cs el fa th vi ro bg hu hy".split(" ")
     const val REVIEW_LANGUAGES = "words.review_languages"
+    const val ACCENT = "home.accent"
 
-    val ALL: List<Def> = listOf(
+    val accent = Def(ACCENT, Kind.Accent, "blue", "Accent", "The highlight color for words, translations and controls.")
+    val rows = listOf(
         Def("home.clock", Kind.Bool, true, "Clock", "The clock and date on home."),
         Def("home.draw", Kind.Bool, true, "Sketchpad button", "Show the button beside Ask that switches between word review and drawing."),
         Def("search.apps_only", Kind.Bool, true, "Search apps only", "Turn off to include sums, conversions and Android settings pages."),
@@ -50,11 +53,16 @@ object SettingDefs {
         Def("dash.server", Kind.Text, "", "Status server", "z's status feed (Dash) over the tailnet, for home's status strip: machines, jobs, games, a rebuild button. Empty: no strip."),
     )
 
+    val ALL = listOf(accent) + rows
     fun def(key: String): Def? = ALL.firstOrNull { it.key == key }
 
     /** Checked value for [def] from a JSON value, or an error saying why not. */
     fun checked(def: Def, v: Any?): Any {
         return when (val k = def.kind) {
+            Kind.Accent -> {
+                require(v is String && v in Palette.accents) { "Choose one of ${Palette.accents.keys.joinToString()}" }
+                v
+            }
             Kind.Bool -> v as? Boolean ?: error("${def.key} takes true or false")
             is Kind.IntRange -> {
                 val n = (v as? Number)?.toInt() ?: error("${def.key} takes a number from ${k.min} to ${k.max}")
@@ -75,6 +83,7 @@ object SettingDefs {
         val a = JSONArray()
         for (d in ALL) {
             val kind: Any = when (val k = d.kind) {
+                Kind.Accent -> JSONObject().put("enum", JSONArray(Palette.accents.keys))
                 Kind.Bool -> "bool"
                 is Kind.IntRange -> JSONObject().put("int", JSONArray().put(k.min).put(k.max))
                 Kind.Languages -> JSONObject().put("languages", JSONArray(studyLanguages))
@@ -100,7 +109,7 @@ object SettingDefs {
     }
 }
 
-class LauncherSettings(dir: File, private val log: LauncherLog) {
+class LauncherSettings(dir: File, private val log: LauncherLog, private val onAccent: (String) -> Unit = {}) {
     private val file = File(dir, "settings.json")
     /**
      * Held here: a FileObserver nobody references is collected and stops
@@ -156,6 +165,7 @@ class LauncherSettings(dir: File, private val log: LauncherLog) {
         writeSafely(file, encode(next))
         values.clear()
         values.putAll(next)
+        onAccent(get(SettingDefs.ACCENT) as String)
         version.value += 1
     }
 
@@ -180,6 +190,7 @@ class LauncherSettings(dir: File, private val log: LauncherLog) {
                 log.log("warn", "settings-bad-file")
             }
         }
+        onAccent(get(SettingDefs.ACCENT) as String)
     }
 
 

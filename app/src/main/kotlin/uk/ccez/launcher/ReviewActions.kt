@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -163,17 +164,16 @@ internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNo
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (hint.line.isNotBlank()) {
-            val example = actions.sentence(hint)
-            @Composable fun sentence(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
+            @Composable fun sentence(example: AnnotatedString, modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
                 Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
                     onTextLayout = onLayout,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight().then(modifier))
             }
             if (visible) key(hint.line) {
-                SelectableSentence(hint, actions) { modifier, onLayout ->
-                    sentence(modifier.testTag("example-sentence"), onLayout)
+                SelectableSentence(hint, actions) { text, modifier, onLayout ->
+                    sentence(text, modifier.testTag("example-sentence"), onLayout)
                 }
-            } else sentence(label)
+            } else sentence(actions.sentence(hint), label)
         }
         val selected = actions.lookup?.takeIf { visible && it.word.hint.line == hint.line }
         if (selected != null) LookupMeaning(selected)

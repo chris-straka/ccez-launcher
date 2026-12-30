@@ -154,7 +154,7 @@ class Control : ContentProvider() {
                 else -> error("status is new, learning or known")
             }
             e.setWordStatus(lang, w, st)
-            LockVocabulary.changed()
+            WordSync.vocabularyChanged()
         }
         return e.wordStatus(lang, w).name.lowercase()
     }

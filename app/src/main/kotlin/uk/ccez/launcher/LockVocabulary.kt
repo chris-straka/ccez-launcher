@@ -3,8 +3,6 @@ package uk.ccez.launcher
 import java.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -50,18 +48,15 @@ internal class LockDecks(val personal: Map<String, List<LockLetter>>? = null) {
 /** Active only while the real lock wallpaper is attached. Prepare immutable
  * artwork on IO after a change, never in a canvas or keyguard callback. */
 internal object LockVocabulary {
-    private val changes = MutableStateFlow(0L)
     @Volatile var current: LockDecks? = null
         private set
-
-    fun changed() = changes.update { it + 1 }
 
     private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean)
 
     fun watch(loaded: (LockDecks) -> Unit): Job = App.instance.scope.launch {
         val app = App.instance
         var previous: Source? = null
-        changes.collect {
+        WordSync.vocabularyChanges.collect {
             val decks = try {
                 val engine = Words.engine(app)
                 val words = learning(engine)

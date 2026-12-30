@@ -22,12 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
@@ -61,6 +63,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -492,6 +495,34 @@ class ReviewActionsTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(waitFor).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun accentSwatchesApplyImmediatelyAndSurviveRestore() {
+        val app = App.instance
+        val key = SettingDefs.ACCENT
+        val previous = app.settings.getJson(key)
+        val settings = LauncherSettings(dir, app.launcherLog)
+        assertEquals("blue", settings.get(key))
+        assertTrue(runCatching { settings.set(key, "invalid") }.isFailure)
+        val pen = Pens.last()
+        try {
+            app.settings.set(key, "blue")
+            rule.setContent { SettingsScreen({}, {}) }
+            val blue = rule.onNodeWithTag("accent:blue")
+            val peach = rule.onNodeWithContentDescription("Peach accent")
+            blue.assertIsSelected()
+            peach.assertIsNotSelected().performClick().assertIsSelected()
+            blue.assertIsNotSelected()
+            assertEquals(Palette.accents.getValue("peach"), Palette.accent)
+            assertEquals(pen, Pens.last())
+            capture("settings", "accent-peach.png")
+            settings.replaceAll(SettingDefs.validated(JSONObject(app.settings.toJson())))
+            assertEquals("peach", LauncherSettings(dir, app.launcherLog).get(key))
+            blue.performClick().assertIsSelected()
+            assertEquals(Palette.accents.getValue("blue"), Palette.accent)
+        } finally {
+            app.settings.set(key, previous)
+        }
+    }
+
     @Test fun reviewLanguagesStartWithFrenchAndSaveOnlyTheSelection() {
         val settings = LauncherSettings(dir, App.instance.launcherLog)
         settings.replaceAll(SettingDefs.validated(JSONObject("""{"words.langs":0}""")))
@@ -603,6 +634,7 @@ class ReviewActionsTest {
         }
         engine.installDictionary("fr", dictionary.path)
         engine.setWordStatus("fr", "train", WordStatus.LEARNING)
+        engine.setWordStatus("fr", "arriver", WordStatus.KNOWN)
         val tools = ReviewTools(dir, dir, "", senseEngine = { engine })
         val term = ScreenWord("fr", "train", "le train", "train", emptyList())
         val line = "Le train arrive à la gare."
@@ -617,7 +649,17 @@ class ReviewActionsTest {
             }
         }
         val prompt = rule.onNodeWithTag("word:fr:train")
+        fun layout(tag: String): TextLayoutResult {
+            val result = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithTag(tag, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(result) }
+            return result.single()
+        }
+        fun spans() = layout("review-context").layoutInput.text.spanStyles
+        assertEquals(1, spans().size)
         prompt.performClick()
+        rule.waitUntil(5_000) { spans().any { it.start == line.indexOf("arrive") && it.item.color == Palette.dim } }
+        assertTrue(spans().any { it.start == line.indexOf("train") && it.item.textDecoration == TextDecoration.Underline })
         fun lookup(text: String) = tapLetter("review-context", line.indexOf(text) + text.lastIndex)
         fun close() = rule.onNodeWithContentDescription("Close lookup").performClick()
         fun saved(label: String) {
@@ -625,9 +667,29 @@ class ReviewActionsTest {
                 rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Selected) && it.config[SemanticsProperties.Selected] }
             }
             rule.onNodeWithText(label).assertIsSelected().assertIsNotEnabled()
+            val button = rule.onNodeWithText(label).captureToImage().asAndroidBitmap()
+            assertEquals(Palette.accent.toArgb(), button.getPixel(button.width / 10, button.height / 2))
         }
+        lookup("train")
+        saved("Learning")
+        close()
+        lookup("arrive")
+        saved("Known")
+        // Simulate an incoming update while this inflected form stays selected.
+        engine.setWordStatus("fr", "arriver", WordStatus.NEW)
+        WordSync.vocabularyChanged()
+        rule.waitUntil(5_000) {
+            !rule.onNodeWithText("Known").fetchSemanticsNode().config[SemanticsProperties.Selected]
+        }
+        rule.onNodeWithText("Learning").assertIsNotSelected()
+        close()
         lookup("gare")
+        rule.onNodeWithText("Known").assertIsNotSelected()
+        rule.onNodeWithText("Learning").assertIsNotSelected()
         rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("station")
+        val focus = spans().single { it.start == line.indexOf("gare") }
+        assertEquals(Palette.accent, focus.item.color)
+        assertEquals(focus.item.color, layout("lookup-meaning").layoutInput.style.color)
         rule.onNodeWithText("to park", substring = true).assertDoesNotExist()
         rule.onNodeWithTag("review-good").assertDoesNotExist()
         rule.onNodeWithText("noun", substring = true).assertDoesNotExist()

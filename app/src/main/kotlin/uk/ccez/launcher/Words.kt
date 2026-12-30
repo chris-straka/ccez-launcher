@@ -96,7 +96,7 @@ object Words {
     }
 
     private fun statusChanged(ctx: Context) {
-        LockVocabulary.changed()
+        WordSync.vocabularyChanged()
         WordSync.soon(ctx)
     }
 

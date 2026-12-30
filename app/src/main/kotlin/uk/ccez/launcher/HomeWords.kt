@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -314,7 +315,9 @@ private fun gradeClick(): Boolean = runCatching {
     var lookup by remember(w, closeKey, open, showExamples, cache?.hint?.line) { mutableStateOf<SentenceLookup?>(null) }
     val selected = lookup
     val sentenceActions = SentenceActions(w.lang, tools, say, selected) {
-        lookup = if (lookup?.word == it) null else SentenceLookup(it, w.lang)
+        val current = lookup?.word
+        lookup = if (current?.start == it.start && current.offset == it.offset && current.hint == it.hint) null
+            else SentenceLookup(it, w.lang)
     }
     if (open && cache != null && sense == null) refreshIllustration(w, tools, cache)
     val picture = if (open) cache?.picture else null
@@ -476,7 +479,7 @@ private fun gradeClick(): Boolean = runCatching {
                         if (prompt != null) {
                             SentencePrompt(prompt, open, compact, sentenceActions) {
                                 if (selected != null) LookupMeaning(selected, Modifier.padding(vertical = 6.dp))
-                                else Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,
+                                else Text(glossText, color = Palette.accent, fontSize = if (compact) 16.sp else 18.sp,
                                     textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
                             }
                         } else {
@@ -577,9 +580,8 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
 @Composable private fun SentencePrompt(
     prompt: ReviewHint, open: Boolean, compact: Boolean, actions: SentenceActions, gloss: @Composable () -> Unit,
 ) {
-    val sentence = remember(prompt.line, prompt.form, actions.lookup) { actions.sentence(prompt) }
-    val center = remember(sentence) { mutableStateOf<Float?>(null) }
-    @Composable fun line(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
+    val center = remember(prompt.line, prompt.form, actions.lookup) { mutableStateOf<Float?>(null) }
+    @Composable fun line(sentence: AnnotatedString, modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
         Text(
             sentence,
             modifier = modifier.fillMaxWidth().testTag("review-context"),
@@ -592,8 +594,8 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
     Layout(content = {
         Box {
             if (open) key(prompt.line) {
-                SelectableSentence(prompt, actions) { modifier, onLayout -> line(modifier, onLayout) }
-            } else line(Modifier)
+                SelectableSentence(prompt, actions) { text, modifier, onLayout -> line(text, modifier, onLayout) }
+            } else line(actions.sentence(prompt), Modifier)
         }
         gloss()
     }) { children, limits ->
@@ -609,7 +611,7 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
 }
 
 private fun TextLayoutResult.highlightCenter(): Float? {
-    val match = layoutInput.text.spanStyles.firstOrNull() ?: return null
+    val match = layoutInput.text.spanStyles.firstOrNull { it.item.fontWeight == FontWeight.SemiBold } ?: return null
     val line = getLineForOffset(match.start)
     val end = minOf(match.end, getLineEnd(line, visibleEnd = true))
     if (end <= match.start) return null

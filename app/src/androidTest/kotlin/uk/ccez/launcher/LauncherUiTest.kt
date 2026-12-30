@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -812,6 +813,8 @@ class LauncherUiTest {
     @Test fun longPressOnEmptyHomeOpensSettings() {
         rule.onNodeWithTag("home-empty").performTouchInput { longClick() }
         rule.onNodeWithTag("settings").assertIsDisplayed()
+        rule.onNodeWithTag("setting:home.accent").assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("setting:words.count"))
         rule.onNodeWithTag("setting:words.count").assertIsDisplayed()
     }
 

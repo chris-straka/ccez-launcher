@@ -15,11 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -79,6 +85,9 @@ import org.json.JSONObject
             Text("Settings", color = Palette.fg, fontSize = 20.sp, modifier = Modifier.padding(start = 4.dp))
         }
         LazyColumn(Modifier.fillMaxSize()) {
+            item(key = SettingDefs.ACCENT) {
+                SettingRow(SettingDefs.accent, tick)
+            }
             item {
                 SettingAction(
                     "Home app",
@@ -94,7 +103,7 @@ import org.json.JSONObject
                     chooseLetterWallpaper(ctx)
                 }
             }
-            items(SettingDefs.ALL, key = { it.key }) { def ->
+            items(SettingDefs.rows, key = { it.key }) { def ->
                 SettingRow(def, tick)
             }
             item {
@@ -153,6 +162,24 @@ import org.json.JSONObject
             return
         }
         app.settingsChanged()
+    }
+    if (def.kind == SettingDefs.Kind.Accent) {
+        val current = remember(tick) { app.settings.get(def.key) }
+        Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .selectableGroup().testTag("setting:${def.key}")) {
+            for ((name, color) in Palette.accents) {
+                val active = current == name
+                Box(Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                    .selectable(active, role = Role.RadioButton) { if (!active) commit(name) }
+                    .semantics { contentDescription = "${name.replaceFirstChar { it.uppercase() }} accent" }
+                    .testTag("accent:$name"), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+                        if (active) Icon(LauncherIcons.Check, null, Modifier.size(21.dp), tint = Palette.bg)
+                    }
+                }
+            }
+        }
+        return
     }
     if (def.kind == SettingDefs.Kind.Languages) {
         ReviewLanguageFlags(def.label, remember(tick) { app.settings.reviewLanguages() }) { code ->
@@ -215,7 +242,7 @@ import org.json.JSONObject
                     checked = v,
                     onCheckedChange = { commit(it.toString()) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Palette.fg,
+                        checkedThumbColor = Palette.bg,
                         checkedTrackColor = Palette.accent,
                         uncheckedThumbColor = Palette.dim,
                         uncheckedTrackColor = Palette.cell,
@@ -236,7 +263,7 @@ import org.json.JSONObject
                     onClick = if (v < k.max) ({ commit((v + 1).toString()) }) else null,
                 )
             }
-            SettingDefs.Kind.Text, SettingDefs.Kind.Languages -> Unit
+            SettingDefs.Kind.Text, SettingDefs.Kind.Languages, SettingDefs.Kind.Accent -> Unit
         }
     }
 }

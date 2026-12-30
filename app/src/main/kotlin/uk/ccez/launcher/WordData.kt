@@ -74,7 +74,7 @@ object Dictionaries {
                     }
                     file.delete()
                 }
-                if (lang in lockLanguages) LockVocabulary.changed()
+                WordSync.vocabularyChanged()
                 app.launcherLog.log("info", "dictionary", "lang" to lang, "ms" to (System.nanoTime() - started) / 1_000_000)
                 return true
             } catch (e: Exception) {
@@ -169,6 +169,11 @@ object Today {
 
 /** Word statuses and the review schedule to and from ccez-words (the core syncs both). */
 object WordSync {
+    // Refresh word annotations without replacing or grading the current review.
+    private val vocabularyVersion = MutableStateFlow(0L)
+    internal val vocabularyChanges: kotlinx.coroutines.flow.StateFlow<Long> = vocabularyVersion
+    internal fun vocabularyChanged() = vocabularyVersion.update { it + 1 }
+
     private val studyVersion = MutableStateFlow(0L)
     internal val studyChanges: kotlinx.coroutines.flow.StateFlow<Long> = studyVersion
     internal fun studyChanged() = studyVersion.update { it + 1 }
@@ -210,7 +215,7 @@ object WordSync {
     }
 
     private suspend fun dictionaries(ctx: Context, e: Engine) {
-        LockVocabulary.changed()
+        vocabularyChanged()
         val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
         for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
     }
