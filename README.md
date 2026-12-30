@@ -56,7 +56,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the same sentence. For French, Words checks
   matching Larousse French–English search results when available. Only
   the headword or short phrase goes to DeepSeek Search. This also applies
-  to previews in **Edit translation**. The first meaning keeps
+  to previews in **Edit translation**. New examples use a detail or
+  construction that distinguishes the intended sense before you see
+  the answer. Direct AI suggestions must point to that clue in the
+  original language. The first meaning keeps
   the original review history. After you grade it, the next meaning can
   appear the following day. Extra meanings keep independent review schedules.
   Routine sync downloads cards and exchanges grades. Saving an edit

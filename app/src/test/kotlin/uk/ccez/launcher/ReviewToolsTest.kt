@@ -11,8 +11,8 @@ import uk.ccez.keys.core.ScreenWord
 class ReviewToolsTest {
     private val root = Files.createTempDirectory("word-card").toFile()
     private val word = ScreenWord("fr", "école", "l’école", "school", emptyList())
-    private val school = """[{"synonyms":["the school"],"examples":[{"line":"Voici l’école.","form":"école",
-        "focus":"the school","translation":"Here's the school."}]}]"""
+    private val school = """[{"synonyms":["the school"],"examples":[{"line":"Les élèves sortent de l’école.","form":"école",
+        "focus":"the school","translation":"The students leave the school.","cue":"Les élèves"}]}]"""
     private val data = """{"words":[
         {"word":"école","lang":"de","picture":4,"meaning":"other"},
         {"word":"E\u0301cole","lang":"fr","picture":8,"meaning":"  her school ","making":true,
@@ -122,7 +122,7 @@ class ReviewToolsTest {
             assertEquals(word.shown, term.getString("term"))
             assertFalse(term.has("sentence"))
             assertFalse(suggestion.toString().contains("campus"))
-            school.toByteArray()
+            school.replace(",\"cue\":\"Les élèves\"", "").toByteArray()
         }, ai = { error("Unexpected direct fallback") })
         tools.edit(word, "campus")
         assertEquals("the school", tools.suggestSenses(word, word.meaning).single().meaning)
@@ -152,6 +152,13 @@ class ReviewToolsTest {
         tools.edit(word, "campus")
         assertEquals("the school", tools.suggestSenses(word, word.meaning, sentence = "Son école est grande.").single().meaning)
         assertEquals("campus", tools.correction(word))
+    }
+
+    @Test fun directSuggestionsNeedAClueOutsideTheTargetInTheSourceLine() {
+        for (cue in listOf("", "école", "The students", "un livre", ".")) {
+            val tools = ReviewTools(root, root, "", ai = { school.replace("\"cue\":\"Les élèves\"", "\"cue\":\"$cue\"") })
+            assertTrue(runCatching { tools.suggestSenses(word, word.meaning) }.isFailure)
+        }
     }
 
     @Test fun missingServerFailureAndEmptyAnswersTryKeysOnceEach() {

@@ -90,7 +90,7 @@ class ReviewActionsTest {
     private val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "card-actions").toFile()
     private val w = ScreenWord("fr", "lune", "la lune", "moon", emptyList())
     private val moonProposal = """[{"synonyms":["the moon"],"examples":[{"line":"La lune se lève.",
-        "form":"lune","translation":"The moon rises.","focus":"the moon"}]}]"""
+        "form":"lune","translation":"The moon rises.","focus":"the moon","cue":"se lève"}]}]"""
     private val posts = AtomicInteger()
     private val downloads = AtomicInteger()
     private val spoken = mutableListOf<Pair<String, String>>()
@@ -1265,14 +1265,14 @@ class ReviewActionsTest {
         val term = ScreenWord("de", "beschließen", "beschließen", "to decide, to resolve; to end", emptyList())
         val engine = Engine(dir.resolve("local").path)
         val suggestions = """[{"synonyms":["to decide"],"examples":[{"line":"Wir beschließen zu gehen.",
-            "translation":"We decide to go.","form":"beschließen","focus":"to decide"}]},
+            "translation":"We decide to go.","form":"beschließen","focus":"to decide","cue":"zu gehen"}]},
             {"synonyms":["to end"],"examples":[{"line":"Wir beschließen den Abend mit Musik.",
-            "translation":"We end the evening with music.","form":"beschließen","focus":"to end"}]}]"""
+            "translation":"We end the evening with music.","form":"beschließen","focus":"to end","cue":"den Abend mit Musik"}]}]"""
         val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, _ ->
             if (url.endsWith("/stuck?target=en")) return@ReviewTools """{"words":[]}""".toByteArray()
             val proposal = if (posts.incrementAndGet() == 1) suggestions else
                 """[{"synonyms":["to end"],"examples":[{"line":"Sie beschließen das Fest.",
-                    "translation":"They end the party.","form":"beschließen","focus":"to end"}]}]"""
+                    "translation":"They end the party.","form":"beschließen","focus":"to end","cue":"das Fest"}]}]"""
             val message = JSONObject().put("content", proposal)
             JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString().toByteArray()
         }, senseEngine = { engine })

@@ -242,16 +242,18 @@ internal class ReviewTools(
         return answer
     }
 
+    private data class Proposals(val cards: JSONArray, val checkedByWords: Boolean)
+
     private fun complete(
         w: ScreenWord, instructions: String, context: JSONObject, onlyCurrent: Boolean,
-    ): String {
+    ): Proposals {
         // Use the same checked writer as automatic French cards. Only the
         // saved headword goes to dictionary search, never the example or gloss.
         if (connected && w.lang == "fr") runCatching {
             val suggestion = JSONObject().put("lang", w.lang).put("word", w.word)
                 .put("context", context).put("onlyCurrent", onlyCurrent)
             JSONArray(fetch("$server/review/suggest", suggestion).decodeToString())
-        }.getOrNull()?.takeIf { it.length() > 0 }?.let { return it.toString() }
+        }.getOrNull()?.takeIf { it.length() > 0 }?.let { return Proposals(it, checkedByWords = true) }
 
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", instructions))
@@ -259,11 +261,13 @@ internal class ReviewTools(
         val body = JSONObject().put("model", "deepseek-flash").put("messages", messages)
             .put("stream", false).put("thinking", JSONObject().put("type", "enabled"))
             .put("reasoning_effort", "high")
-        if (connected && w.lang != "fr") runCatching {
+        val remote = if (connected && w.lang != "fr") runCatching {
             answerText(fetch("$server/ai/deepseek/chat/completions", body))
-        }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        }.getOrNull()?.takeIf { it.isNotBlank() } else null
         // An already-authorized key can still help while Words is unavailable.
-        return ai(body)?.takeIf { it.isNotBlank() } ?: throw IOException()
+        val raw = remote ?: ai(body)?.takeIf { it.isNotBlank() } ?: throw IOException()
+        val data = JSONArray(raw.removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+        return Proposals(data, checkedByWords = false)
     }
 
     /** One card proposal request per editor visit. No draft text or local translation correction. */
@@ -286,13 +290,18 @@ internal class ReviewTools(
             |Add a sentence only for a different use or construction. A different scene or object alone is redundant.
             |For couverture, teach blanket, book cover and coverage on separate cards with one example each.
             |Copy each focus exactly from synonyms. Never repeat a focus. The form must appear verbatim in the line.
+            |Read each source line on its own, without the translation or card. Try the nearest different everyday
+            |sense. If it fits too, rewrite with a short natural clue such as an action, reaction, object or result.
+            |An intensifier alone is insufficient. A distinctive construction can be enough. Synonyms can still fit.
+            |For each example copy the shortest revealing phrase verbatim from the line, outside form, into cue.
+            |Keep clues in the scene itself. Never add definitions or English hints.
             |Translate idiomatically using that focus in the right grammatical form. No etymologies.
             |${if (onlyCurrent) "Only the supplied sense is wanted. Return one card for this meaning." else ""}
             |Return ONLY a JSON array, even for one card. Format each object as
-            |{"synonyms":["..."],"examples":[{"focus":"...","line":"...","form":"...","translation":"..."}]}""".trimMargin(),
+            |{"synonyms":["..."],"examples":[{"focus":"...","line":"...","form":"...","translation":"...","cue":"..."}]}""".trimMargin(),
             context, onlyCurrent,
         )
-        val data = JSONArray(answer.removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+        val data = answer.cards
         require(data.length() > 0 && (!onlyCurrent || data.length() == 1))
         val seen = mutableSetOf<String>()
         val sentences = mutableSetOf<String>()
@@ -314,6 +323,13 @@ internal class ReviewTools(
                 val example = HomeExample(field("line"), field("translation"), field("form"), field("focus"))
                 require(example.focus in terms && used.add(example.focus) &&
                     example.form in example.line && sentences.add(example.line.lowercase()))
+                // Words already checked the selected draft. Direct proposals must
+                // point to context in the source. Only the example goes into the editor.
+                if (!answer.checkedByWords) {
+                    val cue = field("cue")
+                    require(cue.any { it.isLetterOrDigit() } &&
+                        (cue in example.line.substringBefore(example.form) || cue in example.line.substringAfter(example.form)))
+                }
                 example
             }
             HomeSense(0uL, terms.joinToString(", "), examples)

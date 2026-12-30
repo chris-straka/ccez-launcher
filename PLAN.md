@@ -177,6 +177,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-30 — Examples should make the intended sense clear from
+the sentence alone. When the editor uses a direct AI suggestion, it
+checks for a clue outside the target and drops that field before display.
+
 2026-12-30 — Settings has six accent swatches (`home.accent`). Blue
 remains the default. The highlighted word, its translation and the
 checked status button use this color. Learning (🌱) and Known (🧠)
