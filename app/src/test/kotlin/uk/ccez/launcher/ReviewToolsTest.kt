@@ -63,23 +63,31 @@ class ReviewToolsTest {
         assertNull(reviewHint(json, "fr", "école").pictureMeaning)
     }
 
-    @Test fun onlyMakePostsTheSavedHeadwordAndChosenTranslationAndRecognizesTheDailyLimit() {
+    @Test fun automaticPicturesUseOneReservationAndNeverReplaceAnExistingLink() {
         var posts = 0
+        val example = HomeExample("Mon école.", "My school.", "école", "school")
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
-            assertEquals("https://words.invalid/stuck/ask", url)
+            assertEquals("https://words.invalid/stuck/example", url)
             posts++
             val request = checkNotNull(body)
+            assertTrue(request.getBoolean("automatic"))
             assertEquals("école", request.getString("word"))
             assertEquals("fr", request.getString("lang"))
             assertEquals("en", request.getString("target"))
-            assertEquals("my school", request.getString("meaning"))
-            assertEquals("", request.getString("line"))
-            """{"tomorrow":true}""".toByteArray()
+            assertEquals("school", request.getString("meaning"))
+            assertEquals(example.line, request.getString("line"))
+            """{"id":45}""".toByteArray()
         })
-        assertTrue(tools.make(word, "my school"))
+        repeat(2) { assertEquals(45L, tools.ensureExampleArt(word, "school, college", example)) }
+        assertTrue(runCatching { tools.ensureExampleArt(word.copy(lang = "en"), "", example) }.isFailure)
+        for (linked in listOf(example.copy(art = 5uL), example.copy(picture = 9uL), example.copy(line = ""))) {
+            assertTrue(runCatching { tools.ensureExampleArt(word, "school", linked) }.isFailure)
+        }
         assertEquals(1, posts)
-        assertTrue(runCatching { tools.make(word.copy(lang = "en"), "") }.isFailure)
-        assertEquals(1, posts)
+        tools.forgetMissingArt(word, "school", example, 9L)
+        assertEquals(45L, tools.artId(word, "school", example))
+        tools.forgetMissingArt(word, "school", example, 45L)
+        assertNull(tools.artId(word, "school", example))
     }
 
     @Test fun frenchSuggestionSuppliesTheBareHeadwordForLarousseAndKeepsEditsLocal() {
@@ -149,7 +157,7 @@ class ReviewToolsTest {
             assertEquals(example.line, body.getString("line"))
             """{"id":23}""".toByteArray()
         })
-        assertEquals(23L, tools.makeExample(word, "school, college", example))
+        assertEquals(23L, tools.ensureExampleArt(word, "school, college", example))
         cache.deleteRecursively()
         val next = ReviewTools(root, cache, server)
         assertEquals(23L, next.artId(word, "school", example))

@@ -96,13 +96,11 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Swiping a picture works even when the sentences are hidden.
   For *entraver*, one example can highlight *to obstruct* for traffic and
   another *to hinder* for a search. Swiping the word itself still skips it.
-- Use **⋮ → Make a picture** for the current example. When Words flags
-  a meaning you repeatedly miss, the same action appears below the grades
-  instead. It sends just that sentence and its matching meaning to Words.
-  This can use image credit. Each
-  example needs its own tap. Revealing the card or swiping costs nothing.
-  On an original card with a shared example, **⋮ → New illustrated example**
-  requests a replacement sentence and picture for both Launcher and Tube.
+- When you reveal a meaning you keep missing, Home automatically asks
+  Words for a picture if the prompt sentence has none. Words checks that
+  the sentence and meaning still match the card. New pictures use image
+  credit. Home reuses saved pictures, including after a failed download.
+  Swiping to other examples and syncing your deck never order pictures.
 - After revealing a card, tap a word in its sentence for dictionary
   meanings, pronunciation and **Chat** about that word in context.
   **Add to Learning** saves the tapped word to the shared list without

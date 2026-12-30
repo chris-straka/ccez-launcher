@@ -177,6 +177,12 @@ isn't installed there.
 
 ## Status
 
+2026-12-29 — Home automatically requests a missing picture on reveal
+for the prompt sentence of a meaning Words flags for repeated misses.
+Words rechecks eligibility and the sentence before drawing. Saved picture
+IDs survive download errors. A failed drawing can retry on a later reveal.
+Swiping, grading and sync never order pictures. Home has no picture action.
+
 2026-12-29 — Routine study sync sends grades without card content.
 Explicit saves and Mark known for a meaning use the Words edit endpoint
 with the original revision. Removed meanings are listed by ID. An
@@ -211,8 +217,7 @@ plays the sentence. Word chat starts with suggestions and no greeting.
 
 2026-12-29 — The short meaning sits above the highlighted word in
 a sentence prompt. English sentences appear as plain text above the
-grade buttons. Words supplies a picture suggestion per meaning from
-its forward review history. Other manual requests live in the menu.
+grade buttons.
 
 2026-12-29 — Home uses the highlighted Words sentence as the prompt
 for a word with several saved meanings, including retired siblings.
@@ -236,9 +241,6 @@ local ids. Plain translation overrides and restores remain local.
 
 2026-12-29 — Mark known and holding Easy retire the current meaning while others
 remain. On the last one they mark the word known across synced apps.
-Make a picture sends the selected sentence
-and its matching gloss to `/stuck/example` once per tap. Swiping and
-reopening never order pictures.
 
 2026-12-29 — The English highlight uses color alone to keep line breaks. Longer
 examples scroll above the grade buttons. The picture
@@ -373,10 +375,8 @@ The ⋮ menu offers Mark known, editing and Chat.
 Local edits use the saved headword and language.
 Only Save applies a suggestion. Use automatic translation
 removes the edit. Launcher reads the Words server's `/stuck` list and
-caches its examples and pictures locally. The menu's New illustrated example
-posts the headword and current meaning to `/stuck/ask`.
-The previous picture stays visible during generation. Closing the tools
-stops polling. Neither editing nor requesting a picture grades a word.
+caches its examples and pictures locally. Closing the tools stops polling.
+Neither editing nor loading a picture grades a word.
 
 2026-12-28 — The microphone inside Ask keeps the keyboard down. A pause
 or the arrow submits the final transcript once. A rejected question stays

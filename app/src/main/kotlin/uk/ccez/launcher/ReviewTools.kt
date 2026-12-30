@@ -292,14 +292,6 @@ internal class ReviewTools(
         return hint
     }
 
-    /** Only an explicit tap can enqueue a picture. Never retry a POST in a poll. */
-    fun make(w: ScreenWord, meaning: String): Boolean {
-        require(connected && w.lang != TARGET)
-        val data = JSONObject().put("target", TARGET).put("lang", w.lang).put("word", w.word)
-            .put("meaning", meaning).put("line", "")
-        return JSONObject(fetch("$server/stuck/ask", data).decodeToString()).getBoolean("tomorrow")
-    }
-
     // A separate namespace for exact-sentence art. A changed sentence
     // never inherits the former picture, even after reordering the examples.
     private fun reference(w: ScreenWord, meaning: String, example: HomeExample): File {
@@ -311,9 +303,15 @@ internal class ReviewTools(
         reference(w, meaning, example).readText().toLong().takeIf { it > 0 }
     }.getOrNull()
 
-    fun makeExample(w: ScreenWord, meaning: String, example: HomeExample): Long {
-        require(connected && w.lang != TARGET)
-        val data = JSONObject().put("target", TARGET).put("lang", w.lang).put("word", w.word)
+    @Synchronized fun forgetMissingArt(w: ScreenWord, meaning: String, example: HomeExample, id: Long) {
+        if (artId(w, meaning, example) == id) reference(w, meaning, example).delete()
+    }
+
+    @Synchronized fun ensureExampleArt(w: ScreenWord, meaning: String, example: HomeExample): Long {
+        require(connected && w.lang != TARGET && example.line.isNotBlank())
+        require(example.picture == null && example.art == null)
+        artId(w, meaning, example)?.let { return it }
+        val data = JSONObject().put("automatic", true).put("target", TARGET).put("lang", w.lang).put("word", w.word)
             .put("meaning", example.focus.ifBlank { meaning }).put("line", example.line)
         val id = JSONObject(fetch("$server/stuck/example", data).decodeToString()).getLong("id")
         require(id > 0)

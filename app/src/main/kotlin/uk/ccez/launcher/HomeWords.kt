@@ -306,21 +306,21 @@ private fun gradeClick(): Boolean = runCatching {
 ) {
     var open by remember(w, closeKey) { mutableStateOf(false) }
     var showExamples by remember(w, sense, closeKey, open) { mutableStateOf(open) }
-    val examples = sense?.let { rememberExamples(w, it, tools, open, promptPage ?: 0) }
+    val known = entry.card?.status == WordStatus.KNOWN
+    val examples = sense?.let { rememberExamples(w, it, tools, open, promptPage ?: 0, known) }
     val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
     var lookup by remember(w, closeKey, open) { mutableStateOf<SentenceLookup?>(null) }
     val sentenceActions = SentenceActions(w.lang, tools, say) { lookup = it }
-    val illustration = if (open && cache != null) rememberIllustration(w, tools, cache, sense != null) else null
+    if (open && cache != null && sense == null) refreshIllustration(w, tools, cache)
     val picture = if (open) cache?.picture else null
-    val suggestPicture = sense?.suggestPicture == true && tools.connected && w.lang != "en"
     // Choose once per reveal, after local data is ready. An empty dictionary
     // result can still fill in. Saving or clearing an edit takes effect now.
     val automatic = sense?.meaning ?: cache?.hint?.pictureMeaning?.takeIf { cache.picture != null }
         ?: entry.meaning.ifBlank { entry.card?.meanings?.firstOrNull().orEmpty() }
-    val meaning = cache?.correction ?: if (illustration != null && automatic.isNotBlank()) {
-        remember(illustration) { automatic }
+    val meaning = cache?.correction ?: if (open && cache != null && automatic.isNotBlank()) {
+        remember(cache) { automatic }
     } else ""
     // Keep the complete list for the editor. A page answers just its own
     // question, including when the learner hides the example.
@@ -361,7 +361,6 @@ private fun gradeClick(): Boolean = runCatching {
         onStatus(value)
     }
     val markKnown = onMeaningKnown ?: { status(WordStatus.KNOWN) }
-    val known = entry.card?.status == WordStatus.KNOWN
     BackHandler(enabled = open) { open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (chat == null) open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -413,21 +412,20 @@ private fun gradeClick(): Boolean = runCatching {
             ) {
                 // Keep the same space above the word before and after a tap.
                 Box(Modifier.height(48.dp)) {
-                    if (illustration != null && cache != null) ReviewToolbar(form.grammar, taps) {
-                        val line = illustration.hint.line
+                    if (open && cache != null) ReviewToolbar(form.grammar, taps) {
+                        val line = cache.hint.line
                         if (line.isNotBlank() && (prompt != null || showExamples)) {
                             IconAction(LauncherIcons.Speaker, "Hear sentence", taps.inside, Palette.accent) { say(line, w.lang) }
                         }
-                        ReviewMenu(displayed, tools, illustration, meaning, cache.correction != null,
+                        ReviewMenu(displayed, tools, cache.hint, meaning, cache.correction != null,
                             known = known, thisMeaningOnly = onMeaningKnown != null,
-                            examples = examples, suggestPicture = suggestPicture,
                             onToggleKnown = { if (known) status(WordStatus.LEARNING) else markKnown() },
                             modifier = taps.inside, sense = sense,
                             onCardsSaved = { rows ->
                                 open = false
                                 onCardsSaved(rows)
                             },
-                            onChat = { startChat(WordTopic(displayed, entry.ruby, answerText, illustration.hint)) },
+                            onChat = { startChat(WordTopic(displayed, entry.ruby, answerText, cache.hint)) },
                         ) { cache.correction = it }
                     }
                 }
@@ -461,7 +459,7 @@ private fun gradeClick(): Boolean = runCatching {
                         }
                         val answer = when {
                             !open || meaning.isBlank() -> Modifier.clearAndSetSemantics {}.drawWithContent {}
-                            examples != null || illustration?.hint?.hasExample == true ->
+                            examples != null || cache?.hint?.hasExample == true ->
                                 Modifier.testTag("review-meaning").clickable(
                                     role = Role.Button,
                                     onClickLabel = if (showExamples) "Hide examples" else "Show examples",
@@ -517,21 +515,13 @@ private fun gradeClick(): Boolean = runCatching {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
                 }
-                if (open && showExamples) {
-                    if (examples != null) {
-                        ExampleControls(examples, taps, suggestPicture)
-                    } else if (illustration != null) {
-                        val status = illustration.notice ?: if (illustration.busy || illustration.hint.making) "Making a picture…" else null
-                        if (status != null) Text(status, color = Palette.accent, fontSize = 14.sp,
-                            modifier = taps.inside.padding(top = 10.dp), textAlign = TextAlign.Center)
-                    }
-                }
+                if (open && showExamples && examples != null) ExampleControls(examples, taps)
             }
         }) { children, limits ->
             val prompt = children[0].measure(limits.copy(maxHeight = height))
             val start = top + (height - prompt.height) / 2
             val end = start + prompt.height
-            // Keep navigation and optional actions below the fixed grade row.
+            // Keep example navigation below the fixed grade row.
             val above = start >= 108.dp.roundToPx()
             val image = children[1].measure(if (above) limits.copy(maxHeight = start) else limits)
             val exampleTop = end + if (above) 0 else image.height

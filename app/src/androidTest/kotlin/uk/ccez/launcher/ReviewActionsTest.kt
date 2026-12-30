@@ -85,7 +85,7 @@ class ReviewActionsTest {
     private val posts = AtomicInteger()
     private val downloads = AtomicInteger()
     private val spoken = mutableListOf<Pair<String, String>>()
-    @Volatile private var saved: String? = null
+    @Volatile private var sharedReady = false
 
     private fun picture(sky: Int = 0xff142141.toInt()): ByteArray {
         val image = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
@@ -107,18 +107,14 @@ class ReviewActionsTest {
         }
     }
 
-    private fun show(limited: Boolean = false, server: String = "https://words.invalid") {
+    private fun show(server: String = "https://words.invalid") {
         val tools = ReviewTools(dir, dir, server, fetch = { url, body ->
             when {
                 url.endsWith("/ai/deepseek/chat/completions") || url.endsWith("/review/suggest") -> throw java.io.IOException("Offline")
-                url.endsWith("/stuck/ask") -> {
-                    posts.incrementAndGet()
-                    saved = body!!.getString("meaning")
-                    """{"tomorrow":$limited}""".toByteArray()
-                }
+                body != null -> { posts.incrementAndGet(); error("Unexpected picture request") }
                 url.endsWith("/picture/8") -> { downloads.incrementAndGet(); picture() }
                 url.endsWith("/stuck?target=en") -> {
-                    if (posts.get() == 0) """{"words":[{"word":"lune","lang":"fr",
+                    if (!sharedReady) """{"words":[{"word":"lune","lang":"fr",
                         "note":{"line":"La lune se lève.","form":"lune","translation":"The moon rises."}}]}""".toByteArray()
                     else """{"words":[{"word":"lune","lang":"fr","picture":8,"meaning":"crescent moon",
                         "note":{"line":"La lune brille.","form":"lune","translation":"The moon shines.","hook":"Think of lunar."}}]}""".toByteArray()
@@ -174,7 +170,7 @@ class ReviewActionsTest {
         }
     }
 
-    @Test fun revealSavedTranslationCancelRestoreAndMakeANewPictureWithoutGrading() {
+    @Test fun savedTranslationAndSharedPictureRefreshWithoutRequestingAReplacement() {
         show()
         assertEquals(0, posts.get())
         action("Edit translation")
@@ -199,8 +195,14 @@ class ReviewActionsTest {
         shown("the moon")
         assertEquals(0, posts.get())
         shown("La lune se lève.")
+        rule.onNodeWithContentDescription("More options").performClick()
+        shown("Edit translation")
         rule.onNodeWithText("New illustrated example").assertDoesNotExist()
-        action("New illustrated example")
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.onNodeWithTag("example-home").performTouchInput { click(Offset(4f, 4f)) }
+        sharedReady = true
+        rule.onNodeWithTag("word:fr:lune").performClick()
         rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Word picture").assertIsDisplayed()
         shown("the moon")
@@ -208,10 +210,7 @@ class ReviewActionsTest {
         shown("La lune brille.")
         shown("The moon shines.")
         capture("example-home", "review-picture.png")
-        assertEquals("the moon", saved)
-        assertEquals(1, posts.get())
-        action("New illustrated example")
-        rule.waitUntil(8_000) { posts.get() == 2 }
+        assertEquals(0, posts.get())
         action("Edit translation")
         shown("Keep one card")
         rule.onNodeWithText("Current").performClick()
@@ -221,18 +220,77 @@ class ReviewActionsTest {
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
         rule.onNodeWithText("crescent moon", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("The moon shines.", useUnmergedTree = true).assertDoesNotExist()
-        assertEquals(2, posts.get())
+        assertEquals(0, posts.get())
         assertEquals(1, downloads.get())
     }
 
-    @Test fun quotaDoesNotResubmitAndKeepsTheMenuUsable() {
-        show(limited = true)
-        action("New illustrated example")
-        shown("Daily picture limit reached. Queued for tomorrow.")
-        rule.onNodeWithText("New illustrated example").assertDoesNotExist()
-        rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("Edit translation").assertIsDisplayed()
+    @Test fun flaggedExampleReusesLinkedArtEvenWhenTheDownloadFails() {
+        val example = HomeExample("La lune se lève.", "The moon rises.", "lune", "moon")
+        val sense = HomeSense(0uL, "moon", listOf(example.copy(picture = 8uL),
+            example.copy(art = 11uL, line = "La lune brille.")), suggestPicture = true)
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            if (body != null) posts.incrementAndGet()
+            assertTrue(url.endsWith("/picture/8") || url.endsWith("/example/11"))
+            downloads.incrementAndGet()
+            throw ReviewHttpError(404)
+        })
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("linked").then(taps.watch)) {
+                ReviewWord(w, ReviewEntry(w.meaning), taps, {}, {}, {}, {}, { _, _ -> }, tools, sense = sense)
+            }
+        }
+        assertEquals(0, downloads.get())
+        repeat(2) { i ->
+            rule.onNodeWithTag("word:fr:lune").performClick()
+            rule.waitUntil(8_000) { downloads.get() == 2 * (i + 1) }
+            rule.onNodeWithText("Make a picture").assertDoesNotExist()
+            rule.onNodeWithText("Retry picture").assertDoesNotExist()
+            rule.onNodeWithTag("linked").performTouchInput { click(Offset(4f, 4f)) }
+            rule.onNodeWithContentDescription("More options").assertDoesNotExist()
+        }
+        assertEquals(0, posts.get())
+    }
+
+    @Test fun onlyTheRevealedPromptCanRequestArtOnANonzeroPage() {
+        val first = HomeExample("La lune se lève.", "The moon rises.", "lune", "moon")
+        val second = HomeExample("La lune brille.", "The moon shines.", "lune", "moon")
+        val sense = HomeSense(0uL, "moon", listOf(first, second), suggestPicture = true)
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { url, body ->
+            when {
+                url.endsWith("/stuck/example") -> {
+                    posts.incrementAndGet()
+                    assertEquals(second.line, checkNotNull(body).getString("line"))
+                    assertTrue(body.getBoolean("automatic"))
+                    """{"id":17}""".toByteArray()
+                }
+                url.endsWith("/stuck/example/17") -> { downloads.incrementAndGet(); picture() }
+                else -> error("Unexpected request")
+            }
+        })
+        val taps = ReviewTaps()
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("prompt-art").then(taps.watch)) {
+                ReviewWord(w, ReviewEntry(w.meaning), taps, {}, {}, {}, {}, { _, _ -> }, tools,
+                    sense = sense, promptPage = 1)
+            }
+        }
+        shown(second.line)
+        assertEquals(0, posts.get())
+        val word = rule.onNodeWithTag("word:fr:lune")
+        word.performClick()
+        rule.waitUntil(8_000) { downloads.get() == 1 && taps.pictureVisible }
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
+        capture("prompt-art", "review-single-picture.png")
+        rule.onNodeWithTag("example-previous").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("example-count").assertTextEquals("1 / 2")
+        rule.onNodeWithTag("prompt-art").performTouchInput { click(Offset(4f, 4f)) }
+        rule.onNodeWithContentDescription("More options").assertDoesNotExist()
+        word.performClick()
+        rule.waitForIdle()
         assertEquals(1, posts.get())
+        assertEquals(1, downloads.get())
     }
 
     /** Exercise Ask's real Messenger protocol without installing LLM or sending anything off-device. */
@@ -846,7 +904,8 @@ class ReviewActionsTest {
         assertEquals(before, anchors())
         tapTranslation()
         rule.onNodeWithContentDescription("More options").performClick()
-        shown("Make a picture")
+        shown("Edit card")
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
         engine.close()
     }
 
@@ -868,12 +927,10 @@ class ReviewActionsTest {
                 url.endsWith("/stuck/example") -> {
                     posts.incrementAndGet()
                     val data = checkNotNull(body)
-                    val id = when (data.getString("line") to data.getString("meaning")) {
-                        first to "to obstruct" -> 11
-                        second to "to hinder" -> 12
-                        else -> error("Wrong example")
-                    }
-                    """{"id":$id}""".toByteArray()
+                    assertEquals(first, data.getString("line"))
+                    assertEquals("to obstruct", data.getString("meaning"))
+                    assertTrue(data.getBoolean("automatic"))
+                    """{"id":11}""".toByteArray()
                 }
                 url.endsWith("/stuck/example/11") -> { downloads.incrementAndGet(); picture() }
                 url.endsWith("/stuck/example/12") -> { downloads.incrementAndGet(); picture(0xff16574c.toInt()) }
@@ -887,7 +944,11 @@ class ReviewActionsTest {
                 androidx.compose.runtime.key(current.value) {
                     ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
                         {}, { text, lang -> spoken.add(text to lang) }, tools, sense = current.value,
-                        onCardsSaved = { current.value = it.firstOrNull()?.copy(suggestPicture = true) })
+                        onCardsSaved = {
+                            val row = it.single()
+                            current.value = row.copy(suggestPicture = true,
+                                examples = listOf(row.examples.first(), row.examples.last().copy(art = 12uL)))
+                        })
                 }
             }
         }
@@ -924,6 +985,7 @@ class ReviewActionsTest {
         rule.waitUntil(8_000) { current.value != null }
         examplesHidden()
         assertEquals(0uL, engine.homeSenses("fr", term.word).single().id)
+        assertEquals(0, posts.get())
         word.performClick()
         shown("to obstruct")
         shown(first)
@@ -945,19 +1007,14 @@ class ReviewActionsTest {
         shown(first)
         shown("A fallen tree is obstructing traffic.")
         highlight("to obstruct")
-        assertEquals(0, posts.get())
-        shown("Make a picture")
+        rule.waitUntil(8_000) { downloads.get() == 2 && taps.pictureVisible }
+        rule.waitForIdle()
+        assertEquals(1, posts.get())
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
         fun arrowBounds() = listOf("example-previous", "example-next").map {
             rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         val arrows = arrowBounds()
-        capture("group-home", "review-single-picture.png")
-        rule.onNodeWithText("Make a picture").performTouchInput { click() }
-        rule.waitUntil(8_000) { downloads.get() == 1 && taps.pictureVisible }
-        rule.waitForIdle()
-        assertEquals(1, posts.get())
-        rule.onNodeWithText("Make a picture").assertDoesNotExist()
-        assertEquals(arrows, arrowBounds())
         capture("group-home", "review-group-first.png")
         val blue = sky()
         rule.onNodeWithTag("example-pages").performTouchInput { swipeLeft() }
@@ -968,12 +1025,9 @@ class ReviewActionsTest {
         rule.onNodeWithTag("example-next").performTouchInput { click() }
         rule.onNodeWithContentDescription("Hear sentence").performClick()
         rule.runOnIdle { assertEquals(second to "fr", spoken.last()) }
-        shown("Make a picture")
+        rule.onNodeWithText("Make a picture").assertDoesNotExist()
         assertEquals(1, posts.get())
-        assertEquals(1, downloads.get())
-        rule.onNodeWithText("Make a picture").performTouchInput { click() }
-        rule.waitUntil(8_000) { downloads.get() == 2 && rule.onAllNodesWithContentDescription("Word picture").fetchSemanticsNodes().isNotEmpty() }
-        rule.waitForIdle()
+        assertEquals(2, downloads.get())
         assertNotEquals(blue, sky())
         capture("group-home", "review-group-second.png")
         rule.onNodeWithTag("example-picture").performTouchInput { swipeRight() }
@@ -993,7 +1047,7 @@ class ReviewActionsTest {
         tapTranslation()
         shown(second)
         rule.onNodeWithTag("example-count").assertTextEquals("2 / 2")
-        assertEquals(2, posts.get())
+        assertEquals(1, posts.get())
         assertEquals(2, downloads.get())
         engine.close()
     }

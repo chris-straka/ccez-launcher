@@ -16,12 +16,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -73,83 +71,31 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
         }.value
     }
 
-internal class Illustration(private val cache: ReviewCache) {
-    var hint: ReviewHint
-        get() = cache.hint
-        set(value) {
-            if (cache.hint.picture != value.picture) cache.picture = null
-            cache.hint = value
-        }
-    var notice by mutableStateOf<String?>(null)
-    var busy by mutableStateOf(false)
-    var request by mutableIntStateOf(0)
-        private set
-    var meaning = ""
-        private set
-
-    fun make(text: String) {
-        if (busy || hint.making) return
-        busy = true
-        meaning = text
-        request++
-    }
-}
-
-/** Poll only while word tools are open. The server owns the job and retains
- * the previous example until a replacement is ready. */
-@Composable internal fun rememberIllustration(
-    w: ScreenWord, tools: ReviewTools, cache: ReviewCache, local: Boolean,
-): Illustration {
-    val state = remember(cache) { Illustration(cache) }
-    if (local) return state
-    LaunchedEffect(state, cache.hint.picture) {
+/** Older words can still have an illustration in progress in Words. */
+@Composable internal fun refreshIllustration(w: ScreenWord, tools: ReviewTools, cache: ReviewCache) {
+    if (!tools.connected) return
+    LaunchedEffect(cache, cache.hint.picture) {
         val id = cache.hint.picture ?: return@LaunchedEffect
         if (cache.picture == null) {
             cache.picture = withContext(Dispatchers.IO) { runCatching { tools.picture(id) }.getOrNull() }
         }
     }
-    LaunchedEffect(state, state.request) {
-        if (!tools.connected) return@LaunchedEffect
-        if (state.request > 0) {
-            state.notice = null
-            val tomorrow = try {
-                withContext(Dispatchers.IO) { tools.make(w, state.meaning) }
-            } catch (e: ReviewHttpError) {
-                state.notice = if (e.code == 404) "Sync this Learning word first" else "Couldn’t make a picture"
-                state.busy = false
-                return@LaunchedEffect
-            } catch (e: java.io.IOException) {
-                state.notice = "Can’t reach the Words server"
-                state.busy = false
-                return@LaunchedEffect
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                state.notice = "Couldn’t make a picture"
-                state.busy = false
-                return@LaunchedEffect
-            }
-            state.hint = state.hint.copy(making = true)
-            state.busy = false
-            if (tomorrow) {
-                state.notice = "Daily picture limit reached. Queued for tomorrow."
-                return@LaunchedEffect
-            }
-        }
+    LaunchedEffect(cache) {
         repeat(37) { attempt ->
             if (attempt > 0) delay(5_000)
             val current = withContext(Dispatchers.IO) { runCatching { tools.refresh(w) }.getOrNull() }
-            if (current != null) state.hint = current
-            if (!state.hint.making) return@LaunchedEffect
+            if (current != null) {
+                if (current.picture != cache.hint.picture) cache.picture = null
+                cache.hint = current
+            }
+            if (!cache.hint.making) return@LaunchedEffect
         }
     }
-    return state
 }
 
 @Composable internal fun ReviewMenu(
-    w: ScreenWord, tools: ReviewTools, illustration: Illustration, meaning: String, corrected: Boolean,
+    w: ScreenWord, tools: ReviewTools, hint: ReviewHint, meaning: String, corrected: Boolean,
     known: Boolean, thisMeaningOnly: Boolean, onToggleKnown: () -> Unit, modifier: Modifier,
-    examples: Examples?, suggestPicture: Boolean,
     sense: HomeSense?, onCardsSaved: (List<HomeSense>) -> Unit, onChat: () -> Unit, onEdit: (String?) -> Unit,
 ) {
     var expanded by remember(w) { mutableStateOf(false) }
@@ -193,24 +139,9 @@ internal class Illustration(private val cache: ReviewCache) {
                 leadingIcon = { Icon(LauncherIcons.Chat, null, Modifier.size(20.dp), tint = Color(0xFFC5ACFF)) },
                 onClick = { expanded = false; onChat() },
             )
-            // Keep an explicit request available even on a brand new card.
-            val page = examples?.current
-            val manual = if (examples == null) illustration.hint.hasExample && !illustration.hint.making
-                else !suggestPicture && examples.ready && page?.cache?.picture == null
-            if (tools.connected && w.lang != "en" && manual) {
-                DropdownMenuItem(
-                    text = { Text(if (page == null) "New illustrated example" else "Make a picture", color = Palette.fg) },
-                    leadingIcon = { Icon(LauncherIcons.Picture, null, Modifier.size(20.dp), tint = Palette.accent) },
-                    enabled = !illustration.busy && page?.pending != true && examples?.pager?.isScrollInProgress != true,
-                    onClick = {
-                        expanded = false
-                        if (page != null) page.make() else illustration.make(meaning)
-                    },
-                )
-            }
         }
     }
-    if (editing) TranslationEditor(w, sense, checkNotNull(cards), tools, meaning, illustration.hint, corrected,
+    if (editing) TranslationEditor(w, sense, checkNotNull(cards), tools, meaning, hint, corrected,
         dismiss = { editing = false }, onEdit = onEdit, saved = { editing = false; onCardsSaved(it) })
 }
 
@@ -223,17 +154,6 @@ internal fun highlightedSentence(line: String, form: String, start: Int = line.i
     append(line)
     if (start >= 0 && form.isNotEmpty()) {
         addStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold), start, start + form.length)
-    }
-}
-
-@Composable internal fun PictureButton(
-    label: String, pending: Boolean, enabled: Boolean = true, onClick: () -> Unit,
-) {
-    val color = if (pending) Palette.label else Palette.accent
-    TextButton(onClick = onClick, enabled = enabled && !pending) {
-        Icon(LauncherIcons.Picture, null, Modifier.size(18.dp), tint = color)
-        Text(if (pending) "Making a picture…" else label, color = color,
-            modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
     }
 }
 
