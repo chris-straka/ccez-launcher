@@ -177,17 +177,19 @@ isn't installed there.
 
 ## Status
 
-2026-12-30 — Settings → Review languages starts with French only.
-The selection filters Home, gates and the screen command. The setting
-`words.review_languages` takes a list of codes such as `["fr","ko"]`.
-Revealed words and tapped examples share Keys' breakdowns for Hangul,
-Devanagari, Arabic and Han characters. Word chat can ask whether the
-displayed example is correct.
+2026-12-30 — Tap the flags in Settings → Review languages to toggle
+each language immediately. French starts enabled. The selection filters
+Home, app gates and the screen command. `words.review_languages` takes
+a list such as `["fr","ko"]`. An empty list pauses reviews.
+Revealed letters use Keys' breakdowns for Hangul, Devanagari, Arabic
+and Han characters. The character view leaves out the source word.
 
-2026-12-30 — Sentence lookup fills the screen. The word, audio,
-meanings and bilingual example stay together. Chat uses the bubble
-icon. Dictionary credits live in Settings. Mark known saves the
-selected headword through the shared core without grading the review.
+2026-12-30 — A tap in a sentence highlights the selected word in place.
+Home shows one contextual gloss. Learning and Known replace the grade
+buttons until the selection closes. A saved answer or a match in the
+translation works locally. Ambiguous terms can use the configured
+Words AI proxy. The bubble opens chat about that word, with a starter
+to check the current sentence. Dictionary credits live in Settings.
 
 2026-12-29 — Launcher 0.1.184 embeds the Keys core at 12990f7.
 Add to Learning uses the shared sentence selector from ccez-lang-core

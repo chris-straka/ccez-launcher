@@ -5,18 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,53 +24,75 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import uk.ccez.keys.core.Card
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0)
-internal data class SentenceLookup(
-    val word: SentenceWord, val status: WordStatus, val card: Card?, val needsDictionary: Boolean,
-)
+internal class SentenceLookup(val word: SentenceWord, val lang: String) {
+    var status by mutableStateOf<WordStatus?>(null)
+    var gloss by mutableStateOf<String?>(null)
+    var head = word.token.lemma.ifBlank { word.token.text }
+    val letter = letterAt(lang, word.token.text, word.offset)
+
+    fun topic(): WordTopic {
+        val w = ScreenWord(lang, head, word.token.text, gloss.orEmpty(), emptyList())
+        return WordTopic(w, word.token.ruby, gloss.orEmpty(), word.hint)
+    }
+}
 
 internal class SentenceActions(
     val lang: String, val tools: ReviewTools, val say: (String, String) -> Unit,
-    private val show: (SentenceLookup) -> Unit,
+    val lookup: SentenceLookup?, val select: (SentenceWord) -> Unit,
 ) {
-    // The tokens survive closing the dialog. Read the current list and
-    // installed dictionary together before showing a fresh lookup.
-    suspend fun select(word: SentenceWord) {
-        val token = word.token
-        val lookup = withContext(Dispatchers.IO) {
-            runCatching {
-                val engine = tools.senseEngine()
-                val status = engine.wordStatus(lang, token.text)
-                val card = engine.wordCard(lang, token.text, token.lemma)
-                val missing = card == null && !engine.dictionaryReady(lang) && engine === Words.engineOrNull()
-                SentenceLookup(word, status, card, missing)
-            }.getOrElse { SentenceLookup(word, token.status, null, false) }
+    fun sentence(hint: ReviewHint) = lookup?.word?.takeIf { it.hint.line == hint.line }?.let {
+        highlightedSentence(hint.line, it.token.text, it.start)
+    } ?: highlightedSentence(hint.line, hint.form)
+}
+
+// Keep the original line and review alive. Changing the page, the selected
+// occurrence or the review discards all late replies from the prior selection.
+@Composable internal fun loadLookup(lookup: SentenceLookup, tools: ReviewTools, answer: String) {
+    LaunchedEffect(lookup, tools, answer) {
+        val (token, hint, start) = lookup.word
+        val lang = lookup.lang
+        val target = token.text.equals(hint.form, ignoreCase = true) &&
+            start == hint.line.indexOf(hint.form, ignoreCase = true)
+        if (target && answer.isNotBlank()) lookup.gloss = answer
+        val engine = withContext(Dispatchers.IO) { runCatching { tools.senseEngine() }.getOrNull() }
+        val card = withContext(Dispatchers.IO) {
+            runCatching { engine?.wordCard(lang, token.text, token.lemma) }.getOrNull()
         }
-        show(lookup)
+        lookup.head = card?.lemma?.takeIf { it.isNotBlank() } ?: lookup.head
+        if (lookup.status == null) lookup.status = withContext(Dispatchers.IO) {
+            runCatching { engine?.wordStatus(lang, token.text) }.getOrNull() ?: token.status
+        }
+        if (lookup.gloss != null) return@LaunchedEffect
+        lookup.gloss = withContext(Dispatchers.IO) {
+            val meanings = card?.meanings.orEmpty()
+            tools.contextualMeaning(lang, hint, token.text, start, meanings).orEmpty()
+        }
     }
 }
 
@@ -134,119 +154,62 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     SelectionContainer { content(taps) { layout = it } }
 }
 
-@Composable internal fun SentenceWordDialog(
-    selected: SentenceLookup, actions: SentenceActions, meaning: String, dismiss: () -> Unit, chat: (WordTopic) -> Unit,
+@Composable internal fun LookupToolbar(
+    lookup: SentenceLookup, actions: SentenceActions, taps: ReviewTaps, dismiss: () -> Unit, chat: (WordTopic) -> Unit,
 ) {
-    val (token, hint, start) = selected.word
-    val lang = actions.lang
-    val here = meaning.takeIf {
-        token.text.equals(hint.form, ignoreCase = true) && hint.line.indexOf(hint.form, ignoreCase = true) == start
-    }.orEmpty()
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val scope = rememberCoroutineScope()
-        var status by remember(selected) { mutableStateOf(selected.status) }
-        var saving by remember(selected) { mutableStateOf<WordStatus?>(null) }
-        var failed by remember(selected) { mutableStateOf(false) }
-        var loading by remember(selected) { mutableStateOf(selected.needsDictionary) }
-        var card by remember(selected) { mutableStateOf(selected.card) }
-        if (loading) LaunchedEffect(selected) {
-            card = withContext(Dispatchers.IO) {
-                runCatching {
-                    Dictionaries.ensure(App.instance, lang)
-                    actions.tools.senseEngine().wordCard(lang, token.text, token.lemma)
-                }.getOrNull()
-            }
-            loading = false
+    Row(Modifier.widthIn(max = 356.dp).fillMaxWidth().then(taps.inside), horizontalArrangement = Arrangement.End) {
+        IconAction(LauncherIcons.Speaker, "Hear word", tint = Palette.accent) {
+            actions.say(lookup.word.token.text, lookup.lang)
         }
-        fun save(target: WordStatus) {
-            if (saving != null || status == target) return
-            saving = target
-            failed = false
-            val result = Words.saveSelection(lang, token.text, hint.line, target, actions.tools.senseEngine)
-            scope.launch {
-                if (result.await()) status = target else failed = true
-                saving = null
-            }
-        }
-
-        Column(Modifier.fillMaxSize().background(Palette.bg).testTag("sentence-word")
-            .safeDrawingPadding().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                IconAction(LauncherIcons.Back, "Close lookup", onClick = dismiss)
-                IconAction(LauncherIcons.Chat, "Chat") {
-                    val head = card?.lemma.orEmpty().ifBlank { token.lemma }.ifBlank { token.text }
-                    val word = ScreenWord(lang, head, token.text, here, emptyList())
-                    chat(WordTopic(word, token.ruby, here, hint))
-                }
-            }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp)) {
-                Spelling(lang, token.text, selected.word.offset, actions.say)
-                val lemma = card?.lemma.orEmpty().ifBlank { token.lemma }
-                val info = listOf(lemma.takeUnless { it == token.text }.orEmpty(), card?.reading.orEmpty())
-                    .filter { it.isNotBlank() }
-                if (info.isNotEmpty()) Text(info.joinToString(" · "), color = Palette.label, fontSize = 16.sp)
-                Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (here.isNotBlank()) Text(here, color = Palette.accent, fontSize = 20.sp, lineHeight = 26.sp)
-                    val definitions = card?.meanings.orEmpty().filterNot { it == here }
-                    if (here.isEmpty() && definitions.isEmpty()) {
-                        Text(if (loading) "Looking up…" else "No dictionary entry", color = Palette.label)
-                    }
-                    definitions.forEachIndexed { index, definition ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (definitions.size > 1) Text((index + 1).toString(), color = Palette.dim,
-                                fontSize = 14.sp, modifier = Modifier.alignByBaseline())
-                            Text(definition, color = Palette.fg, fontSize = 18.sp, lineHeight = 26.sp,
-                                modifier = Modifier.alignByBaseline())
-                        }
-                    }
-                }
-                Hairline(Modifier.padding(vertical = 24.dp))
-                Text(highlightedSentence(hint.line, token.text, start), color = Palette.fg, fontSize = 18.sp, lineHeight = 26.sp)
-                if (hint.translation.isNotBlank()) Text(hint.translation, color = Palette.label, fontSize = 16.sp,
-                    lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp))
-            }
-            if (failed) Text("Couldn’t save this word.", color = Palette.label,
-                modifier = Modifier.padding(horizontal = Look.margin))
-            if (lang != "en") LookupButtons(status, saving, ::save)
-        }
+        IconAction(LauncherIcons.Chat, "Chat") { chat(lookup.topic()) }
+        IconAction(LauncherIcons.Close, "Close lookup", tint = Palette.label, onClick = dismiss)
     }
 }
 
-@Composable private fun LookupButtons(status: WordStatus, saving: WordStatus?, save: (WordStatus) -> Unit) {
-    val learned = status == WordStatus.LEARNING
-    val known = status == WordStatus.KNOWN
-    val learnLabel = when {
-        saving == WordStatus.LEARNING -> "Adding…"
-        learned -> "In Learning"
-        known -> "Return to learning"
-        else -> "Add to Learning"
+@Composable internal fun LookupMeaning(lookup: SentenceLookup, modifier: Modifier = Modifier) {
+    val gloss = lookup.gloss
+    Text(when (gloss) { null -> "…"; "" -> "Meaning unavailable"; else -> gloss },
+        modifier = modifier.testTag("lookup-meaning"), color = Palette.label, textAlign = TextAlign.Center,
+        fontSize = 18.sp, lineHeight = 23.sp)
+}
+
+@Composable internal fun LookupActions(
+    lookup: SentenceLookup, actions: SentenceActions, modifier: Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    var saving by remember(lookup) { mutableStateOf<WordStatus?>(null) }
+    var failed by remember(lookup) { mutableStateOf(false) }
+    fun save(target: WordStatus) {
+        if (saving != null || lookup.status == null || lookup.status == target) return
+        saving = target
+        failed = false
+        val (token, hint) = lookup.word
+        val result = Words.saveSelection(lookup.lang, token.text, hint.line, target, actions.tools.senseEngine)
+        scope.launch {
+            if (result.await()) lookup.status = target else failed = true
+            saving = null
+        }
     }
-    val knownLabel = when {
-        saving == WordStatus.KNOWN -> "Saving…"
-        known -> "Known"
-        else -> "Mark known"
-    }
-    @Composable fun learnButton(modifier: Modifier) {
-        SenseButton(learnLabel, if (learned) LauncherIcons.Check else LauncherIcons.Add,
-            modifier, primary = !learned, enabled = !learned && saving == null) { save(WordStatus.LEARNING) }
-    }
-    @Composable fun knownButton(modifier: Modifier) {
-        SenseButton(knownLabel, LauncherIcons.Check, modifier, primary = learned,
-            enabled = !known && saving == null) { save(WordStatus.KNOWN) }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Look.margin, end = Look.margin, top = 12.dp, bottom = 20.dp)) {
-        if (maxWidth < 310.dp * LocalDensity.current.fontScale) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                learnButton(Modifier.fillMaxWidth())
-                knownButton(Modifier.fillMaxWidth())
+    Column(modifier.widthIn(max = 356.dp).fillMaxWidth().testTag("sentence-word"),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (failed) Text("Couldn’t save this word.", color = Palette.label)
+        if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable fun choice(target: WordStatus, label: String) {
+                val active = lookup.status == target
+                val enabled = lookup.status != null && saving == null && !active
+                Row(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (active) Palette.accent.copy(alpha = 0.18f) else Palette.fg.copy(alpha = 0.09f))
+                    .semantics { selected = active }
+                    .clickable(enabled = enabled, role = Role.Button) { save(target) }.padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (active) Icon(LauncherIcons.Check, null, Modifier.size(18.dp), tint = Palette.accent)
+                    Text(if (saving == target) "Saving…" else label,
+                        color = if (active) Palette.accent else Palette.fg, fontSize = 16.sp)
+                }
             }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                learnButton(Modifier.weight(1f))
-                knownButton(Modifier)
-            }
+            choice(WordStatus.LEARNING, "Learning")
+            choice(WordStatus.KNOWN, "Known")
         }
     }
 }

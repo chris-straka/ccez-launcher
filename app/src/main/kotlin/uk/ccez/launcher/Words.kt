@@ -48,10 +48,13 @@ object Words {
 
     // Only this app's private engine changes order. Keep every language
     // available for sync, dictionary downloads and the lock wallpaper.
-    internal fun reviewLanguages(e: Engine, selected: List<String>) {
+    internal fun reviewLanguages(e: Engine, selected: List<String>, count: Int) {
         val all = e.settingStrings("languages.learning")
         val ordered = (selected + SettingDefs.studyLanguages + all).distinct()
         if (ordered != all) e.setSetting("languages.learning", JSONArray(ordered).toString())
+        // In the core a zero language limit means all. Pause reviews
+        // explicitly when every flag is off, keeping the batch size saved.
+        e.setSetting("learning.screen", if (selected.isEmpty()) "0" else count.toString())
         e.setSetting("learning.screen_langs", selected.size.toString())
     }
 
@@ -60,8 +63,7 @@ object Words {
         val app = ctx as? App ?: (ctx.applicationContext as? App) ?: return
         val version = app.settings.version.value
         if (version == appliedVersion && e === engine) return
-        reviewLanguages(e, app.settings.reviewLanguages())
-        e.setSetting("learning.screen", app.settings.number("words.count").toString())
+        reviewLanguages(e, app.settings.reviewLanguages(), app.settings.number("words.count"))
         e.setSetting("words.server", org.json.JSONObject.quote(app.settings.get("words.server") as String))
         if (e === engine) appliedVersion = version
     }

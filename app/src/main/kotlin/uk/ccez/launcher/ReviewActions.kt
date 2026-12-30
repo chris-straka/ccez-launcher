@@ -171,7 +171,7 @@ internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNo
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (hint.line.isNotBlank()) {
-            val example = highlightedSentence(hint.line, hint.form)
+            val example = actions.sentence(hint)
             @Composable fun sentence(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
                 Text(example, color = Palette.fg, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
                     onTextLayout = onLayout,
@@ -183,7 +183,9 @@ internal val ReviewHint.hasExample get() = line.isNotBlank() || translation.isNo
                 }
             } else sentence(label)
         }
-        if (hint.translation.isNotBlank()) Text(hint.translation,
+        val selected = actions.lookup?.takeIf { visible && it.word.hint.line == hint.line }
+        if (selected != null) LookupMeaning(selected)
+        else if (hint.translation.isNotBlank()) Text(hint.translation,
             modifier = if (visible) Modifier.testTag("example-translation") else label,
             color = Palette.label, fontSize = 17.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         if (hint.hook.isNotBlank()) Text(hint.hook, modifier = label, color = Palette.dim, fontSize = 14.sp,

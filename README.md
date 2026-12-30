@@ -3,7 +3,8 @@
 An Android home screen built around learning languages (see `PLAN.md`).
 
 - Home shows one Learning word at a time. **Settings → Review languages**
-  starts with French only. Choose one or more languages and tap **Save**.
+  starts with French only. Tap the flags to toggle languages immediately.
+  Turn them all off to pause review.
   The selection also applies to app gates and the screen command.
   Other languages stay in your vocabulary. When French and other
   languages are selected, French gets four turns in five when available.
@@ -24,9 +25,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   After revealing a word, tap a Korean syllable to see its jamo or a
   Hindi cluster to see its consonants, vowels and marks. Arabic shows
   letter forms and marks. Chinese characters and Japanese kanji show
-  available components. Tap another letter in the heading to switch,
-  or use the speaker to replay the word. The same details appear
-  when you tap a letter in an example.
+  available components. The letter view shows just the selected
+  character and its parts. Go Back to tap another letter. In a sentence,
+  the same breakdown appears below the word controls.
   Tap a grammar icon for a short explanation. Tap elsewhere or go Back to hide the answer and tools.
   **Again**, **Good** and **Easy** work before and after the reveal.
   Each grade gives one short vibration. Swipe sideways to skip
@@ -109,25 +110,24 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the sentence and meaning still match the card. New pictures use image
   credit. Home reuses saved pictures, including after a failed download.
   Swiping to other examples and syncing your deck never order pictures.
-- After revealing a card, tap a word in its sentence to see its
-  meanings full screen. The speaker plays the word. The chat bubble
-  opens chat about it in context. Choose **Is this example sentence
-  correct?** to ask about the displayed sentence and its translation.
-  Back returns to the same review.
-  **Mark known** saves the whole tapped word as Known across apps,
-  including other forms that share its dictionary headword.
-  **Add to Learning** saves it for review. Neither action grades the card.
+- Tap a word in the revealed sentence. The highlight moves to that
+  word and Home shows one English meaning in place. It uses the saved
+  answer or a match in the translation when possible. For unclear
+  cases it can ask the configured Words server for a short translation
+  in context. Without a reliable answer, the controls still work.
+  **Learning** and **Known** temporarily replace the grades.
+  A check shows the saved status. Tap either to change the selected
+  headword across synced apps. Choosing Learning sends the containing
+  sentence to Words to help pick the sense. Neither action grades
+  the original review. Back or × returns to that review.
+  The speaker plays the selected word. The chat bubble opens word chat.
+  Choose **Is this example sentence correct?** to check the sentence
+  and translation in view. Hold the sentence to select a phrase.
   Words prefers new examples with fewer words marked Known, allowing
   common grammar words. Existing examples stay as saved.
-  Launcher uses the same sentence selection as Keys
-  and Words. Only the sentence containing the tapped form goes with
-  the word. Words uses it to prioritize the meaning you saw and writes
-  fresh examples. Saved words show **In Learning**. For a known word,
-  choose **Return to learning** to study it again.
   Dictionary sources are in **Settings → Dictionary credits**.
   The speaker beside **⋮** plays the full sentence.
-  Hold a word in the sentence to select it, then drag the handles to
-  select a phrase. When a picture appears, the grade buttons stay in
+  When a picture appears, the grade buttons stay in
   place. While the picture is visible, the review has the whole
   home screen. Tap away or press Back to return without grading. Your Ask
   draft stays put.

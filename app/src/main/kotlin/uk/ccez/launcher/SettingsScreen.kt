@@ -5,23 +5,21 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -34,15 +32,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** The few settings, on the phone. Agents set the same ones over adb. */
 @Composable fun SettingsScreen(
@@ -153,12 +155,9 @@ import org.json.JSONArray
         app.settingsChanged()
     }
     if (def.kind == SettingDefs.Kind.Languages) {
-        val chosen = remember(tick) { app.settings.reviewLanguages() }
-        var picking by remember { mutableStateOf(false) }
-        SettingAction(def.label, chosen.joinToString(", ") { languageLabel(it) }, "setting:${def.key}") { picking = true }
-        if (picking) ReviewLanguagePicker(chosen, { picking = false }) {
-            commit(JSONArray(it).toString())
-            picking = false
+        ReviewLanguageFlags(def.label, remember(tick) { app.settings.reviewLanguages() }) { code ->
+            val current = app.settings.reviewLanguages()
+            commit(JSONArray(if (code in current) current - code else current + code).toString())
         }
         return
     }
@@ -260,33 +259,45 @@ fun requestHomeRole(ctx: Context) {
         .onFailure { app.launcherLog.log("warn", "home-role-failed", "error" to it.toString()) }
 }
 
-private fun languageLabel(code: String) = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
-
-@Composable internal fun ReviewLanguagePicker(selected: List<String>, dismiss: () -> Unit, save: (List<String>) -> Unit) {
-    var draft by remember(selected) { mutableStateOf(selected.toSet()) }
-    val languages = SettingDefs.studyLanguages
-    AlertDialog(onDismissRequest = dismiss, containerColor = Palette.raised,
-        modifier = Modifier.testTag("review-languages"),
-        title = { Text("Review languages", color = Palette.fg) },
-        text = {
-            Column(Modifier.heightIn(max = 384.dp).verticalScroll(rememberScrollState())) {
-                for (lang in languages) {
-                    val checked = lang in draft
-                    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
-                        draft = if (it) draft + lang else draft - lang
-                    }.heightIn(min = 48.dp).testTag("review-language:$lang"),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(
-                            checkedColor = Palette.accent, uncheckedColor = Palette.label, checkmarkColor = Palette.bg))
-                        Text(languageLabel(lang), color = Palette.fg, modifier = Modifier.padding(start = 14.dp))
+/** Same flags, order and one-tap filtering as Keys' Preview setting. */
+@Composable internal fun ReviewLanguageFlags(title: String, chosen: List<String>, toggle: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val labels = remember {
+        val data = ctx.assets.open("languages.json").bufferedReader().use { JSONObject(it.readText()) }
+        val rows = data.getJSONArray("languages")
+        (0 until rows.length()).associate {
+            val row = rows.getJSONArray(it)
+            row.getString(0) to (row.getString(1) to row.getString(3))
+        }
+    }
+    val shape = RoundedCornerShape(10.dp)
+    val flagSize = with(LocalDensity.current) { 22.dp.toSp() }
+    Column(Modifier.fillMaxWidth().testTag("setting:${SettingDefs.REVIEW_LANGUAGES}")
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Palette.fg, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            val summary = when (chosen.size) {
+                0 -> "Off"
+                1 -> labels.getValue(chosen.single()).first
+                else -> "${chosen.size} selected"
+            }
+            Text(summary, color = Palette.label, fontSize = 14.sp)
+        }
+        for (row in SettingDefs.studyLanguages.chunked(6)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (code in row) {
+                    val (name, flag) = labels.getValue(code)
+                    val on = code in chosen
+                    Box(Modifier.weight(1f).height(44.dp).clip(shape)
+                        .background(if (on) Palette.accent.copy(alpha = 0.20f) else Palette.bg)
+                        .border(1.dp, if (on) Palette.accent else Palette.line, shape)
+                        .toggleable(on, role = Role.Checkbox) { toggle(code) }
+                        .semantics { contentDescription = name }.testTag("review-language:$code"),
+                        contentAlignment = Alignment.Center) {
+                        Text(flag, fontSize = flagSize, modifier = Modifier.alpha(if (on) 1f else 0.38f))
                     }
                 }
             }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", color = Palette.label) } },
-        confirmButton = {
-            TextButton(enabled = draft.isNotEmpty(), onClick = { save(languages.filter { it in draft }) }) {
-                Text("Save", color = if (draft.isEmpty()) Palette.dim else Palette.accent)
-            }
-        })
+        }
+    }
 }

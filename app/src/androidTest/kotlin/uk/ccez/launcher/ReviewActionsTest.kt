@@ -28,6 +28,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
@@ -476,7 +479,7 @@ class ReviewActionsTest {
         examplesHidden()
     }
 
-    private fun tapLetter(tag: String, index: Int, waitFor: String = "lookup-word") {
+    private fun tapLetter(tag: String, index: Int, waitFor: String = "sentence-word") {
         val text = rule.onNodeWithTag(tag, useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -494,23 +497,31 @@ class ReviewActionsTest {
         settings.replaceAll(SettingDefs.validated(JSONObject("""{"words.langs":0}""")))
         assertEquals(listOf("fr"), settings.reviewLanguages())
         val key = SettingDefs.REVIEW_LANGUAGES
-        for (invalid in listOf("[]", "0", """["zz"]""")) {
+        for (invalid in listOf("0", """["zz"]""")) {
             assertTrue(runCatching { settings.set(key, invalid) }.isFailure)
         }
-        rule.setContent {
-            ReviewLanguagePicker(settings.reviewLanguages(), { error("Cancelled") }) {
-                settings.set(key, JSONArray(it).toString())
-            }
+        val app = App.instance
+        val previous = app.settings.getJson(key)
+        try {
+            app.settings.set(key, """["fr"]""")
+            rule.setContent { SettingsScreen({}, {}) }
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("setting:$key"))
+            val french = rule.onNodeWithTag("review-language:fr")
+            french.assertIsOn()
+            rule.onNodeWithTag("review-language:ko").assertIsOff()
+            rule.onNodeWithTag("setting:$key").performScrollTo()
+            capture("settings", "review-languages.png")
+            french.performClick()
+            shown("Off")
+            for (code in listOf("hi", "ko")) rule.onNodeWithTag("review-language:$code").performClick().assertIsOn()
+            shown("2 selected")
+            val restored = SettingDefs.validated(JSONObject(app.settings.toJson()))
+            settings.replaceAll(restored)
+            assertEquals(listOf("ko", "hi"), LauncherSettings(dir, App.instance.launcherLog).reviewLanguages())
+        } finally {
+            app.settings.set(key, previous)
+            app.settingsChanged()
         }
-        val french = rule.onNodeWithTag("review-language:fr")
-        french.assertIsOn()
-        rule.onNodeWithTag("review-language:ko").assertIsOff()
-        capture("review-languages", "review-languages.png")
-        french.performClick()
-        rule.onNodeWithText("Save").assertIsNotEnabled()
-        for (code in listOf("hi", "ko")) rule.onNodeWithTag("review-language:$code").performScrollTo().performClick()
-        rule.onNodeWithText("Save").performClick()
-        assertEquals(listOf("ko", "hi"), LauncherSettings(dir, App.instance.launcherLog).reviewLanguages())
     }
 
     @Test fun revealedLettersShowJamoAndHindiMarksWithoutGrading() {
@@ -533,7 +544,9 @@ class ReviewActionsTest {
         inspect()
         for (part in listOf("한", "ㅎ", "ㅏ", "ㄴ")) shown(part)
         capture("letter-dialog", "review-korean.png")
-        tapLetter("lookup-word", 1)
+        rule.onNodeWithContentDescription("Hear word").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back to word").performClick()
+        tapLetter("review-spelling", 1, "letter-parts")
         shown("국")
         shown("ㅜ")
         rule.onNodeWithContentDescription("Back to word").performClick()
@@ -565,7 +578,7 @@ class ReviewActionsTest {
             tapLetter("review-context", 4)
             shown("국")
             shown("ㅜ")
-            tapLetter("lookup-word", 0)
+            tapLetter("review-context", 3)
             shown("한")
             shown("ㅎ")
             rule.onNodeWithContentDescription("Close lookup").performClick()
@@ -604,43 +617,50 @@ class ReviewActionsTest {
         prompt.performClick()
         fun lookup(text: String) = tapLetter("review-context", line.indexOf(text) + text.lastIndex)
         fun close() = rule.onNodeWithContentDescription("Close lookup").performClick()
+        fun saved(label: String) {
+            rule.waitUntil(5_000) {
+                rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Selected) && it.config[SemanticsProperties.Selected] }
+            }
+            rule.onNodeWithText(label).assertIsSelected().assertIsNotEnabled()
+        }
         lookup("gare")
-        shown("station")
+        rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("station")
+        rule.onNodeWithText("to park", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("review-good").assertDoesNotExist()
         rule.onNodeWithText("noun", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Wiktionary", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Chat").assertDoesNotExist()
         rule.onNodeWithContentDescription("Chat").assertIsDisplayed()
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "gare"))
         capture("sentence-word", "review-add-learning.png")
-        rule.onNodeWithText("Add to Learning").performClick()
-        shown("In Learning")
-        rule.onNodeWithText("In Learning").assertIsNotEnabled()
+        rule.onNodeWithText("Learning").performClick()
+        saved("Learning")
         capture("sentence-word", "review-in-learning.png")
         close()
         prompt.assertIsDisplayed()
         shown(example.translation)
         lookup("gare")
-        shown("In Learning")
+        saved("Learning")
         rule.onNodeWithText("Add to Learning").assertDoesNotExist()
         close()
         assertEquals(listOf("gare", "train"), engine.learningWords().map { it.word }.sorted())
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
         lookup("arrive")
-        rule.onNodeWithText("Mark known").performClick()
-        shown("Known")
+        rule.onNodeWithText("Known").performClick()
+        saved("Known")
         rule.onNodeWithText("Known").assertIsNotEnabled()
         assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "arriver"))
         capture("sentence-word", "review-known.png")
         close()
         lookup("arrive")
-        shown("Return to learning")
-        rule.onNodeWithText("Return to learning").performClick()
-        shown("In Learning")
+        saved("Known")
+        rule.onNodeWithText("Learning").performClick()
+        saved("Learning")
         close()
         assertEquals(listOf("arriver", "gare", "train"), engine.learningWords().map { it.word }.sorted())
         lookup("gare")
-        rule.onNodeWithText("Mark known").performClick()
-        shown("Known")
+        rule.onNodeWithText("Known").performClick()
+        saved("Known")
         close()
         assertEquals(WordStatus.KNOWN, engine.wordStatus("fr", "gare"))
         assertEquals(WordStatus.NEW, engine.wordStatus("fr", "garer"))
@@ -657,7 +677,8 @@ class ReviewActionsTest {
         shown("the moon")
         val sentence = rule.onNodeWithTag("example-sentence").assertIsDisplayed()
         tapLetter("example-sentence", 5)
-        rule.onNodeWithTag("lookup-word").assertTextEquals("lune")
+        rule.onNodeWithTag("lookup-meaning").assertTextEquals("the moon")
+        sentence.assertIsDisplayed()
         rule.onNodeWithContentDescription("Close lookup").performClick()
         rule.onNodeWithContentDescription("Hear sentence").performClick()
         rule.runOnIdle { assertEquals(listOf("lune" to "fr", "La lune brille." to "fr"), spoken) }
@@ -987,13 +1008,16 @@ class ReviewActionsTest {
         capture("alignment", "review-aligned.png")
         for (token in listOf("Je", "prête", "mon", "vélo", "te")) {
             tapLetter("review-context", line.indexOf(token) + token.lastIndex)
-            rule.onNodeWithTag("lookup-word").assertTextEquals(token)
-            if (token == "vélo") shown("bicycle")
+            val selected = mutableListOf<TextLayoutResult>()
+            source.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(selected) }
+            val span = selected.single().layoutInput.text.spanStyles.single()
+            assertEquals(token, line.substring(span.start, span.end))
+            if (token == "vélo") rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("bicycle")
             if (token == "te") break
             rule.onNodeWithContentDescription("Close lookup").performClick()
         }
-        shown("you")
-        capture("sentence-word", "review-lookup.png")
+        rule.onNodeWithTag("lookup-meaning", useUnmergedTree = true).assertTextEquals("you")
+        capture("alignment", "review-lookup.png")
         rule.onNodeWithContentDescription("Hear word").performClick()
         assertEquals(listOf(line to "fr", "te" to "fr"), spoken)
         rule.onNodeWithContentDescription("Chat").performClick()

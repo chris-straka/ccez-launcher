@@ -29,10 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -62,7 +59,7 @@ internal fun letterAt(lang: String, word: String, offset: Int): Piece? {
 
 internal class LetterActions(
     val lang: String, val word: String, val hear: () -> Unit, val copy: (() -> Unit)? = null,
-    val select: (Int) -> Unit,
+    val select: (Piece) -> Unit,
 )
 
 @Composable internal fun LetterTarget(
@@ -85,8 +82,8 @@ internal class LetterActions(
     ) {
         val index = down?.let { layout?.glyph(it) }?.plus(start)
         down = null
-        if (index != null && letterAt(actions.lang, actions.word, index) != null) actions.select(index)
-        else actions.hear()
+        val letter = index?.let { letterAt(actions.lang, actions.word, it) }
+        if (letter != null) actions.select(letter) else actions.hear()
     }
     content(target) { layout = it }
 }
@@ -96,20 +93,20 @@ internal class LetterActions(
     hear: () -> Unit, copy: (() -> Unit)? = null,
 ): LetterActions? {
     if (!revealed || lang !in scripts) return null
-    var letter by remember(lang, word) { mutableStateOf<Int?>(null) }
-    letter?.let { LetterDialog(lang, word, it, say) { letter = null } }
+    var letter by remember(lang, word) { mutableStateOf<Piece?>(null) }
+    letter?.let { LetterDialog(lang, it, say) { letter = null } }
     return LetterActions(lang, word, hear, copy) { letter = it }
 }
 
 @Composable private fun LetterDialog(
-    lang: String, word: String, offset: Int, say: (String, String) -> Unit, dismiss: () -> Unit,
+    lang: String, unit: Piece, say: (String, String) -> Unit, dismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Palette.bg).testTag("letter-dialog")
             .safeDrawingPadding().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()) {
             IconAction(LauncherIcons.Back, "Back to word", Modifier.padding(8.dp), onClick = dismiss)
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)) {
-                Spelling(lang, word, offset, say)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+                LetterBreakdown(lang, unit, say)
             }
         }
     }
@@ -117,19 +114,7 @@ internal class LetterActions(
 
 private val book = HanBook { App.instance.assets.open(it) }
 
-@Composable internal fun Spelling(lang: String, word: String, offset: Int, say: (String, String) -> Unit) {
-    var selected by remember(lang, word, offset) { mutableStateOf(offset) }
-    val hear = { say(word, lang) }
-    val actions = if (lang in scripts) LetterActions(lang, word, hear) { selected = it } else null
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LetterTarget(word, actions) { target, laidOut ->
-            Text(word, color = Palette.fg, fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f, fill = false).then(target).testTag("lookup-word").semantics { heading() },
-                onTextLayout = laidOut)
-        }
-        IconAction(LauncherIcons.Speaker, "Hear word", Modifier.padding(start = 6.dp), tint = Palette.accent, onClick = hear)
-    }
-    val unit = remember(lang, word, selected) { letterAt(lang, word, selected) } ?: return
+@Composable internal fun LetterBreakdown(lang: String, unit: Piece, say: (String, String) -> Unit) {
     key(unit) {
         val piece by produceState(unit) {
             if (lang == "zh" || lang == "ja") {

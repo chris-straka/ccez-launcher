@@ -19,6 +19,27 @@ class ReviewToolsTest {
          "note":{"line":"Son école est grande.","form":"école","translation":"Her school is big.","hook":null}}]}"""
     @After fun clean() { root.deleteRecursively() }
 
+    @Test fun oneGlossUsesTheTranslationOrAsksForTheExactOccurrence() {
+        val hint = ReviewHint("Je lis ce livre.", "lis", "I read this book.")
+        val labels = listOf("pound (weight)", "book (printed work)", "book (part of a longer work)")
+        val offline = ReviewTools(root, root, "")
+        assertEquals("book", offline.contextualMeaning("fr", hint, "livre", 10, labels))
+        val unclear = hint.copy(translation = "I am reading this.")
+        assertNull(offline.contextualMeaning("fr", unclear, "livre", 10, labels))
+        var calls = 0
+        val tools = ReviewTools(root, root, "https://words.invalid", fetch = { _, body ->
+            calls++
+            val json = body!!.getJSONArray("messages").getJSONObject(1).getString("content")
+            val input = JSONObject(json)
+            assertEquals("livre", input.getString("term"))
+            assertEquals("Je lis ce ", input.getString("before"))
+            assertEquals(".", input.getString("after"))
+            """{"choices":[{"message":{"content":"book"}}]}""".toByteArray()
+        })
+        repeat(2) { assertEquals("book", tools.contextualMeaning("fr", unclear, "livre", 10, labels)) }
+        assertEquals(1, calls)
+    }
+
     @Test fun editsUseTheSavedWordAndLanguageAndSurviveOffline() {
         val tools = ReviewTools(root, root, "")
         tools.edit(word, "  a school  ")

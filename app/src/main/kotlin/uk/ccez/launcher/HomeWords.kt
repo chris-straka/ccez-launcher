@@ -174,7 +174,7 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     LaunchedEffect(settings, lifecycle, next) {
         saving?.join()
         saving = null
-        if (app.settings.number("words.count") == 0) {
+        if (app.settings.number("words.count") == 0 || app.settings.reviewLanguages().isEmpty()) {
             word = null
             return@LaunchedEffect
         }
@@ -311,8 +311,11 @@ private fun gradeClick(): Boolean = runCatching {
     val prompt = if (promptPage != null) examples?.current?.cache?.hint else null
     val cache = examples?.current?.cache ?: rememberReviewCache(w, tools)
     var chat by remember(w, closeKey) { mutableStateOf<WordTopic?>(null) }
-    var lookup by remember(w, closeKey, open) { mutableStateOf<SentenceLookup?>(null) }
-    val sentenceActions = SentenceActions(w.lang, tools, say) { lookup = it }
+    var lookup by remember(w, closeKey, open, showExamples, cache?.hint?.line) { mutableStateOf<SentenceLookup?>(null) }
+    val selected = lookup
+    val sentenceActions = SentenceActions(w.lang, tools, say, selected) {
+        lookup = if (lookup?.word == it) null else SentenceLookup(it, w.lang)
+    }
     if (open && cache != null && sense == null) refreshIllustration(w, tools, cache)
     val picture = if (open) cache?.picture else null
     // Choose once per reveal, after local data is ready. An empty dictionary
@@ -368,12 +371,8 @@ private fun gradeClick(): Boolean = runCatching {
         chat = null
     }
     val inspect = letterActions(open, w.lang, displayed.shown, say, ::hear, ::copy)
-    lookup?.let { selected ->
-        SentenceWordDialog(selected, sentenceActions, answerText, dismiss = { lookup = null }) {
-            lookup = null
-            startChat(it)
-        }
-    }
+    BackHandler(enabled = selected != null) { lookup = null }
+    if (selected != null) loadLookup(selected, tools, answerText)
     chat?.let { topic ->
         DisposableEffect(taps) {
             taps.chatting = true
@@ -413,7 +412,12 @@ private fun gradeClick(): Boolean = runCatching {
             ) {
                 // Keep the same space above the word before and after a tap.
                 Box(Modifier.height(48.dp)) {
-                    if (open && cache != null) ReviewToolbar(form.grammar, taps) {
+                    if (selected != null) {
+                        LookupToolbar(selected, sentenceActions, taps, dismiss = { lookup = null }) {
+                            lookup = null
+                            startChat(it)
+                        }
+                    } else if (open && cache != null) ReviewToolbar(form.grammar, taps) {
                         val line = cache.hint.line
                         if (line.isNotBlank() && (prompt != null || showExamples)) {
                             IconAction(LauncherIcons.Speaker, "Hear sentence", taps.inside, Palette.accent) { say(line, w.lang) }
@@ -471,7 +475,8 @@ private fun gradeClick(): Boolean = runCatching {
                             if (showExamples || picture != null) focus else null)
                         if (prompt != null) {
                             SentencePrompt(prompt, open, compact, sentenceActions) {
-                                Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,
+                                if (selected != null) LookupMeaning(selected, Modifier.padding(vertical = 6.dp))
+                                else Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 18.sp,
                                     textAlign = TextAlign.Center, modifier = answer.padding(vertical = 6.dp))
                             }
                         } else {
@@ -497,8 +502,12 @@ private fun gradeClick(): Boolean = runCatching {
                         }
                     }
                 }
-                ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip)
-                    .padding(top = if (compact) 4.dp else 20.dp), previousGrade)
+                val controls = Modifier.padding(top = if (compact) 4.dp else 20.dp)
+                if (selected == null) {
+                    ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip).then(controls), previousGrade)
+                } else {
+                    LookupActions(selected, sentenceActions, taps.inside.then(controls))
+                }
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = Look.margin)
                 .graphicsLayer { alpha = taps.pictureOpacity() }, contentAlignment = Alignment.BottomCenter) {
@@ -512,6 +521,9 @@ private fun gradeClick(): Boolean = runCatching {
                     .verticalScroll(exampleScroll, enabled = exampleScroll.maxValue > 0),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (selected?.letter != null) {
+                    Column(taps.inside) { LetterBreakdown(w.lang, selected.letter, say) }
+                }
                 if (open && entry.retry) {
                     Text("Retry dictionary download", color = Palette.accent,
                         modifier = taps.inside.clickable(onClick = onRetry).padding(vertical = 10.dp))
@@ -565,7 +577,7 @@ private fun Modifier.skipOnSwipe(w: ScreenWord, onSkip: () -> Unit) = pointerInp
 @Composable private fun SentencePrompt(
     prompt: ReviewHint, open: Boolean, compact: Boolean, actions: SentenceActions, gloss: @Composable () -> Unit,
 ) {
-    val sentence = remember(prompt.line, prompt.form) { highlightedSentence(prompt.line, prompt.form) }
+    val sentence = remember(prompt.line, prompt.form, actions.lookup) { actions.sentence(prompt) }
     val center = remember(sentence) { mutableStateOf<Float?>(null) }
     @Composable fun line(modifier: Modifier, onLayout: (TextLayoutResult) -> Unit = {}) {
         Text(

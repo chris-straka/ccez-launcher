@@ -65,6 +65,7 @@ val copySpelling = tasks.register<Sync>("copySpelling") {
         include("inspect/**")
         into("assets")
     }
+    from(coreDir.file("../data/languages.json")) { into("assets") }
     into(spelling)
 }
 

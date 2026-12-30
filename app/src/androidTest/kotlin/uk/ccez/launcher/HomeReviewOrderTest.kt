@@ -61,12 +61,15 @@ class HomeReviewOrderTest {
             assertTrue(engine.launcherScreenWords(emptyList()).isEmpty())
             engine.setSetting("learning.screen_langs", "0")
             assertEquals("fr", engine.homeReview(0uL, null, 0uL)?.lang)
-            Words.reviewLanguages(engine, listOf("fr"))
+            Words.reviewLanguages(engine, emptyList(), 1)
+            assertNull(engine.homeCard(0uL, null, 0uL))
+            assertTrue(engine.launcherScreenWords(emptyList()).isEmpty())
+            Words.reviewLanguages(engine, listOf("fr"), 1)
             repeat(10) {
                 assertEquals("fr", engine.homeCard(it.toULong(), null, 0uL)?.face?.lang)
                 assertEquals("fr", engine.launcherScreenWords(emptyList()).single().lang)
             }
-            Words.reviewLanguages(engine, listOf("de", "es"))
+            Words.reviewLanguages(engine, listOf("de", "es"), 1)
             assertEquals("de", engine.homeCard(1uL, null, 0uL)?.face?.lang)
             assertEquals("de", engine.launcherScreenWords(emptyList()).single().lang)
             assertEquals(SettingDefs.studyLanguages, LangOfDay.studyOrder(engine))

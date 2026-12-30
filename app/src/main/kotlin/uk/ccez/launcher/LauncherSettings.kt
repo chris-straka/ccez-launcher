@@ -41,7 +41,7 @@ object SettingDefs {
         Def("gestures.double_tap_lock", Kind.Bool, false, "Double-tap to lock", "Double-tap on home locks (needs the accessibility service on)."),
         Def("words.count", Kind.IntRange(0, 12), 4, "Review batch size", "How many due words to request for app gates and the screen command. Zero also turns off home review."),
         Def(REVIEW_LANGUAGES, Kind.Languages, JSONArray(listOf("fr")), "Review languages",
-            "Languages for Home, app gates and the screen command. Choose one or more language codes."),
+            "Languages for Home, app gates and the screen command. Choose language codes or use [] to pause reviews."),
         Def("words.app_name_langs", Kind.Bool, false, "Translated app names", "App names in the learning languages (Stage 5)."),
         Def("words.clock_lang", Kind.Bool, false, "Clock in words", "The clock written out in a learning language (Stage 5)."),
         Def("updates.self", Kind.Bool, false, "Self-update", "The launcher installs releases itself from GitHub."),
@@ -62,7 +62,7 @@ object SettingDefs {
                 n
             }
             Kind.Languages -> {
-                require(v is JSONArray && v.length() in 1..studyLanguages.size) { "Choose one or more review languages" }
+                require(v is JSONArray && v.length() <= studyLanguages.size) { "Expected a list of review languages" }
                 val codes = List(v.length()) { v.getString(it) }
                 require(codes.all { it in studyLanguages }) { "Choose supported review languages" }
                 JSONArray(studyLanguages.filter { it in codes })
