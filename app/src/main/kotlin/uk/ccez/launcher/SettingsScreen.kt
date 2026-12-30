@@ -274,15 +274,7 @@ fun requestHomeRole(ctx: Context) {
     val flagSize = with(LocalDensity.current) { 22.dp.toSp() }
     Column(Modifier.fillMaxWidth().testTag("setting:${SettingDefs.REVIEW_LANGUAGES}")
         .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Palette.fg, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            val summary = when (chosen.size) {
-                0 -> "Off"
-                1 -> labels.getValue(chosen.single()).first
-                else -> "${chosen.size} selected"
-            }
-            Text(summary, color = Palette.label, fontSize = 14.sp)
-        }
+        Text(title, color = Palette.fg, fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
         for (row in SettingDefs.studyLanguages.chunked(6)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (code in row) {
