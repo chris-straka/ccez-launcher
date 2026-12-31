@@ -390,10 +390,11 @@ Command Code route to DeepSeek first, then the API key. Ask is unchanged.
 while Home Ask has focus and the keyboard is visible. Typing keeps it
 there. Closing the keyboard restores the usual row. The last app stays
 available on the right. The word stays in memory until screen off or
-wallpaper removal. Tap the word or speaker to hear it. 🌱 Learning
-and 🧠 Known set the shared word status for both saved words and
-built-in examples. Ask shows the current selection and preserves
-the draft. A sync removes Known words, even the current wallpaper
+wallpaper removal. Tap the word or speaker to hear it. The mint sprout
+sets Learning and the rose brain sets Known for both saved words and
+built-in examples. The selected icon gets a matching outline and
+checkmark. Both have 48 dp touch targets. Ask preserves the draft.
+A sync removes Known words, even the current wallpaper
 example. Learning words take one turn in the personal rotation.
 Settings can restore examples hidden locally by older versions
 without overriding Known. Opening Ask sends nothing.

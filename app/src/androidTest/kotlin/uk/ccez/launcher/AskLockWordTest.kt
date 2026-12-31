@@ -101,6 +101,7 @@ class AskLockWordTest {
             learning.performClick()
             expect(WordStatus.LEARNING)
             learning.assertIsSelected()
+            known.assertIsNotSelected()
             capture("ask-learning.png")
             known.performClick()
             expect(WordStatus.KNOWN)
@@ -109,6 +110,8 @@ class AskLockWordTest {
             capture("ask-known.png")
             learning.performClick()
             expect(WordStatus.LEARNING)
+            learning.assertIsSelected()
+            known.assertIsNotSelected()
             rule.runOnIdle {
                 assertTrue(draft.text.value.isEmpty())
             }
@@ -133,6 +136,7 @@ class AskLockWordTest {
             WordSync.vocabularyChanged()
             rule.waitUntil(10_000) { lastLockWord.recent?.status == WordStatus.KNOWN }
             known.assertIsSelected()
+            learning.assertIsNotSelected()
             rule.runOnIdle { lastLockWord.clear() }
             suggestion.assertDoesNotExist()
             date.assertIsDisplayed()

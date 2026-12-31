@@ -202,11 +202,12 @@ An Android home screen built around learning languages (see `PLAN.md`).
   After unlocking, tap **Ask** on Home. While the keyboard is open,
   the last lock screen word takes the date's place. The last app stays
   on the right. Close the keyboard to bring back the date.
-  Tap the word or speaker to hear it. Tap **🌱 Learning** to add
-  the word to your list or **🧠 Known** to take it out of rotation.
-  Both actions work on built-in examples and saved words. The selected
-  status is highlighted. Tap the other icon to switch back. Changes
-  sync through Words and leave grades alone. Launcher checks for
+  Tap the word or speaker to hear it. The mint sprout adds the word
+  to **Learning**. The rose brain marks it **Known** and takes it out
+  of rotation. A thin outline and checkmark show which one is selected.
+  Tap the other icon to switch back. Both actions work on built-in
+  examples and saved words. Changes sync through Words and leave
+  grades alone. Launcher checks for
   updates on unlock if the last sync was over five minutes ago.
   The word clears when the screen turns off. Unlocking never grades a
   word, starts a chat or sends anything to the AI.

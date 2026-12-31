@@ -100,7 +100,7 @@ import org.json.JSONObject
                 SettingAction("My apps", "Open apps, check versions and services", "setting-my-apps", onMyApps)
             }
             item {
-                SettingAction(ctx.getString(R.string.letter_wallpaper), "Tap Ask after unlocking to hear the word or choose 🌱 Learning or 🧠 Known.", "setting-letters") {
+                SettingAction(ctx.getString(R.string.letter_wallpaper), "Tap Ask after unlocking to hear the word or mark it Learning or Known.", "setting-letters") {
                     chooseLetterWallpaper(ctx)
                 }
                 if (hiddenExamples.isNotEmpty()) {
