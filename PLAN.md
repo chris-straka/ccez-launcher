@@ -177,6 +177,9 @@ isn't installed there.
 
 ## Status
 
+While visible, refresh from Words on vocabulary changes. Resume after reconnect
+and retain existing offline edits and retry rules.
+
 - Use Android Models for on-device translation when installed. Share
   language downloads across apps. Keep using an existing local pair during
   migration and retire old copies only after a successful shared translation.

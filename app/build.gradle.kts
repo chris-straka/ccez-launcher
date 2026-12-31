@@ -144,7 +144,7 @@ kotlin { jvmToolchain(21) }
 tasks.named("preBuild") { dependsOn(generateUniffiBindings, copySpelling) }
 
 dependencies {
-    implementation("uk.ccez:words-client:0.3.1")
+    implementation("uk.ccez:words-client:0.3.6")
     implementation("uk.ccez:words-offline:0.3.26")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

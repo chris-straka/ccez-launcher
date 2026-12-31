@@ -278,14 +278,20 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private val wordChanges = uk.ccez.words.client.WordChanges({
+        App.instance.settings.get("words.server") as? String
+    }) { WordSync.soon(App.instance, 0) }
+
     override fun onStart() {
         super.onStart()
         Widgets.startListening(this)
+        wordChanges.start()
     }
 
     override fun onStop() {
         // A menu on top of Private must not survive its page locking again.
         if ((menuTarget as? MenuTarget.DrawerApp)?.place?.isPrivate == true) menuTarget = null
+        wordChanges.stop()
         Widgets.stopListening(this)
         super.onStop()
     }
