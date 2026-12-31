@@ -210,13 +210,11 @@ the sentence alone. When the editor uses a direct AI suggestion, it
 checks for a clue outside the target and drops that field before display.
 
 2026-12-30 — Settings has six accent swatches (`home.accent`). Blue
-remains the default. The highlighted word, its translation and the
-checked status button use this color. Learning (🌱) and Known (🧠)
-stay centered as the check moves between them. TalkBack reads each
-status by name. The highlight keeps the sentence's font weight and
-the gloss has space for a second line. Revealed sentences dim
-known words and underline words in Learning, as in Keys. Synced changes
-refresh the sentence and selection in place.
+remains the default. The highlighted word and gloss share this color.
+Revealing a sentence preserves its brightness and typography. The
+sprout and brain use the same mint and rose icons, outline and check
+as Ask. TalkBack reads each status by name. The gloss has space for a
+second line. Synced changes refresh the selection in place.
 
 2026-12-30 — Tap the flags in Settings → Review languages to toggle
 each language immediately. French starts enabled. The selection filters

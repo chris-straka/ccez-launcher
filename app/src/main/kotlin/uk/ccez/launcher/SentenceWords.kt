@@ -1,53 +1,38 @@
 package uk.ccez.launcher
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,26 +128,6 @@ internal class SentenceActions(
     }
 }
 
-// Follow Keys' strip. Preserve the accent and the original text offsets
-// for the aligned gloss, tapping, selection and line wrapping.
-private fun AnnotatedString.withStatuses(words: List<SentenceWord>, statuses: List<WordStatus>): AnnotatedString {
-    val focus = spanStyles.firstOrNull()
-    return buildAnnotatedString {
-        append(this@withStatuses)
-        for ((index, word) in words.withIndex()) {
-            val (token, _, start) = word
-            val end = start + token.text.length
-            when (statuses[index]) {
-                WordStatus.KNOWN -> if (focus == null || end <= focus.start || start >= focus.end) {
-                    addStyle(SpanStyle(color = Palette.dim), start, end)
-                }
-                WordStatus.LEARNING -> addStyle(SpanStyle(textDecoration = TextDecoration.Underline), start, end)
-                WordStatus.NEW -> Unit
-            }
-        }
-    }
-}
-
 // TextLayoutResult returns an insertion point. On the right half of the last
 // letter that can be the space after the word. Use the glyph under the finger.
 internal fun TextLayoutResult.glyph(point: Offset): Int? {
@@ -208,9 +173,9 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         actions.readings[item.selection(actions.lang)]?.reading?.status
             ?: if (counts[item.token.text.lowercase()] == 1) item.token.status else WordStatus.NEW
     }
-    val sentence = remember(hint, lookup, words, statuses, Palette.accent) {
-        actions.sentence(hint).withStatuses(words, statuses)
-    }
+    // Revealing or saving a word must not restyle the sentence. Keep status
+    // in the controls and the individual TalkBack actions.
+    val sentence = remember(hint, lookup, Palette.accent) { actions.sentence(hint) }
     var layout by remember(hint.line) { mutableStateOf<TextLayoutResult?>(null) }
     var down by remember(hint.line) { mutableStateOf<Offset?>(null) }
     val taps = Modifier.pointerInput(hint.line) {
@@ -265,33 +230,15 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     lookup: SentenceLookup, actions: SentenceActions, modifier: Modifier,
 ) {
     val state = lookup.state
-    val saving = state.saving
     Column(modifier.widthIn(max = 356.dp).fillMaxWidth().testTag("sentence-word"),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (state.failed) Text("Couldn’t save this word.", color = Palette.label)
-        if (lookup.lang != "en") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            @Composable fun choice(target: WordStatus, label: String, symbol: String) {
-                val active = state.reading?.status == target
-                val enabled = state.reading != null && saving == null && !active
-                Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (active) Palette.accent else Palette.raised)
-                    .semantics { selected = active; contentDescription = label }
-                    .clickable(enabled = enabled, role = Role.Button) {
-                        state.save(actions.tools, lookup.word.selection(lookup.lang), target)
-                    },
-                    contentAlignment = Alignment.Center) {
-                    // Keep each symbol centered as the check moves between buttons.
-                    Text(symbol, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
-                    val mark = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
-                    if (active) {
-                        Icon(LauncherIcons.Check, null, mark.size(22.dp).testTag("status-check"), tint = Palette.bg)
-                    } else if (saving == target) {
-                        CircularProgressIndicator(mark.size(18.dp), color = Palette.accent, strokeWidth = 2.dp)
-                    }
-                }
+        if (lookup.lang != "en") {
+            // Match the grade row's height so the sentence stays put.
+            WordStatusChoices(state.reading?.status, state.saving, Palette.bg,
+                modifier = Modifier.height(52.dp), gap = 24.dp) { target ->
+                state.save(actions.tools, lookup.word.selection(lookup.lang), target)
             }
-            choice(WordStatus.LEARNING, "Learning", "🌱")
-            choice(WordStatus.KNOWN, "Known", "🧠")
         }
     }
 }

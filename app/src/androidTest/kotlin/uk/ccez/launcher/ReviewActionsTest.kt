@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -64,7 +65,6 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -666,7 +666,7 @@ class ReviewActionsTest {
         val taps = ReviewTaps()
         val before = Today.reviewed.value
         rule.setContent {
-            Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+            Box(Modifier.fillMaxSize().background(Palette.bg).testTag("inline-review").then(taps.watch)) {
                 ReviewWord(term, ReviewEntry("train"), taps, {}, { error("Skipped") }, { error("Graded") },
                     { error("Changed the review word") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
             }
@@ -679,10 +679,15 @@ class ReviewActionsTest {
             return result.single()
         }
         fun spans() = layout("review-context").layoutInput.text.spanStyles
-        assertEquals(1, spans().size)
+        val beforeReveal = spans()
+        assertEquals(1, beforeReveal.size)
         prompt.performClick()
-        rule.waitUntil(5_000) { spans().any { it.start == line.indexOf("arrive") && it.item.color == Palette.dim } }
-        assertTrue(spans().any { it.start == line.indexOf("train") && it.item.textDecoration == TextDecoration.Underline })
+        rule.waitUntil(5_000) {
+            val config = rule.onNodeWithTag("review-context", useUnmergedTree = true).fetchSemanticsNode().config
+            config.contains(SemanticsActions.CustomActions) &&
+                config[SemanticsActions.CustomActions].any { it.label == "Look up arrive, Known" }
+        }
+        assertEquals(beforeReveal, spans())
         fun sourceBounds() = rule.onNodeWithTag("review-context", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         fun letters() = layout("review-context").let { text -> line.indices.map { text.getBoundingBox(it) } }
         val source = sourceBounds()
@@ -701,7 +706,12 @@ class ReviewActionsTest {
             assertEquals(source, sourceBounds())
             assertEquals(glyphs, letters())
             val button = active.captureToImage().asAndroidBitmap()
-            assertEquals(Palette.accent.toArgb(), button.getPixel(button.width / 10, button.height / 2))
+            val ink = if (label == "Learning") Color(0xFF98D99D) else Color(0xFFF59DAC)
+            assertTrue((0 until button.height).any { y ->
+                (0 until button.width).any { x -> button.getPixel(x, y) == ink.toArgb() }
+            })
+            assertEquals(Palette.bg.toArgb(), button.getPixel(button.width / 12, button.height / 2))
+            assertEquals(1, spans().size)
         }
         lookup("train")
         saved("Learning")
@@ -751,6 +761,7 @@ class ReviewActionsTest {
         saved("Known")
         assertEquals("known", shared["arriver"])
         capture("sentence-word", "review-known.png")
+        capture("inline-review", "review-inline-known.png")
         close()
         lookup("arrive")
         saved("Known")

@@ -117,15 +117,15 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the sentence and meaning still match the card. New pictures use image
   credit. Home reuses saved pictures, including after a failed download.
   Swiping to other examples and syncing your deck never order pictures.
-- In a revealed sentence, known words are dimmer and words in Learning
-  are underlined, as in Keys. Tap a word to highlight it. Home sends
+- Revealing a sentence keeps every word at full brightness.
+  Tap a word to highlight it. Home sends
   that occurrence, its sentence and the available translation to Words.
   Its AI identifies the base form and one English meaning in context.
   For example, *sens* in *je me sens bien* belongs to *se sentir*.
   In *le sens du mot* it belongs to *sens*.
-  🌱 (Learning) and 🧠 (Known) temporarily replace the grades.
-  A check marks the status Words confirms for that occurrence. Both
-  stay dark for a new word. Tap either to save the change in Words
+  The mint sprout (Learning) and rose brain (Known) temporarily replace
+  the grades. The selected icon gets a thin outline and check, just as
+  in Ask. Both stay plain for a new word. Tap either to save the change in Words
   across synced apps. The shared Words client includes the displayed
   headword and meaning when saving. If either changes, the new preview
   appears and you can tap again to accept it. Saving requires a
