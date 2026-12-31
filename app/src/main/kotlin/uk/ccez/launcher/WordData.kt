@@ -1,15 +1,8 @@
 package uk.ccez.launcher
 
 import android.content.Context
-import android.database.ContentObserver
-import android.net.Uri
-import android.os.Bundle
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import java.util.UUID
-import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -19,170 +12,17 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.KeysException
-import uk.ccez.words.client.OfflineWords
+import uk.ccez.keys.learn.DictionaryPacks
 
-/** Borrow read-only packs from Words. Keep standalone installs and the
- * Japanese analyser available without duplicating the primary pack. */
 object Dictionaries {
-    private const val BASE = "https://github.com/chris-straka/ccez-lang-core/releases/download/dictionaries/"
-    private val ONE = Mutex()
-    private var sums: Map<String, String>? = null
-    private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private const val RETRY_MS = 15 * 60 * 1000L
-
-    private fun gaveUp(lang: String) = failed[lang]?.let { System.currentTimeMillis() - it < RETRY_MS } == true
-
-    private fun files(lang: String): List<String> = when (lang) {
-        "zh" -> listOf("cedict.txt.gz")
-        "ja" -> listOf("ja.tsv.gz", "ja-pitch.tsv.gz", "ipadic.zip")
-        else -> listOf("$lang.tsv.gz")
-    }
-
-    fun ready(ctx: Context, lang: String): Boolean =
-        runCatching { Words.engine(ctx).dictionaryReady(lang) }.getOrDefault(false)
-
-    private const val AUTHORITY = "content://uk.ccez.words.lookup"
-    private val requested = mutableSetOf<String>()
-    private val attached = mutableSetOf<String>()
-    private var observing = false
-
-    // All handle changes and pack installs are serialized by ONE. A notification
-    // can arrive between prepare and open. It never starts another download.
-    private fun observe(app: App) {
-        if (observing) return
-        app.contentResolver.registerContentObserver(Uri.parse("$AUTHORITY/pack"), true,
-            object : ContentObserver(null) {
-                override fun onChange(selfChange: Boolean, uri: Uri?) {
-                    val lang = uri?.lastPathSegment ?: return
-                    app.scope.launch {
-                        ONE.withLock {
-                            if (lang !in requested) return@withLock
-                            val engine = Words.engine(app)
-                            if (attach(app, engine, lang)) {
-                                WordSync.vocabularyChanged()
-                            } else if (attached.remove(lang)) {
-                                engine.detachDictionary(lang)
-                                WordSync.vocabularyChanged()
-                            }
-                        }
-                    }
-                }
-            })
-        observing = true
-    }
-
-    private suspend fun attach(app: App, engine: Engine, lang: String): Boolean {
-        val handle = OfflineWords.pack(app, lang) ?: return false
-        val ok = handle.use { engine.attachDictionary(lang, it.fd) }
-        if (ok) attached.add(lang)
-        return ok
-    }
-
-    suspend fun ensure(ctx: Context, lang: String, retry: Boolean = false): Boolean {
+    private val packs by lazy {
         val app = App.instance
-        val engine = Words.engine(ctx)
-        if (retry) failed.remove(lang)
-        ONE.withLock {
-            if (lang in attached && engine.dictionaryReady(lang)) return false
-            val started = System.nanoTime()
-            try {
-                val shared = OfflineWords.available(app)
-                var changed = false
-                if (shared && lang !in attached) {
-                    observe(app)
-                    requested.add(lang)
-                    if ((app.settings.get("words.server") as? String).isNullOrBlank()) {
-                        changed = attach(app, engine, lang)
-                    } else {
-                        val prepared = app.contentResolver.call(Uri.parse(AUTHORITY), "v1.prepare", lang, Bundle.EMPTY)
-                        // Older Words versions can serve hints, but cannot lend packs yet.
-                        if (prepared?.getBoolean("sharedPack") == true) changed = attach(app, engine, lang)
-                    }
-                    if (changed) WordSync.vocabularyChanged()
-                }
-                if (engine.dictionaryReady(lang) || gaveUp(lang)) return changed
-                // Words owns preparation and retries. Only the tokenizer and pitch
-                // accents for Japanese live separately from its dictionary.
-                if (shared && lang != "ja") return changed
-                val sums = sums ?: fetchSums().also { sums = it }
-                val wanted = files(lang).filter { it in sums && (!shared || it != "ja.tsv.gz") }
-                if (wanted.isEmpty()) {
-                    failed[lang] = Long.MAX_VALUE / 2
-                    return false
-                }
-                val dir = File(app.cacheDir, "dict").apply { mkdirs() }
-                for (name in wanted) {
-                    val file = File(dir, name)
-                    download(BASE + name, file)
-                    if (sha256(file) != sums[name]) {
-                        file.delete()
-                        this.sums = null
-                        error("checksum of $name")
-                    }
-                    when (name) {
-                        "ipadic.zip" -> unzip(file, File(engine.dictionaryDir(), "ipadic"))
-                        "ja-pitch.tsv.gz" -> engine.installPitch(file.path)
-                        else -> if (!engine.dictionaryReady(lang)) engine.installDictionary(lang, file.path)
-                    }
-                    file.delete()
-                }
-                WordSync.vocabularyChanged()
-                app.launcherLog.log("info", "dictionary", "lang" to lang, "ms" to (System.nanoTime() - started) / 1_000_000)
-                return true
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                failed[lang] = System.currentTimeMillis()
-                app.launcherLog.log("warn", "dictionary-failed", "lang" to lang, "error" to e.toString())
-                return false
-            }
-        }
+        DictionaryPacks(app, app.scope, Words.engine(app), typing = false,
+            changed = { WordSync.vocabularyChanged() },
+            failed = { lang, error -> app.launcherLog.log("warn", "dictionary-failed", "lang" to lang, "error" to error.javaClass.simpleName) })
     }
 
-    private fun fetchSums(): Map<String, String> {
-        val text = (URL(BASE + "SHA256SUMS").openConnection() as HttpURLConnection).run {
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            inputStream.bufferedReader().readText()
-        }
-        return text.lines().mapNotNull { l ->
-            l.trim().split(Regex("\\s+"), 2).takeIf { it.size == 2 }?.let { it[1].trimStart('*') to it[0] }
-        }.toMap()
-    }
-
-    private fun download(url: String, to: File) {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.instanceFollowRedirects = true
-        c.connectTimeout = 15_000
-        c.readTimeout = 60_000
-        c.inputStream.use { input -> to.outputStream().use { input.copyTo(it) } }
-    }
-
-    private fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { s ->
-            val b = ByteArray(1 shl 16)
-            while (true) {
-                val n = s.read(b)
-                if (n < 0) break
-                md.update(b, 0, n)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun unzip(zip: File, into: File) {
-        into.mkdirs()
-        ZipInputStream(zip.inputStream()).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                val out = File(into, e.name.substringAfterLast('/'))
-                if (!e.isDirectory && out.canonicalPath.startsWith(into.canonicalPath)) {
-                    out.outputStream().use { z.copyTo(it) }
-                }
-            }
-        }
-    }
+    suspend fun ensure(lang: String, retry: Boolean = false) = packs.ensure(lang, retry)
 }
 
 /** Local daily tally, independent of the shared review schedule. */
@@ -262,16 +102,16 @@ object WordSync {
                     if (!runCatching { tools.syncStudy(e) }.getOrDefault(false)) break
                 }
             }
-            dictionaries(ctx, e)
+            dictionaries(e)
         }
     }
 
-    private suspend fun dictionaries(ctx: Context, e: Engine) {
+    private suspend fun dictionaries(e: Engine) {
         vocabularyChanged()
         val active = App.instance.settings.reviewLanguages()
         val learning = runCatching { e.learningWords().map { it.lang }.toSet() }.getOrDefault(emptySet())
         val langs = active.filter { it in learning }
-        for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
+        for (lang in langs) runCatching { Dictionaries.ensure(lang) }
     }
 
     /** A full pull from the same server via adb when only the Mac can reach it.
@@ -284,7 +124,7 @@ object WordSync {
             val result = rounds.withLock { transport.receive(e, from(app)) }
             app.launcherLog.log("info", "pull-words", "result" to result)
         } finally {
-            app.scope.launch { dictionaries(app, e) }
+            app.scope.launch { dictionaries(e) }
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Card
 import uk.ccez.keys.core.Engine
@@ -77,21 +78,27 @@ internal val ScreenWord.showReadingOnHome: Boolean
     LaunchedEffect(w) { uk.ccez.voice.MacVoice.warm(app, w.lang) }
     LaunchedEffect(w, attempt) {
         entry = entry.copy(loading = true, retry = false)
-        entry = withContext(Dispatchers.IO) {
-            runCatching {
-                val engine = Words.engine(app)
-                if (attempt > 0 || w.showReadingOnHome || w.meaning.isBlank()) {
-                    Dictionaries.ensure(app, w.lang, retry = attempt > 0)
-                }
-                val card = engine.wordCard(w.lang, w.word, "")
-                val reading = card?.takeIf { it.lemma.isEmpty() || it.lemma == w.word }?.reading.orEmpty()
-                ReviewEntry(
-                    meaning = w.meaning.ifBlank { engine.cardMeaning(w.lang, w.word) },
-                    card = card,
-                    ruby = reviewRuby(engine, w.lang, w.word, reading),
-                    retry = !engine.dictionaryReady(w.lang),
-                )
-            }.getOrElse { ReviewEntry(w.meaning, retry = true) }
+        if (attempt > 0 || w.showReadingOnHome || w.meaning.isBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching { Dictionaries.ensure(w.lang, retry = attempt > 0) }
+            }
+        }
+        // StateFlow also delivers any install that finished before collection.
+        // A change refreshes the current card without preparing or grading again.
+        WordSync.vocabularyChanges.collectLatest {
+            entry = withContext(Dispatchers.IO) {
+                runCatching {
+                    val engine = Words.engine(app)
+                    val card = engine.wordCard(w.lang, w.word, "")
+                    val reading = card?.takeIf { it.lemma.isEmpty() || it.lemma == w.word }?.reading.orEmpty()
+                    ReviewEntry(
+                        meaning = w.meaning.ifBlank { engine.cardMeaning(w.lang, w.word) },
+                        card = card,
+                        ruby = reviewRuby(engine, w.lang, w.word, reading),
+                        retry = !engine.dictionaryReady(w.lang),
+                    )
+                }.getOrElse { ReviewEntry(w.meaning, retry = true) }
+            }
         }
     }
     return entry

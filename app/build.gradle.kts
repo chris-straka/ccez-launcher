@@ -52,13 +52,14 @@ val generateUniffiBindings by tasks.registering(Exec::class) {
     )
 }
 
-// Share Keys' script analysis and offline character tables without pulling
+// Share Keys' dictionary manager, script analysis and character tables without pulling
 // in the keyboard UI. Keep the notices beside the data in the APK.
 val spelling = layout.buildDirectory.dir("generated/spelling")
 val copySpelling = tasks.register<Sync>("copySpelling") {
     val main = coreDir.dir("../android/app/src/main")
     from(main.dir("kotlin")) {
-        include("uk/ccez/keys/Hangul.kt", "uk/ccez/keys/learn/Inspect.kt", "uk/ccez/keys/learn/HanBook.kt")
+        include("uk/ccez/keys/learn/DictionaryPacks.kt", "uk/ccez/keys/Hangul.kt", "uk/ccez/keys/learn/Inspect.kt", "uk/ccez/keys/learn/HanBook.kt")
+        include("uk/ccez/whisper/ModelsTranslation.kt")
         into("kotlin")
     }
     from(main.dir("assets")) {
@@ -72,6 +73,11 @@ val copySpelling = tasks.register<Sync>("copySpelling") {
 android {
     namespace = "uk.ccez.launcher"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild.cmake {
+        path = coreDir.file("../android/app/src/main/cpp/privacy/CMakeLists.txt").asFile
+        version = "3.22.1"
+    }
 
     defaultConfig {
         applicationId = "uk.ccez.launcher"

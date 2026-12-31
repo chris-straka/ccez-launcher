@@ -177,6 +177,11 @@ isn't installed there.
 
 ## Status
 
+- Use Android Models for on-device translation when installed. Share
+  language downloads across apps. Keep using an existing local pair during
+  migration and retire old copies only after a successful shared translation.
+  Standalone installs still use ML Kit directly.
+
 2026-12-30 — Direct translation suggestions use the Flash model and key
 from one approved Keys reply. Only the fixed DeepSeek endpoint receives
 the key. Older Keys versions use the default Flash alias.
@@ -195,7 +200,10 @@ preview and waits for a new tap. Only temporary outages can trigger
 a new lookup through the installed Words app. Its signed readings
 reconcile before saving. Provisional hints stay out of saves and
 chat. Home borrows the active languages’ read-only dictionary packs
-from Words, keeping older files intact. The bubble opens word chat and offers to
+from Words. Keys and Launcher share the same dictionary manager. A new pack
+refreshes the visible reading without another tap or grade. Keep standalone
+downloads and remove only byte-identical, fully replaced private packs.
+The bubble opens word chat and offers to
 check the sentence. Dictionary credits live in Settings.
 
 2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic

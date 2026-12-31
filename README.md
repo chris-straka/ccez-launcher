@@ -137,7 +137,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the tap, your choice and its original time on this device and retries
   when you return or reconnect. A rejected request never triggers a
   second model. Home borrows read-only dictionaries for active languages
-  from Words and leaves existing downloads in place. Back or × returns to that review.
+  from Words. Existing offline copies stay until a working shared pack
+  matches byte for byte. Japanese pitch and the tokenizer stay local.
+  Back or × returns to that review.
   The speaker plays the selected word. The chat bubble opens word chat.
   Choose **Is this example sentence correct?** to check the sentence
   and translation in view. Hold the sentence to select a phrase.

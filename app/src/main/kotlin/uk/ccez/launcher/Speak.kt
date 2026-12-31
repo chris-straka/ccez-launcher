@@ -17,13 +17,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import uk.ccez.whisper.ModelsTranslation
 
 suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
     addOnSuccessListener { cont.resume(it) }
@@ -467,26 +471,50 @@ object AppNames {
             if (missing.isNotEmpty()) {
                 val manager = RemoteModelManager.getInstance()
                 val model = TranslateRemoteModel.Builder(target).build()
-                if (!manager.isModelDownloaded(model).await()) {
-                    manager.download(model, DownloadConditions.Builder().build()).await()
-                }
-                val client = Translation.getClient(
-                    TranslatorOptions.Builder()
-                        .setSourceLanguage(TranslateLanguage.ENGLISH)
-                        .setTargetLanguage(target)
-                        .build(),
-                )
-                try {
+                suspend fun translateLabels(translate: suspend (String) -> String?): Boolean {
+                    var translated = false
                     for (entry in missing) {
-                        val got = byLabel[entry.label] ?: runCatching { client.translate(entry.label).await() }.getOrNull()
+                        currentCoroutineContext().ensureActive()
+                        val got = byLabel[entry.label] ?: try {
+                            translate(entry.label)
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            // A single bad label must not discard the others.
+                            null
+                        }
                         if (!got.isNullOrBlank()) {
+                            translated = true
                             byLabel[entry.label] = got
                             perLang.put(componentOf(entry), got)
                         }
                     }
-                } finally {
-                    client.close()
+                    return translated
                 }
+                suspend fun downloaded() = manager.isModelDownloaded(model).await()
+                ModelsTranslation.use(app, "en", target, download = true, wifiOnly = false,
+                    localReady = { downloaded() },
+                    shared = { api ->
+                        val ok = translateLabels { api.translate(it, "en", target) }
+                        // Only remove the old app-private copy after a successful
+                        // shared translation. The same mutex protects local use.
+                        if (ok && downloaded()) manager.deleteDownloadedModel(model).await()
+                        ok.takeIf { it }
+                    },
+                    local = { standalone ->
+                        if (!downloaded()) {
+                            if (!standalone) return@use null
+                            manager.download(model, DownloadConditions.Builder().build()).await()
+                        }
+                        ModelsTranslation.beforeLocalTranslation()
+                        val client = Translation.getClient(TranslatorOptions.Builder()
+                            .setSourceLanguage(TranslateLanguage.ENGLISH).setTargetLanguage(target).build())
+                        try {
+                            translateLabels { client.translate(it).await() }
+                        } finally {
+                            client.close()
+                        }
+                    })
                 writeSafely(file, cache.toString())
             }
             val out = HashMap<String, String>()
