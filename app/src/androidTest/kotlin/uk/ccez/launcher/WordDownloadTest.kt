@@ -16,6 +16,13 @@ import uk.ccez.keys.core.WordStatus
 
 @RunWith(AndroidJUnit4::class)
 class WordDownloadTest {
+    @Test fun rejectedManualStatusCannotConfirmAReview() = kotlinx.coroutines.runBlocking {
+        val app = App.instance
+        val saved = Words.setStatus(app, "fr", "2024", WordStatus.KNOWN, this).await()
+        assertFalse(saved)
+        assertEquals(WordStatus.NEW, Words.engine(app).wordStatus("fr", "2024"))
+    }
+
     @Test fun pollsNeverContainCardsAndOnlyAnExplicitSaveRetriesAsAnEdit() {
         val dir = Files.createTempDirectory(App.instance.cacheDir.toPath(), "edit").toFile()
         val tools = ReviewTools(dir, dir, "https://words.invalid")

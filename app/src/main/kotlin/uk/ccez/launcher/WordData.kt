@@ -63,6 +63,23 @@ object Today {
     }
 }
 
+/** A change signal may be the only one for that revision. Retry transient
+ * failures while home remains visible, without starting a polling loop. */
+internal suspend fun syncWhileVisible(
+    visible: () -> Boolean,
+    pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    sync: suspend () -> Boolean,
+): Boolean {
+    if (sync()) return true
+    for (wait in listOf(2_000L, 8_000L)) {
+        if (!visible()) break
+        pause(wait)
+        if (!visible()) break
+        if (sync()) return true
+    }
+    return false
+}
+
 /** Word statuses and the review schedule to and from ccez-words (the core syncs both). */
 object WordSync {
     // Refresh word annotations without replacing or grading the current review.
@@ -92,11 +109,15 @@ object WordSync {
             kotlinx.coroutines.delay(delayMs)
             val e = runCatching { Words.engine(ctx) }.getOrNull() ?: return@launch
             if (runCatching { e.setting("words.server") }.getOrNull()?.trim('"').isNullOrEmpty()) return@launch
-            val r = rounds.withLock { runCatching { e.syncWords(from(ctx)) } }
-            last = System.currentTimeMillis()
-            r.onSuccess { n -> app.launcherLog.log("info", "words-sync", "came" to n.toLong()) }
-                .onFailure { app.launcherLog.log("warn", "words-sync-failed", "error" to it.message) }
-            if (r.isSuccess) launch {
+            val synced = syncWhileVisible({ app.homeVisible }) {
+                val r = rounds.withLock { runCatching { e.syncWords(from(app)) } }
+                r.onSuccess { n ->
+                    last = System.currentTimeMillis()
+                    app.launcherLog.log("info", "words-sync", "came" to n.toLong())
+                }.onFailure { app.launcherLog.log("warn", "words-sync-failed", "error" to it.javaClass.simpleName) }
+                r.isSuccess
+            }
+            if (synced) launch {
                 val server = (app.settings.get("words.server") as String).trim().trimEnd('/')
                 val tools = ReviewTools(app.filesDir, app.cacheDir, server)
                 // A new Learning entry may need a few seconds for verification.
@@ -132,7 +153,7 @@ object WordSync {
         }
     }
 
-    /** At most every five minutes. */
+    /** Wait five minutes after a successful sync. */
     @Synchronized fun maybe(ctx: Context) {
         if (job?.isActive != true && System.currentTimeMillis() - last > 5 * 60_000) soon(ctx, 0)
     }

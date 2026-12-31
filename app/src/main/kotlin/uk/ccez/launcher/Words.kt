@@ -5,7 +5,6 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -105,8 +104,7 @@ object Words {
         val word = card.vocabularyWord
         if (to == WordStatus.NEW || to == from) return false
         if (e.wordStatus(card.lang, word) != from) return false
-        e.setWordStatus(card.lang, word, to)
-        return e.wordStatus(card.lang, word) == to
+        return e.setWordStatus(card.lang, word, to) && e.wordStatus(card.lang, word) == to
     }
 
     internal fun saveLockStatus(card: LockLetter, from: WordStatus, to: WordStatus): Boolean {
@@ -118,18 +116,20 @@ object Words {
     }
 
     /** A word's status set on its card (Learning / Known / neither). */
-    fun setStatus(ctx: Context, lang: String, word: String, status: WordStatus, scope: CoroutineScope): Job =
-        scope.launch(Dispatchers.IO) {
-            runCatching { engine(ctx).setWordStatus(lang, word, status) }
-                .onSuccess { statusChanged(ctx) }
-                .onFailure { failed("word-status-failed", it) }
+    fun setStatus(ctx: Context, lang: String, word: String, status: WordStatus, scope: CoroutineScope): Deferred<Boolean> =
+        scope.async(Dispatchers.IO) {
+            val saved = runCatching { engine(ctx).setWordStatus(lang, word, status) }
+                .onFailure { failed("word-status-failed", it) }.getOrDefault(false)
+            if (saved) statusChanged(ctx) else notify(ctx, "Couldn’t change this word")
+            saved
         }
 
-    internal fun retireMeaning(ctx: Context, w: ScreenWord, id: ULong, scope: CoroutineScope) =
-        scope.launch(Dispatchers.IO) {
+    internal fun retireMeaning(ctx: Context, w: ScreenWord, id: ULong, scope: CoroutineScope): Deferred<Boolean> =
+        scope.async(Dispatchers.IO) {
             val saved = runCatching { engine(ctx).markHomeMeaningKnown(w.lang, w.word, id) }
                 .onFailure { failed("meaning-known-failed", it) }.getOrDefault(false)
             if (!saved) notify(ctx, "Couldn’t save this meaning") else WordSync.soon(ctx)
+            saved
         }
 
     internal class SavedGrade(val answer: HomeGrade, val grade: Grade)

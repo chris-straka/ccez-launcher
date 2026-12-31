@@ -1,8 +1,6 @@
 package uk.ccez.launcher
 
 import android.content.Context
-import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
@@ -366,62 +364,6 @@ object ClockWords {
             "pt" -> "$weekday, ${if (n == 1) "primeiro" else d} de $month"
             else -> "$weekday $d $month"
         }
-    }
-}
-
-/** Says text with the phone's best voice for the language (as ccez-keys). Only ever made on a tap. */
-object Speaker {
-    private val mac by lazy { uk.ccez.voice.MacVoice(App.instance) }
-    private var tts: TextToSpeech? = null
-    @Volatile private var ready = false
-    private var pending: Pair<String, String>? = null
-    private val voices = java.util.concurrent.ConcurrentHashMap<String, Voice>()
-    private var current: String? = null
-
-    private fun engine(ctx: Context): TextToSpeech = tts ?: TextToSpeech(ctx.applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS
-        if (!ready) {
-            tts?.shutdown()
-            tts = null
-            return@TextToSpeech
-        }
-        pending?.let { (s, l) -> speak(s, l) }
-        pending = null
-    }.also { tts = it }
-
-    fun say(ctx: Context, text: String, lang: String) {
-        pending = null
-        if (ready) tts?.stop()
-        mac.say(text, lang, 0.9f) { local(ctx.applicationContext, text, lang) }
-    }
-
-    private fun local(ctx: Context, text: String, lang: String) {
-        engine(ctx)
-        if (!ready) {
-            pending = text to lang
-            return
-        }
-        speak(text, lang)
-    }
-
-    private fun use(t: TextToSpeech, lang: String): Boolean {
-        if (current == lang) return true
-        val want = Locale.forLanguageTag(lang).language
-        val voice = voices[lang] ?: runCatching { t.voices }.getOrNull().orEmpty()
-            .filter { it.locale.language == want && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
-            .maxWithOrNull(compareBy<Voice>({ it.quality }, { !it.isNetworkConnectionRequired }))
-            ?.also { voices[lang] = it }
-            ?: return false
-        t.voice = voice
-        t.setSpeechRate(0.9f)
-        current = lang
-        return true
-    }
-
-    private fun speak(text: String, lang: String) {
-        val t = tts ?: return
-        if (!use(t, lang)) return
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "clock")
     }
 }
 

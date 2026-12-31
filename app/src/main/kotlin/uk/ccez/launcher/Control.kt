@@ -153,7 +153,7 @@ class Control : ContentProvider() {
                 "known" -> uk.ccez.keys.core.WordStatus.KNOWN
                 else -> error("status is new, learning or known")
             }
-            e.setWordStatus(lang, w, st)
+            check(e.setWordStatus(lang, w, st)) { "Couldn’t change word status" }
             WordSync.vocabularyChanged()
         }
         return e.wordStatus(lang, w).name.lowercase()

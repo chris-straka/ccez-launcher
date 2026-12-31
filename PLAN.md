@@ -97,9 +97,8 @@ Shipped 2026-11-11 (`words.app_name_langs`, `words.clock_lang`): app
 names translated once with ML Kit and cached (`app-names.json`),
 rotating daily through the learning languages; a hold's menu keeps the
 usual name, and search matches either. The clock and date written out
-in the day's language; a tap says them (phone TTS, best voice, never
-started in tests). Numbers 0–59 are spelled with small tables for 14
-languages (ICU spellout is not in the public SDK and reflection to it
+in the day's language. A tap says them. Numbers 0–59 use small tables
+for 14 languages (ICU spellout is not in the public SDK and reflection to it
 is blocked — checked on the emulator); other languages keep digits,
 their weekday and month still localized.
 
@@ -178,7 +177,9 @@ isn't installed there.
 ## Status
 
 While visible, refresh from Words on vocabulary changes. Resume after reconnect
-and retain existing offline edits and retry rules.
+and retry a failed pull twice while home is visible. Only successful
+syncs start the five-minute cooldown. A failed word or meaning change
+keeps the review card on screen. The confirmation vibration follows the save.
 
 - Use Android Models for on-device translation when installed. Share
   language downloads across apps. Keep using an existing local pair during
@@ -579,9 +580,11 @@ Private apps stay off home and out of drawer search. On upgrade, old
 fingerprint-protected entries stay in Private. Other hidden entries
 move below the divider. The existing lock setting applies to Private.
 
-Live speech prefers the paired Mac through Keys. Warm-up sends only a
-language tag. Keys → Learning → Use Mac voices disables it for all apps.
-A missing, unpaired or slow keyboard leaves speech to Android.
+Live speech prepares Android and the paired Mac in parallel. Warm-up
+uses only a language tag. An installed offline voice gets priority on
+Android. On a tap, the Mac gets 120 ms to start when Android is ready.
+Both speak at normal speed. Only the latest tap plays. Keys → Learning →
+Use Mac voices controls Mac speech across apps.
 
 The home app is named Launcher. Ask opens conversations in LLM.
 
@@ -822,6 +825,6 @@ gesture/Recents findings and real perf numbers; check the second
 profile and Private space on that phone; the keys overlay's front-app
 check (in ccez-keys); a read-only state surface in ccez-tube for the
 last video's title and minutes listened; and hearing the clock speak
-(TTS is never started in emulator tests). The signing key lives in
+(emulator tests stay silent). The signing key lives in
 `~/.config/ccez-launcher/` (made once by `scripts/build.sh`) — back it
 up; a new key means uninstalling the launcher and its layout.

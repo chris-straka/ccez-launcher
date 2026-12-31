@@ -180,7 +180,7 @@ fun Modifier.homeSwipes(
         repeat(24) {
             val l = LangOfDay.todayFromCore()
             if (l != null) {
-                uk.ccez.voice.MacVoice.warm(ctx, l)
+                Speaker.warm(ctx, l)
                 value = l
                 return@produceState
             }

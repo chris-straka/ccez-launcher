@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.Grade
 import uk.ccez.keys.core.HomeCard
@@ -237,8 +239,6 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
                 if (!retire && status == null && (grade == null || grade == original?.grade)) return
             }
             val answer = grade?.let { Words.grade(app, w, it, app.scope, original, current.sense?.id) }
-            val write = if (retire) Words.retireMeaning(app, w, requireNotNull(current.sense).id, app.scope)
-                else answer ?: status?.let { Words.setStatus(app, w.lang, w.word, it, app.scope) }
             history = when {
                 status != null -> emptyList()
                 retire -> history.filterNot { it.word.sameWord(current) }
@@ -252,7 +252,7 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
             }
             word = null
             skip = current
-            saving = write
+            saving = answer
             next++
         }
         // A refresh can swap the live word without an empty frame. Rebind
@@ -260,13 +260,33 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
         key(settings, closeKey, current, previous) {
             var attempt by remember(w) { mutableIntStateOf(0) }
             val entry = rememberReviewEntry(w, attempt)
+            val feedback = LocalHapticFeedback.current
+            val view = rememberCoroutineScope()
+            var pending by remember { mutableStateOf(false) }
+            // The write survives leaving home. Only this visit may confirm
+            // it and advance. A failed write leaves the same card available.
+            fun changeStatus(status: WordStatus?) {
+                if (pending) return
+                pending = true
+                val write = if (status != null) Words.setStatus(app, w.lang, w.word, status, app.scope)
+                    else Words.retireMeaning(app, w, requireNotNull(current.sense).id, app.scope)
+                saving = write
+                view.launch {
+                    val saved = write.await()
+                    pending = false
+                    if (saved) {
+                        feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                        advance(status = status, retire = status == null)
+                    }
+                }
+            }
             ReviewWord(
-                w, entry, taps, onRetry = { attempt++ }, onSkip = { advance() }, closeKey = closeKey,
-                onGrade = { advance(grade = it) }, previousGrade = original?.grade,
-                onStatus = { advance(status = it) },
+                w, entry, taps, onRetry = { attempt++ }, onSkip = { if (!pending) advance() }, closeKey = closeKey,
+                onGrade = { if (!pending) advance(grade = it) }, previousGrade = original?.grade,
+                onStatus = ::changeStatus,
                 sense = current.sense,
                 promptPage = current.promptPage?.toInt(),
-                onMeaningKnown = if (current.otherMeanings) ({ advance(retire = true) }) else null,
+                onMeaningKnown = if (current.otherMeanings) ({ changeStatus(null) }) else null,
                 onCardsSaved = { rows ->
                     // Show the edited card immediately. Drop only stale visits to this headword.
                     history = history.filterNot { it.word.sameWord(current) }
@@ -364,11 +384,7 @@ private fun gradeClick(): Boolean = runCatching {
         App.instance.getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText("Word", w.word))
     }
-    fun status(value: WordStatus) {
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        onStatus(value)
-    }
-    val markKnown = onMeaningKnown ?: { status(WordStatus.KNOWN) }
+    val markKnown = onMeaningKnown ?: { onStatus(WordStatus.KNOWN) }
     BackHandler(enabled = open) { open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (chat == null) open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -429,7 +445,7 @@ private fun gradeClick(): Boolean = runCatching {
                         }
                         ReviewMenu(displayed, tools, cache.hint, meaning, cache.correction != null,
                             known = known,
-                            onToggleKnown = { if (known) status(WordStatus.LEARNING) else markKnown() },
+                            onToggleKnown = { if (known) onStatus(WordStatus.LEARNING) else markKnown() },
                             modifier = taps.inside, sense = sense,
                             onCardsSaved = { rows ->
                                 open = false

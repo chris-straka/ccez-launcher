@@ -41,7 +41,8 @@ class MacVoice(context: Context) {
     /** Once either voice starts, a late answer must never start a second voice. */
     fun say(
         text: String, language: String, speed: Float = 1f,
-        done: ((Boolean) -> Unit)? = null, local: () -> Unit,
+        done: ((Boolean) -> Unit)? = null, canStart: () -> Boolean = { true },
+        started: ((Int) -> Unit)? = null, local: () -> Unit,
     ) {
         stop()
         if (text.isBlank() || text.length > 1200 || Build.VERSION.SDK_INT < 28) return local()
@@ -72,10 +73,13 @@ class MacVoice(context: Context) {
                         p.setDataSource(it.fileDescriptor)
                         p.setOnPreparedListener {
                             if (id == generation) {
+                                if (!canStart()) return@setOnPreparedListener stop()
                                 try {
+                                    val duration = if (started != null) p.duration else 0
                                     p.start()
                                     main.removeCallbacks(fallback)
                                     timeout = null
+                                    started?.invoke(duration)
                                 } catch (_: Exception) { fallback.run() }
                             }
                         }

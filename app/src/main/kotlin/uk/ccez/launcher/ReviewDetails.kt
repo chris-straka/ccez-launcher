@@ -75,7 +75,7 @@ internal val ScreenWord.showReadingOnHome: Boolean
 @Composable internal fun rememberReviewEntry(w: ScreenWord, attempt: Int): ReviewEntry {
     val app = App.instance
     var entry by remember(w) { mutableStateOf(ReviewEntry(w.meaning, loading = true)) }
-    LaunchedEffect(w) { uk.ccez.voice.MacVoice.warm(app, w.lang) }
+    LaunchedEffect(w) { Speaker.warm(app, w.lang) }
     LaunchedEffect(w, attempt) {
         entry = entry.copy(loading = true, retry = false)
         withContext(Dispatchers.IO) {
