@@ -15,13 +15,17 @@ import uk.ccez.keys.core.KeysException
 import uk.ccez.keys.learn.DictionaryPacks
 
 object Dictionaries {
+    @Volatile var revision = 0L
+        private set
+
     private val packs by lazy {
         val app = App.instance
         DictionaryPacks(app, app.scope, Words.engine(app), typing = false,
-            changed = { WordSync.vocabularyChanged() },
+            changed = { revision++; WordSync.vocabularyChanged() },
             failed = { lang, error -> app.launcherLog.log("warn", "dictionary-failed", "lang" to lang, "error" to error.javaClass.simpleName) })
     }
 
+    suspend fun openInstalled(lang: String) = packs.openInstalled(lang)
     suspend fun ensure(lang: String, retry: Boolean = false) = packs.ensure(lang, retry)
 }
 

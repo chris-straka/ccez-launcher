@@ -73,7 +73,9 @@ internal object LockVocabulary {
             WordSync.vocabularyChanged()
         }
 
-    private data class Source(val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean)
+    private data class Source(
+        val words: List<LearningWord>, val ready: Set<String>, val connected: Boolean, val dictionaries: Long,
+    )
 
     /** Read on IO even if the Learning list hasn't changed. A built-in
      * example can go straight from New to Known on another device. */
@@ -98,8 +100,10 @@ internal object LockVocabulary {
             val decks = try {
                 val engine = Words.engine(app)
                 val words = learning(engine)
-                val source = Source(words, words.map { it.lang }.toSet().filterTo(mutableSetOf()) { engine.dictionaryReady(it) },
-                    (app.settings.get("words.server") as String).isNotBlank())
+                val languages = words.map { it.lang }.toSet()
+                for (lang in languages) Dictionaries.openInstalled(lang)
+                val source = Source(words, languages.filterTo(mutableSetOf()) { engine.dictionaryReady(it) },
+                    (app.settings.get("words.server") as String).isNotBlank(), Dictionaries.revision)
                 val prepared = if (source == previous && current != null) {
                     val personal = current?.personal
                     LockDecks(personal, excludedExamples(engine, personal == null))

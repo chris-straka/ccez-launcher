@@ -78,9 +78,11 @@ internal val ScreenWord.showReadingOnHome: Boolean
     LaunchedEffect(w) { uk.ccez.voice.MacVoice.warm(app, w.lang) }
     LaunchedEffect(w, attempt) {
         entry = entry.copy(loading = true, retry = false)
-        if (attempt > 0 || w.showReadingOnHome || w.meaning.isBlank()) {
-            withContext(Dispatchers.IO) {
-                runCatching { Dictionaries.ensure(w.lang, retry = attempt > 0) }
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (attempt > 0 || w.showReadingOnHome || w.meaning.isBlank()) {
+                    Dictionaries.ensure(w.lang, retry = attempt > 0)
+                } else Dictionaries.openInstalled(w.lang)
             }
         }
         // StateFlow also delivers any install that finished before collection.
