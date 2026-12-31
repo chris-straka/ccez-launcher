@@ -128,11 +128,14 @@ An Android home screen built around learning languages (see `PLAN.md`).
   in Ask. Both stay plain for a new word. Tap either to save the change in Words
   across synced apps. The shared Words client includes the displayed
   headword and meaning when saving. If either changes, the new preview
-  appears and you can tap again to accept it. Saving requires a
-  connection. Offline, Home can show the saved example answer or an
-  italic hint from the installed Words app. A hint can’t change your
-  vocabulary. Neither action
-  grades the original review. Back or × returns to that review.
+  appears and you can tap again to accept it. Neither action grades the
+  original review. When the server is temporarily unavailable, the Words
+  app can supply a cached reading or resolve that tap. An italic hint is
+  provisional and never supplies the word or meaning to save. Home keeps
+  the tap, your choice and its original time on this device and retries
+  when you return or reconnect. A rejected request never triggers a
+  second model. Home borrows read-only dictionaries for active languages
+  from Words and leaves existing downloads in place. Back or × returns to that review.
   The speaker plays the selected word. The chat bubble opens word chat.
   Choose **Is this example sentence correct?** to check the sentence
   and translation in view. Hold the sentence to select a phrase.

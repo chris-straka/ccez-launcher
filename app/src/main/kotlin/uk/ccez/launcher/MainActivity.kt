@@ -293,6 +293,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         App.instance.homeVisible = true
+        SelectionDelivery.retry(App.instance)
         // The keyboard's overlay leaves home to the launcher (PLAN): it
         // reads the front app already; this says it out loud too.
         runCatching {

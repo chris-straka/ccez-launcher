@@ -85,6 +85,7 @@ class App : Application() {
         scope.launch {
             kotlinx.coroutines.delay(2_000)
             Words.warm(this@App, scope)
+            SelectionDelivery.watch(this@App)
         }
     }
 

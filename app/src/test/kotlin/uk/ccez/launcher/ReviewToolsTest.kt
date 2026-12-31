@@ -83,6 +83,11 @@ class ReviewToolsTest {
         fun response(code: Int) = ReviewTools(root, root, "https://words.invalid",
             fetch = { _, _ -> throw ReviewHttpError(code) }).preview(tap)
         assertTrue(response(503).offline)
+        assertTrue(response(408).offline)
+        assertTrue(response(429).offline)
+        assertFalse(response(401).offline)
+        assertFalse(response(403).offline)
+        assertFalse(response(409).offline)
         assertTrue(ReviewTools(root, root, "").preview(tap).offline)
         assertFalse(response(422).offline)
         assertFalse(response(400).offline)

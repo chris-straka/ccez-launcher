@@ -785,6 +785,47 @@ class ReviewActionsTest {
         engine.close()
     }
 
+    @Test fun temporarySaveFailureKeepsTheChoiceOnTheSameWord() {
+        val engine = Engine(dir.resolve("pending").path)
+        val line = "La lune se lève."
+        val sense = HomeSense(0uL, "moon", listOf(HomeExample(line, "The moon rises.", "lune", "moon")))
+        val saves = AtomicInteger()
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, body ->
+            if (requireNotNull(body).has("status")) {
+                saves.incrementAndGet()
+                throw ReviewHttpError(503)
+            }
+            """{"word":"se lever","meaning":"rise","status":"new"}""".toByteArray()
+        }, senseEngine = { engine })
+        val taps = ReviewTaps()
+        try {
+            rule.setContent {
+                Box(Modifier.fillMaxSize().background(Palette.bg).then(taps.watch)) {
+                    ReviewWord(w, ReviewEntry(w.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                        { error("Changed review") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
+                }
+            }
+            rule.onNodeWithTag("word:fr:lune").performClick()
+            tapLetter("review-context", line.indexOf("lève"))
+            lookupShows("rise")
+            rule.onNodeWithContentDescription("Known").performClick()
+            rule.waitUntil(5_000) { saves.get() == 1 }
+            rule.onNodeWithContentDescription("Known").assertIsSelected()
+            rule.onNodeWithContentDescription("Close lookup").performClick()
+            tapLetter("review-context", line.indexOf("lève"))
+            lookupShows("rise")
+            rule.onNodeWithContentDescription("Known").assertIsSelected()
+            rule.onNodeWithContentDescription("Learning").performClick()
+            rule.waitUntil(5_000) { saves.get() == 2 }
+            rule.onNodeWithContentDescription("Learning").assertIsSelected()
+            val edit = tools.edits.list().single()
+            assertEquals(WordStatus.LEARNING, edit.target)
+            assertEquals("se lever", edit.shown?.word)
+            assertEquals("rise", edit.shown?.meaning)
+            assertEquals(line.indexOf("lève"), edit.tap.start)
+        } finally { engine.close() }
+    }
+
     @Test fun identicalSpellingsUseSeparateReadingsAndOnlyWordsCanChangeTheirStatus() {
         val engine = Engine(dir.resolve("two-senses").path)
         val line = "Je me sens perdu sans le sens du mot."
@@ -802,7 +843,7 @@ class ReviewActionsTest {
                 first -> {
                     if (data.has("status")) {
                         check(data.getString("expectedWord") == "se sentir" && data.getString("expectedMeaning") == "feel")
-                        if (data.getString("status") == "known") throw ReviewHttpError(503)
+                        if (data.getString("status") == "known") throw ReviewHttpError(403)
                         saves.incrementAndGet()
                     }
                     val status = if (saves.get() == 0) "new" else "learning"

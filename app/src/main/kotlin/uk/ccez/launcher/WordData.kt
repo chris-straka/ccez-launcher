@@ -1,6 +1,9 @@
 package uk.ccez.launcher
 
 import android.content.Context
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,12 +19,10 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import uk.ccez.keys.core.Engine
 import uk.ccez.keys.core.KeysException
+import uk.ccez.words.client.OfflineWords
 
-/**
- * Dictionaries, downloaded the first time a language needs one, from the
- * public release of ccez-lang-core, checked against its SHA256SUMS, then
- * packed by the core (as ccez-keys does; no typing converter here).
- */
+/** Borrow read-only packs from Words. Keep standalone installs and the
+ * Japanese analyser available without duplicating the primary pack. */
 object Dictionaries {
     private const val BASE = "https://github.com/chris-straka/ccez-lang-core/releases/download/dictionaries/"
     private val ONE = Mutex()
@@ -40,20 +41,71 @@ object Dictionaries {
     fun ready(ctx: Context, lang: String): Boolean =
         runCatching { Words.engine(ctx).dictionaryReady(lang) }.getOrDefault(false)
 
-    /** Fetches and installs `lang`'s dictionary unless it's there. True when installed just now. */
+    private const val AUTHORITY = "content://uk.ccez.words.lookup"
+    private val requested = mutableSetOf<String>()
+    private val attached = mutableSetOf<String>()
+    private var observing = false
+
+    // All handle changes and pack installs are serialized by ONE. A notification
+    // can arrive between prepare and open. It never starts another download.
+    private fun observe(app: App) {
+        if (observing) return
+        app.contentResolver.registerContentObserver(Uri.parse("$AUTHORITY/pack"), true,
+            object : ContentObserver(null) {
+                override fun onChange(selfChange: Boolean, uri: Uri?) {
+                    val lang = uri?.lastPathSegment ?: return
+                    app.scope.launch {
+                        ONE.withLock {
+                            if (lang !in requested) return@withLock
+                            val engine = Words.engine(app)
+                            if (attach(app, engine, lang)) {
+                                WordSync.vocabularyChanged()
+                            } else if (attached.remove(lang)) {
+                                engine.detachDictionary(lang)
+                                WordSync.vocabularyChanged()
+                            }
+                        }
+                    }
+                }
+            })
+        observing = true
+    }
+
+    private suspend fun attach(app: App, engine: Engine, lang: String): Boolean {
+        val handle = OfflineWords.pack(app, lang) ?: return false
+        val ok = handle.use { engine.attachDictionary(lang, it.fd) }
+        if (ok) attached.add(lang)
+        return ok
+    }
+
     suspend fun ensure(ctx: Context, lang: String, retry: Boolean = false): Boolean {
         val app = App.instance
         val engine = Words.engine(ctx)
-        // A background request can fail in power saving mode. A tap on
-        // the foreground card can try again without waiting 15 minutes.
         if (retry) failed.remove(lang)
-        if (engine.dictionaryReady(lang) || gaveUp(lang)) return false
         ONE.withLock {
-            if (engine.dictionaryReady(lang) || gaveUp(lang)) return false
+            if (lang in attached && engine.dictionaryReady(lang)) return false
             val started = System.nanoTime()
             try {
+                val shared = OfflineWords.available(app)
+                var changed = false
+                if (shared && lang !in attached) {
+                    observe(app)
+                    requested.add(lang)
+                    if ((app.settings.get("words.server") as? String).isNullOrBlank()) {
+                        changed = attach(app, engine, lang)
+                    } else {
+                        val prepared = app.contentResolver.call(Uri.parse(AUTHORITY), "v1.prepare", lang, Bundle.EMPTY)
+                        // Older Words versions can serve hints, but cannot lend packs yet.
+                        if (prepared?.getBoolean("sharedPack") == true) changed = attach(app, engine, lang)
+                    }
+                    if (changed) WordSync.vocabularyChanged()
+                }
+                if (engine.dictionaryReady(lang) || gaveUp(lang)) return changed
+                // Words owns preparation and retries. Only the tokenizer and pitch
+                // accents for Japanese live separately from its dictionary.
+                if (shared && lang != "ja") return changed
                 val sums = sums ?: fetchSums().also { sums = it }
-                val wanted = files(lang).filter { it in sums }
+                val wanted = files(lang).filter { it in sums && (!shared || it != "ja.tsv.gz") }
                 if (wanted.isEmpty()) {
                     failed[lang] = Long.MAX_VALUE / 2
                     return false
@@ -216,7 +268,9 @@ object WordSync {
 
     private suspend fun dictionaries(ctx: Context, e: Engine) {
         vocabularyChanged()
-        val langs = runCatching { e.learningWords().map { it.lang }.distinct() }.getOrDefault(emptyList())
+        val active = App.instance.settings.reviewLanguages()
+        val learning = runCatching { e.learningWords().map { it.lang }.toSet() }.getOrDefault(emptySet())
+        val langs = active.filter { it in learning }
         for (lang in langs) runCatching { Dictionaries.ensure(ctx, lang) }
     }
 

@@ -182,12 +182,16 @@ Launcher sends its exact position, sentence and available translation
 to Words at `/review/selection`. Words resolves the base form and English
 meaning with AI and reports the shared status. Learning and Known
 send the displayed headword and meaning through the shared client.
-A conflict refreshes the preview and waits for a new tap. The checkmark follows the
-confirmed answer, including for repeated spellings. Launcher pulls
-changes immediately after a save. An unavailable or uncertain reading
-leaves vocabulary unchanged. Only a lost connection or unavailable
-service can trigger an optional hint from Words on the device. Hints
-stay out of saves and chat. The bubble opens word chat and offers to
+The sentence keeps its brightness and position after reveal. Ask
+and Home use the same outlined sprout and brain. A check follows
+the current choice for the selected occurrence. Home records the
+choice and its original time before sending, then retries temporary
+failures on opening Home or reconnecting. A conflict refreshes the
+preview and waits for a new tap. Only temporary outages can trigger
+a new lookup through the installed Words app. Its signed readings
+reconcile before saving. Provisional hints stay out of saves and
+chat. Home borrows the active languages’ read-only dictionary packs
+from Words, keeping older files intact. The bubble opens word chat and offers to
 check the sentence. Dictionary credits live in Settings.
 
 2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic

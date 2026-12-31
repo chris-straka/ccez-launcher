@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -44,6 +46,7 @@ import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
+import uk.ccez.words.client.OfflineAnswer
 import uk.ccez.words.client.OfflineWords
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0) {
@@ -56,19 +59,40 @@ internal class SelectionState {
     var saving by mutableStateOf<WordStatus?>(null)
     var failed by mutableStateOf(false)
     var revision = 0
+    var direct = false
+    var awaiting by mutableStateOf<WordStatus?>(null)
+    var canQueue by mutableStateOf(false)
+    val status get() = awaiting ?: reading?.status ?: if (canQueue) WordStatus.NEW else null
 
     fun save(tools: ReviewTools, tap: SentenceSelection, target: WordStatus) {
-        val shown = reading ?: return
-        if (saving != null || shown.status == target) return
-        revision++
+        val shown = reading
+        if (saving != null || status == null || status == target || !tools.connected) return
+        val source = direct
+        val turn = ++revision
         saving = target
         failed = false
-        // Finish even if the learner closes the lookup or opens a different word.
+        // Persist first, even when the learner immediately leaves the review.
         App.instance.scope.launch(Dispatchers.Main.immediate) {
-            val result = withContext(Dispatchers.IO) { tools.saveSelection(tap, target, shown) }
-            failed = result.changed || result.reading == null
-            if (result.changed || result.reading != null) reading = result.reading
-            saving = null
+            try {
+                val edit = withContext(Dispatchers.IO) { tools.edits.enqueue(tap, target, shown, source) }
+                awaiting = edit.target
+                saving = null
+                val result = withContext(Dispatchers.IO) { tools.deliver(edit) } ?: return@launch
+                if (turn != revision || result.retryable) return@launch
+                awaiting = null
+                failed = result.changed || result.reading == null
+                if (result.changed || result.reading != null) {
+                    reading = result.reading
+                    direct = false
+                    canQueue = false
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (turn == revision) failed = true
+            } finally {
+                if (turn == revision) saving = null
+            }
         }
     }
 }
@@ -76,6 +100,7 @@ internal class SelectionState {
 internal class SentenceLookup(val word: SentenceWord, val lang: String, val state: SelectionState) {
     var fallback by mutableStateOf<String?>(null)
     var provisional by mutableStateOf(false)
+    var requested = false
     val gloss get() = state.reading?.meaning ?: if (state.failed) "" else fallback
     val letter = letterAt(lang, word.token.text, word.offset)
 
@@ -97,34 +122,90 @@ internal class SentenceActions(
     } ?: highlightedSentence(hint.line, hint.form)
 }
 
+private suspend fun ReviewTools.cachedReading(lang: String, answer: OfflineAnswer): SentenceReading? {
+    if (!answer.confirmed) return null
+    val status = withContext(Dispatchers.IO) {
+        runCatching { senseEngine().wordStatus(lang, requireNotNull(answer.word)) }.getOrDefault(WordStatus.NEW)
+    }
+    return answer.asReading(status)
+}
+
 // Keep the original line and review alive. Changing the page, the selected
 // occurrence or the review discards all late replies from the prior selection.
 @Composable internal fun loadLookup(lookup: SentenceLookup, tools: ReviewTools, answer: String) {
     val version by WordSync.vocabularyChanges.collectAsState()
+    val state = lookup.state
+    val tap = lookup.word.selection(lookup.lang)
+    val scope = rememberCoroutineScope()
+    DisposableEffect(lookup, tools) {
+        val observer = OfflineWords.observe(App.instance) {
+            // A notification is never permission to start inference.
+            if (state.direct || lookup.provisional) scope.launch {
+                val turn = state.revision
+                val query = runCatching { tap.query() }.getOrNull() ?: return@launch
+                val local = OfflineWords.local(App.instance, query) ?: return@launch
+                val reading = tools.cachedReading(tap.lang, local) ?: return@launch
+                if (turn != state.revision || state.saving != null || state.awaiting != null) return@launch
+                state.reading = reading
+                state.direct = false
+                lookup.provisional = false
+            }
+        }
+        onDispose { observer.close() }
+    }
     LaunchedEffect(lookup, tools, answer, version) {
-        val state = lookup.state
         if (state.saving != null) return@LaunchedEffect
         val revision = state.revision
+        val pending = withContext(Dispatchers.IO) { tools.edits.pending(tap) }
+        if (revision != state.revision) return@LaunchedEffect
+        state.awaiting = pending?.target
+        if (pending != null) {
+            state.reading = pending.shown
+            state.canQueue = tools.connected
+            state.direct = pending.direct
+            lookup.fallback = if (pending.shown == null) "" else null
+            return@LaunchedEffect
+        }
         val (token, hint, start) = lookup.word
-        val target = token.text.equals(hint.form, ignoreCase = true) &&
-            start == hint.line.indexOf(hint.form, ignoreCase = true)
-        val tap = lookup.word.selection(lookup.lang)
+        val explicit = !lookup.requested
+        lookup.requested = true
         val result = withContext(Dispatchers.IO) { tools.preview(tap) }
         if (revision != state.revision) return@LaunchedEffect
         if (result.reading != null) {
+            if (explicit) state.failed = false
             state.reading = result.reading
+            state.direct = false
+            state.canQueue = false
             lookup.provisional = false
-        } else if (state.reading == null) {
-            // A saved example answer beats a generic hint. Never promote a hint
-            // to a reading or send it to chat, sync, or the status buttons.
-            val exact = target && answer.isNotBlank() && start == hint.line.lastIndexOf(hint.form, ignoreCase = true)
-            val local = if (!exact && result.offline) {
-                OfflineWords.hint(App.instance, tap.lang, tap.term, tap.sentence, tap.start, tap.translation)
-            } else null
-            if (revision != state.revision) return@LaunchedEffect
-            lookup.provisional = local != null
-            lookup.fallback = if (exact) answer else local.orEmpty()
+            return@LaunchedEffect
         }
+        if (state.reading != null) return@LaunchedEffect
+        val exact = token.text.equals(hint.form, ignoreCase = true) && answer.isNotBlank() &&
+            start == hint.line.indexOf(hint.form, ignoreCase = true) &&
+            start == hint.line.lastIndexOf(hint.form, ignoreCase = true)
+        val query = runCatching { tap.query() }.getOrNull()
+        if (!result.offline || query == null) {
+            state.canQueue = false
+            lookup.fallback = if (exact) answer else ""
+            return@LaunchedEffect
+        }
+        val app = App.instance
+        val cached = OfflineWords.local(app, query)
+        val local = if (cached?.confirmed == true || !tools.connected || !explicit) cached
+            else OfflineWords.resolve(app, query) ?: cached
+        if (revision != state.revision) return@LaunchedEffect
+        if (local?.confirmed == true) {
+            val reading = tools.cachedReading(tap.lang, local)
+            if (revision != state.revision) return@LaunchedEffect
+            state.reading = reading
+            state.direct = local.source == "direct"
+            lookup.provisional = false
+        } else {
+            // A generic hint never supplies the saved headword, status or guard.
+            lookup.provisional = !exact && local != null
+            lookup.fallback = if (exact) answer else local?.meaning.orEmpty()
+        }
+        state.canQueue = tools.connected && !state.failed
     }
 }
 
@@ -170,7 +251,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     // sense between repeated spellings, or let a refresh undo a verified answer.
     val counts = remember(words) { words.groupingBy { it.token.text.lowercase() }.eachCount() }
     val statuses = words.map { item ->
-        actions.readings[item.selection(actions.lang)]?.reading?.status
+        actions.readings[item.selection(actions.lang)]?.status
             ?: if (counts[item.token.text.lowercase()] == 1) item.token.status else WordStatus.NEW
     }
     // Revealing or saving a word must not restyle the sentence. Keep status
@@ -222,7 +303,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     Text(when (gloss) { null -> "…"; "" -> "Meaning unavailable"; else -> gloss },
         modifier = modifier.testTag("lookup-meaning"), color = if (gloss.isNullOrBlank()) Palette.label else Palette.accent,
         textAlign = TextAlign.Center,
-        fontStyle = if (lookup.provisional) FontStyle.Italic else FontStyle.Normal,
+        fontStyle = if (lookup.provisional && lookup.state.reading == null) FontStyle.Italic else FontStyle.Normal,
         fontSize = size, lineHeight = 23.sp)
 }
 
@@ -235,7 +316,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
         if (state.failed) Text("Couldn’t save this word.", color = Palette.label)
         if (lookup.lang != "en") {
             // Match the grade row's height so the sentence stays put.
-            WordStatusChoices(state.reading?.status, state.saving, Palette.bg,
+            WordStatusChoices(state.status, state.saving, Palette.bg,
                 modifier = Modifier.height(52.dp), gap = 24.dp) { target ->
                 state.save(actions.tools, lookup.word.selection(lookup.lang), target)
             }

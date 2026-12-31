@@ -16,8 +16,6 @@ import uk.ccez.keys.core.HomeExample
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.WordStatus
-import uk.ccez.words.client.Reading
-import uk.ccez.words.client.Selection
 import uk.ccez.words.client.WordsClient
 
 /** The review heading and its dictionary gloss are in English. The identity
@@ -70,7 +68,9 @@ internal fun reviewHint(json: JSONObject, lang: String, word: String): ReviewHin
     return ReviewHint()
 }
 
-internal class ReviewHttpError(val code: Int) : IOException()
+internal class ReviewHttpError(val code: Int) : IOException() {
+    val retryable get() = code == 408 || code == 429 || code in 500..599
+}
 
 private fun request(url: String, body: Any?, key: String? = null): ByteArray {
     val endpoint = URL(url)
@@ -217,6 +217,7 @@ internal class ReviewTools(
 
     fun correction(w: ScreenWord) = editFile(w).takeIf(File::exists)?.readText()
 
+    val edits = SelectionEdits(files, server)
     private val words = WordsClient { path, body ->
         JSONObject(fetch("$server$path", body).decodeToString())
     }
@@ -228,33 +229,35 @@ internal class ReviewTools(
         return try {
             SelectionPreview(resolve(tap, null, null))
         } catch (e: ReviewHttpError) {
-            SelectionPreview(null, offline = e.code >= 500 || e.code == 408)
+            SelectionPreview(null, offline = e.retryable)
         } catch (_: IOException) {
             SelectionPreview(null, offline = true)
         }
     }
 
     /** On conflict show the new preview. Only a new tap can authorize another write. */
-    data class SelectionSave(val reading: SentenceReading?, val changed: Boolean = false)
+    data class SelectionSave(
+        val reading: SentenceReading?, val changed: Boolean = false, val retryable: Boolean = false,
+    )
 
-    fun saveSelection(tap: SentenceSelection, target: WordStatus, shown: SentenceReading): SelectionSave =
+    fun saveSelection(tap: SentenceSelection, target: WordStatus, shown: SentenceReading?, at: Long? = null): SelectionSave =
         try {
-            SelectionSave(resolve(tap, target, shown))
+            SelectionSave(resolve(tap, target, shown, at))
         } catch (e: ReviewHttpError) {
-            if (e.code == 409) SelectionSave(preview(tap).reading, changed = true) else SelectionSave(null)
+            if (e.code == 409) SelectionSave(preview(tap).reading, changed = true)
+            else SelectionSave(null, retryable = e.retryable)
         } catch (_: IOException) {
-            SelectionSave(null)
+            SelectionSave(null, retryable = true)
         }
 
-    private fun resolve(tap: SentenceSelection, target: WordStatus?, shown: SentenceReading?): SentenceReading? {
+    private fun resolve(
+        tap: SentenceSelection, target: WordStatus?, shown: SentenceReading?, at: Long? = null,
+    ): SentenceReading? {
         if (!connected || target == WordStatus.NEW) return null
         val result = try {
-            val selection = Selection(tap.lang, tap.term, tap.sentence, tap.start, tap.translation)
-            val reading = if (target == null) words.preview(selection) else {
-                requireNotNull(shown)
-                words.save(selection, target.name.lowercase(),
-                    Reading(shown.word, shown.meaning, shown.status.name.lowercase()))
-            }
+            val selection = tap.query()
+            val reading = if (target == null) words.preview(selection)
+                else words.save(selection, target.name.lowercase(), shown?.expected(), at)
             val status = WordStatus.valueOf(reading.status.uppercase())
             if (reading.meaning == "-" || target != null && target != status) return null
             SentenceReading(reading.word, reading.meaning, status)
