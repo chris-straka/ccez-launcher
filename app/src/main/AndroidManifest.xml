@@ -18,6 +18,7 @@
     <!-- Ask on home: ccez-llm's AskService (Ask.kt). -->
     <uses-permission android:name="studio.ccez.app.permission.ASK_FROM_HOME" />
     <queries>
+        <provider android:authorities="uk.ccez.words.lookup" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <package android:name="uk.ccez.whisper" />
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>

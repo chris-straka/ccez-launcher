@@ -45,6 +45,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
@@ -58,6 +59,7 @@ import kotlinx.coroutines.withContext
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
+import uk.ccez.words.client.OfflineWords
 
 internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0) {
     fun selection(lang: String) = SentenceSelection(lang, token.text, hint.line, start, hint.translation)
@@ -88,13 +90,15 @@ internal class SelectionState {
 
 internal class SentenceLookup(val word: SentenceWord, val lang: String, val state: SelectionState) {
     var fallback by mutableStateOf<String?>(null)
+    var provisional by mutableStateOf(false)
     val gloss get() = state.reading?.meaning ?: if (state.failed) "" else fallback
     val letter = letterAt(lang, word.token.text, word.offset)
 
     fun topic(): WordTopic {
         val head = state.reading?.word ?: word.token.text
-        val w = ScreenWord(lang, head, word.token.text, gloss.orEmpty(), emptyList())
-        return WordTopic(w, word.token.ruby, gloss.orEmpty(), word.hint)
+        val meaning = state.reading?.meaning ?: fallback.takeUnless { provisional }.orEmpty()
+        val w = ScreenWord(lang, head, word.token.text, meaning, emptyList())
+        return WordTopic(w, word.token.ruby, meaning, word.hint)
     }
 }
 
@@ -119,10 +123,23 @@ internal class SentenceActions(
         val (token, hint, start) = lookup.word
         val target = token.text.equals(hint.form, ignoreCase = true) &&
             start == hint.line.indexOf(hint.form, ignoreCase = true)
-        val result = withContext(Dispatchers.IO) { tools.selection(lookup.word.selection(lookup.lang)) }
+        val tap = lookup.word.selection(lookup.lang)
+        val result = withContext(Dispatchers.IO) { tools.preview(tap) }
         if (revision != state.revision) return@LaunchedEffect
-        if (result != null) state.reading = result
-        else lookup.fallback = if (target && start == hint.line.lastIndexOf(hint.form, ignoreCase = true)) answer else ""
+        if (result.reading != null) {
+            state.reading = result.reading
+            lookup.provisional = false
+        } else if (state.reading == null) {
+            // A saved example answer beats a generic hint. Never promote a hint
+            // to a reading or send it to chat, sync, or the status buttons.
+            val exact = target && answer.isNotBlank() && start == hint.line.lastIndexOf(hint.form, ignoreCase = true)
+            val local = if (!exact && result.offline) {
+                OfflineWords.hint(App.instance, tap.lang, tap.term, tap.sentence, tap.start, tap.translation)
+            } else null
+            if (revision != state.revision) return@LaunchedEffect
+            lookup.provisional = local != null
+            lookup.fallback = if (exact) answer else local.orEmpty()
+        }
     }
 }
 
@@ -240,6 +257,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     Text(when (gloss) { null -> "…"; "" -> "Meaning unavailable"; else -> gloss },
         modifier = modifier.testTag("lookup-meaning"), color = if (gloss.isNullOrBlank()) Palette.label else Palette.accent,
         textAlign = TextAlign.Center,
+        fontStyle = if (lookup.provisional) FontStyle.Italic else FontStyle.Normal,
         fontSize = size, lineHeight = 23.sp)
 }
 

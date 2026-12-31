@@ -185,7 +185,9 @@ send the displayed headword and meaning through the shared client.
 A conflict refreshes the preview and waits for a new tap. The checkmark follows the
 confirmed answer, including for repeated spellings. Launcher pulls
 changes immediately after a save. An unavailable or uncertain reading
-leaves vocabulary unchanged. The bubble opens word chat and offers to
+leaves vocabulary unchanged. Only a lost connection or unavailable
+service can trigger an optional hint from Words on the device. Hints
+stay out of saves and chat. The bubble opens word chat and offers to
 check the sentence. Dictionary credits live in Settings.
 
 2026-12-30 — The lock screen uses custom brushwork for the 28 Arabic

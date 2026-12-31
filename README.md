@@ -129,8 +129,9 @@ An Android home screen built around learning languages (see `PLAN.md`).
   across synced apps. The shared Words client includes the displayed
   headword and meaning when saving. If either changes, the new preview
   appears and you can tap again to accept it. Saving requires a
-  connection. If Words cannot
-  resolve the selection, the vocabulary stays unchanged. Neither action
+  connection. Offline, Home can show the saved example answer or an
+  italic hint from the installed Words app. A hint can’t change your
+  vocabulary. Neither action
   grades the original review. Back or × returns to that review.
   The speaker plays the selected word. The chat bubble opens word chat.
   Choose **Is this example sentence correct?** to check the sentence

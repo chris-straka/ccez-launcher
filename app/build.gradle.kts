@@ -139,6 +139,7 @@ tasks.named("preBuild") { dependsOn(generateUniffiBindings, copySpelling) }
 
 dependencies {
     implementation("uk.ccez:words-client:0.3.0")
+    implementation("uk.ccez:words-offline:0.3.25")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)

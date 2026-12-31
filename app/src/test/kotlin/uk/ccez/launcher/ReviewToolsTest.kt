@@ -35,9 +35,9 @@ class ReviewToolsTest {
                 .put("meaning", if (first) "feel" else "meaning")
                 .put("status", data.optString("status", if (first) "new" else "known")).toString().toByteArray()
         }, senseEngine = { error("No local dictionary or save") }, selectionSaved = { pulls++ })
-        val shown = requireNotNull(tools.selection(verb))
+        val shown = requireNotNull(tools.preview(verb).reading)
         assertEquals(SentenceReading("se sentir", "feel", WordStatus.NEW), shown)
-        assertEquals(SentenceReading("sens", "meaning", WordStatus.KNOWN), tools.selection(noun))
+        assertEquals(SentenceReading("sens", "meaning", WordStatus.KNOWN), tools.preview(noun).reading)
         assertEquals(0, pulls)
         assertEquals(SentenceReading("se sentir", "feel", WordStatus.LEARNING), tools.saveSelection(verb, WordStatus.LEARNING, shown).reading)
         assertEquals(SentenceReading("se sentir", "feel", WordStatus.KNOWN), tools.saveSelection(verb, WordStatus.KNOWN, shown).reading)
@@ -76,6 +76,17 @@ class ReviewToolsTest {
         repeat(5) { assertNull(tools.saveSelection(tap, WordStatus.LEARNING, shown).reading) }
         assertEquals(5, calls)
         assertNull(ReviewTools(root, root, "").saveSelection(tap, WordStatus.KNOWN, shown).reading)
+    }
+
+    @Test fun offlineHelpIsOnlyForUnavailablePreviews() {
+        val tap = SentenceSelection("fr", "porte", "Elle porte un sac.", 5, "")
+        fun response(code: Int) = ReviewTools(root, root, "https://words.invalid",
+            fetch = { _, _ -> throw ReviewHttpError(code) }).preview(tap)
+        assertTrue(response(503).offline)
+        assertTrue(ReviewTools(root, root, "").preview(tap).offline)
+        assertFalse(response(422).offline)
+        assertFalse(response(400).offline)
+        assertNull(response(503).reading)
     }
 
     @Test fun changedMeaningOnlyRefreshesThePreview() {

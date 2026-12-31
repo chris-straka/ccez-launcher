@@ -16,6 +16,12 @@ dependencyResolutionManagement {
             metadataSources { artifact() }
             content { includeModule("uk.ccez", "words-client") }
         }
+        ivy {
+            url = uri("https://github.com/chris-straka/ccez-words-android/releases/download")
+            patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("uk.ccez", "words-offline") }
+        }
     }
 }
 rootProject.name = "ccez-launcher"

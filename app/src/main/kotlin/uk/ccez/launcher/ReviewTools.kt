@@ -221,7 +221,18 @@ internal class ReviewTools(
         JSONObject(fetch("$server$path", body).decodeToString())
     }
 
-    fun selection(tap: SentenceSelection) = resolve(tap, null, null)
+    data class SelectionPreview(val reading: SentenceReading?, val offline: Boolean = false)
+
+    fun preview(tap: SentenceSelection): SelectionPreview {
+        if (!connected) return SelectionPreview(null, offline = true)
+        return try {
+            SelectionPreview(resolve(tap, null, null))
+        } catch (e: ReviewHttpError) {
+            SelectionPreview(null, offline = e.code >= 500 || e.code == 408)
+        } catch (_: IOException) {
+            SelectionPreview(null, offline = true)
+        }
+    }
 
     /** On conflict show the new preview. Only a new tap can authorize another write. */
     data class SelectionSave(val reading: SentenceReading?, val changed: Boolean = false)
@@ -230,7 +241,9 @@ internal class ReviewTools(
         try {
             SelectionSave(resolve(tap, target, shown))
         } catch (e: ReviewHttpError) {
-            if (e.code == 409) SelectionSave(selection(tap), changed = true) else SelectionSave(null)
+            if (e.code == 409) SelectionSave(preview(tap).reading, changed = true) else SelectionSave(null)
+        } catch (_: IOException) {
+            SelectionSave(null)
         }
 
     private fun resolve(tap: SentenceSelection, target: WordStatus?, shown: SentenceReading?): SentenceReading? {
@@ -245,9 +258,8 @@ internal class ReviewTools(
             val status = WordStatus.valueOf(reading.status.uppercase())
             if (reading.meaning == "-" || target != null && target != status) return null
             SentenceReading(reading.word, reading.meaning, status)
-        } catch (e: ReviewHttpError) {
-            if (target != null) throw e
-            return null
+        } catch (e: IOException) {
+            throw e
         } catch (_: Exception) {
             return null
         }
