@@ -72,12 +72,22 @@ internal class ReviewHttpError(val code: Int) : IOException() {
     val retryable get() = code == 408 || code == 429 || code in 500..599
 }
 
-private fun request(url: String, body: Any?, key: String? = null): ByteArray {
+private fun openConnection(url: String): HttpURLConnection {
     val endpoint = URL(url)
     if (endpoint.protocol !in listOf("https", "http")) throw IOException()
-    val http = endpoint.openConnection() as HttpURLConnection
+    return endpoint.openConnection() as HttpURLConnection
+}
+
+private fun request(url: String, body: Any?): ByteArray = request(openConnection(url), body)
+
+private fun request(http: HttpURLConnection, body: Any?, key: String? = null): ByteArray {
     try {
         http.instanceFollowRedirects = false
+        val endpoint = http.url
+        if (key != null) {
+            if (endpoint.toExternalForm() != DEEPSEEK) throw IOException()
+            http.setRequestProperty("Authorization", "Bearer $key")
+        }
         http.connectTimeout = 5_000
         http.readTimeout = when {
             endpoint.path.endsWith("/review/suggest") -> 68_000 // includes the dictionary lookup
@@ -286,7 +296,7 @@ internal class ReviewTools(
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", instructions))
             .put(JSONObject().put("role", "user").put("content", context.toString()))
-        val body = JSONObject().put("model", "deepseek-flash").put("messages", messages)
+        val body = JSONObject().put("model", FLASH).put("messages", messages)
             .put("stream", false).put("thinking", JSONObject().put("type", "enabled"))
             .put("reasoning_effort", "high")
         val remote = if (connected && w.lang != "fr") runCatching {
@@ -434,6 +444,7 @@ internal class ReviewTools(
 }
 
 private const val DEEPSEEK = "https://api.deepseek.com/chat/completions"
+private const val FLASH = "deepseek-flash"
 
 private fun answerText(data: ByteArray): String {
     val message = JSONObject(data.decodeToString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
@@ -444,6 +455,17 @@ private fun answerText(data: ByteArray): String {
 private fun suggestWithKeys(body: JSONObject): String? {
     val app = App.instance
     val answer = app.contentResolver.call(Uri.parse("content://uk.ccez.keys.keyring"), "key", "deepseek", null)
-    val key = answer?.takeIf { it.getString("status") == "ok" }?.getString("key") ?: return null
-    return answerText(request(DEEPSEEK, body, key))
+        ?: return null
+    return directSuggestion(body, answer::getString)
+}
+
+internal fun directSuggestion(
+    body: JSONObject, field: (String) -> String?, open: (String) -> HttpURLConnection = ::openConnection,
+): String? {
+    if (field("status") != "ok") return null
+    val key = field("key")?.takeIf { it.isNotEmpty() && it.all { c -> c.code in 33..126 } } ?: return null
+    // Keys includes the current Flash model with the approved key. Older versions omit it.
+    val model = field("model")?.trim().orEmpty().ifEmpty { FLASH }
+    val direct = JSONObject(body.toString()).put("model", model)
+    return answerText(request(open(DEEPSEEK), direct, key))
 }

@@ -93,8 +93,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   the illustrated sentence and translation. The Words server tries its
   Command Code plan first and can use DeepSeek API credit. Opening
   **Edit translation** on an original card can also use the term, gloss
-  and illustrated sentence with an authorized key from Keys. Local
-  corrections and drafts stay on the device. Reviewing needs no AI call.
+  and illustrated sentence with an authorized key from Keys. For direct
+  suggestions, Keys supplies the current DeepSeek Flash model alongside
+  the key. Local corrections and drafts stay on the device. Reviewing
+  needs no AI call.
 - Tap the word, then **⋮ → Chat**. Choose a starter question, type
   a message or tap the mic. The circular arrow starts fresh on the same word.
   LLM keeps previous conversations in its history. It gets the

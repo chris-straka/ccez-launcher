@@ -177,6 +177,10 @@ isn't installed there.
 
 ## Status
 
+2026-12-30 — Direct translation suggestions use the Flash model and key
+from one approved Keys reply. Only the fixed DeepSeek endpoint receives
+the key. Older Keys versions use the default Flash alias.
+
 2026-12-30 — A tap in a sentence highlights one word in place.
 Launcher sends its exact position, sentence and available translation
 to Words at `/review/selection`. Words resolves the base form and English

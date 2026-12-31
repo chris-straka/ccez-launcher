@@ -1,5 +1,9 @@
 package uk.ccez.launcher
 
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.After
@@ -203,10 +207,59 @@ class ReviewToolsTest {
         val tools = ReviewTools(root, root, "https://words.invalid", fetch = { url, body ->
             assertEquals("https://words.invalid/ai/deepseek/chat/completions", url)
             assertTrue(checkNotNull(body).has("messages"))
+            assertEquals("deepseek-flash", body.getString("model"))
             """{"choices":[{"message":{"content":${JSONObject.quote(school)}}}]}""".toByteArray()
         }, ai = { error("Unexpected direct fallback") })
         val other = word.copy(lang = "de", word = "Schule", shown = "die Schule")
         assertEquals("the school", tools.suggestSenses(other, other.meaning).single().meaning)
+    }
+
+    private class DirectCall(url: String, val code: Int = 200) : HttpURLConnection(URL(url)) {
+        val sent = ByteArrayOutputStream()
+        override fun connect() = Unit
+        override fun disconnect() = Unit
+        override fun usingProxy() = false
+        override fun getOutputStream() = sent
+        override fun getResponseCode() = code
+        override fun getInputStream() = """{"choices":[{"message":{"content":"ok"}}]}""".byteInputStream()
+    }
+
+    @Test fun directSuggestionsUseTheApprovedModelAndSupportOlderKeys() {
+        for (configured in listOf("new-flash", null, "   ")) {
+            val response = mapOf("status" to "ok", "key" to "fixture", "model" to configured)
+            val body = JSONObject().put("model", "deepseek-flash").put("reasoning_effort", "high")
+            val call = DirectCall("https://api.deepseek.com/chat/completions")
+            assertEquals("ok", directSuggestion(body, response::get) { url ->
+                assertEquals(call.url.toString(), url)
+                call
+            })
+            assertFalse(call.instanceFollowRedirects)
+            assertEquals("Bearer fixture", call.getRequestProperty("Authorization"))
+            val sent = JSONObject(call.sent.toString("UTF-8"))
+            assertEquals(configured?.takeIf { it.isNotBlank() } ?: "deepseek-flash", sent.getString("model"))
+            assertEquals("high", sent.getString("reasoning_effort"))
+            assertFalse(sent.toString().contains("fixture"))
+            assertEquals("deepseek-flash", body.getString("model"))
+        }
+    }
+
+    @Test fun directSuggestionsRequireApprovalAndRejectOtherDestinationsAndRedirects() {
+        for (status in listOf("denied", "approve", "none", "ok")) {
+            val fields = mapOf("status" to status, "key" to if (status == "ok") "" else "fixture")
+            assertNull(directSuggestion(JSONObject(), fields::get) { error("Unexpected connection") })
+        }
+        val approved = mapOf("status" to "ok", "key" to "fixture")
+        for (url in listOf("http://api.deepseek.com/chat/completions",
+                "https://api.deepseek.com.invalid/chat/completions", "https://api.deepseek.com/other")) {
+            val call = DirectCall(url)
+            assertThrows(IOException::class.java) { directSuggestion(JSONObject(), approved::get) { call } }
+            assertNull(call.getRequestProperty("Authorization"))
+            assertEquals(0, call.sent.size())
+        }
+        val redirect = DirectCall("https://api.deepseek.com/chat/completions", 307)
+        val error = assertThrows(ReviewHttpError::class.java) { directSuggestion(JSONObject(), approved::get) { redirect } }
+        assertEquals(307, error.code)
+        assertFalse(redirect.instanceFollowRedirects)
     }
 
     @Test fun highEffortFallbackUsesTheExampleWithoutSendingTheEditedGloss() {
