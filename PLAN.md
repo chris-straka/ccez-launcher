@@ -51,7 +51,7 @@ swipe down with the drawer's list at its top closes it (owner,
 2026-11-26); back goes one step at a time (owner, 2026-12-11): out of
 Private to the drawer's list, a typed search cleared, then the
 drawer closed (Settings, a folder or menu and the Ask panel close on it
-too), then back through up to three reviews on plain home. The home button shows home plain (an open
+too), then hides the review card. The home button shows home plain (an open
 folder or menu closes); an app's menu has only rows that do something (no
 "Pinned" for an app already on home, no Uninstall for a system app); app shortcuts on a hold
 and pinned on home. Hidden apps sit below a divider. Swipe right in the
@@ -186,9 +186,15 @@ keeps the review card on screen. The confirmation vibration follows the save.
   migration and retire old copies only after a successful shared translation.
   Standalone installs still use ML Kit directly.
 
-2027-01-01 — Home shows just the word until a tap reveals the answer.
+2027-01-01 — Home starts with the review card hidden. Tap empty space
+above the recent app and date to show the card. Tap there again or use
+Back to hide it. Reopening during the same visit keeps the prompt and
+language turn. Hold empty space for Settings. The Previous word arrow
+on the prompt revisits up to three words, even after the last grade.
+
+2027-01-01 — The card shows just the word until a tap reveals the answer.
 Again, Good and Easy appear with it, in space kept for them so nothing
-moves. A word revisited with Back shows its previous grade right away.
+moves. A revisited word shows its previous grade right away.
 Short words use one line at up to 72 sp. Longer phrases keep two lines.
 The word before a gated app works the same way.
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -251,6 +252,7 @@ class LauncherUiTest {
             app.settings.set("words.count", "12")
             app.settingsChanged()
             fun visible() = rule.onAllNodesWithTag("word:fr:$word").fetchSemanticsNodes().isNotEmpty()
+            toggleReview()
             rule.waitUntil(timeoutMillis = 20_000) { visible() }
             val before = Today.reviewed.value
             rule.onNodeWithTag("word:fr:$word").performClick()
@@ -287,16 +289,10 @@ class LauncherUiTest {
             {"id":0,"meaning":"to praise","examples":[
             {"line":"Elle loue son courage.","translation":"She praises his courage.","focus":"to praise","form":"loue"},
             {"line":"On a loué ses efforts.","translation":"His efforts were praised.","focus":"to praise","form":"loué"}]}]}]"""
-        fun capture(name: String) {
-            rule.waitForIdle()
-            val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-            app.filesDir.resolve("$name.png").outputStream().use {
-                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
-            }
-        }
         fun visible(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         try {
             app.settings.set("words.count", "0")
+            rule.onNodeWithTag("review-handle").assertDoesNotExist()
             app.settingsChanged()
             rule.waitForIdle()
             engine.setWordStatus("fr", term, learning)
@@ -361,6 +357,7 @@ class LauncherUiTest {
             engine.setWordStatus("fr", corrected.word, uk.ccez.keys.core.WordStatus.NEW)
             app.settings.set("words.count", "12")
             Words.applyWordSettings(app, engine)
+            toggleReview()
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("word:fr:louer").fetchSemanticsNodes().isNotEmpty() }
             val word = rule.onNodeWithTag("word:fr:louer")
             fun noAnswer() {
@@ -459,6 +456,7 @@ class LauncherUiTest {
             engine.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settings.set("words.count", "12")
             app.settingsChanged()
+            toggleReview()
             rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("review-context", useUnmergedTree = true).assertDoesNotExist()
             val turn = Words.homeTurn
@@ -469,7 +467,9 @@ class LauncherUiTest {
             sync(2, "chapeau", "hat")
             rule.onNodeWithText("He wears a coat.").assertIsDisplayed()
             rule.onNodeWithText("He wears a hat.").assertDoesNotExist()
-            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            pressBack()
+            rule.onNodeWithTag(tag).assertDoesNotExist()
+            toggleReview()
             waitFor("Il porte un chapeau.")
             rule.onNodeWithTag(tag).performClick()
             waitFor("He wears a hat.")
@@ -496,6 +496,7 @@ class LauncherUiTest {
             e.setWordStatus("fr", term, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settings.set("words.count", "12")
             app.settingsChanged()
+            toggleReview()
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("word:fr:entraver").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText(example.line).assertDoesNotExist()
             val travel = with(rule.density) { Offset(5.dp.toPx(), 70.dp.toPx()) }
@@ -519,7 +520,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun twoMeaningsOfOneWordHaveSeparateGradesAndBackHistory() {
+    @Test fun twoMeaningsOfOneWordHaveSeparateGradesAndHistory() {
         val app = App.instance
         val engine = Words.engine(app)
         check(app.settings.get("words.server") == "")
@@ -530,7 +531,6 @@ class LauncherUiTest {
         )
         val tag = "word:fr:$word"
         fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         fun checkCard(): HomeSense {
             rule.waitUntil(15_000) { visible() }
             rule.onNodeWithTag("example-sentence").assertDoesNotExist()
@@ -544,7 +544,9 @@ class LauncherUiTest {
             val card = cards.single { rule.onAllNodesWithText(it.meaning).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(card.examples.single().line, prompt)
             rule.onNodeWithText(card.examples.single().translation).assertIsDisplayed()
-            back() // Hide the answer before navigating further.
+            pressBack()
+            rule.onNodeWithTag(tag).assertDoesNotExist()
+            toggleReview()
             rule.onNodeWithTag("review-meaning").assertDoesNotExist()
             return card
         }
@@ -553,6 +555,7 @@ class LauncherUiTest {
             check(engine.saveHomeSenses("fr", word, cards))
             engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settingsChanged()
+            toggleReview()
             val first = checkCard()
             val second = cards.single { it != first }
             rule.onNodeWithTag("review-easy").assertDoesNotExist()
@@ -563,18 +566,18 @@ class LauncherUiTest {
             rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-good").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 2 }
-            back()
+            previousWord()
             assertEquals(second, checkCard())
             rule.onNodeWithTag("review-good").assertIsSelected()
-            back()
+            previousWord()
             assertEquals(first, checkCard())
             rule.onNodeWithTag("review-easy").assertIsSelected()
             rule.onNodeWithTag("review-again").performClick()
             rule.waitUntil(10_000) { !visible() }
-            back()
+            previousWord()
             assertEquals(second, checkCard())
             rule.onNodeWithTag("review-good").assertIsSelected()
-            back()
+            previousWord()
             assertEquals(first, checkCard())
             rule.onNodeWithTag("review-again").assertIsSelected()
             assertEquals(before + 2, Today.reviewed.value)
@@ -585,33 +588,33 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun backShowsTheFinalGradeAndLetsMeCorrectItOnce() {
+    @Test fun previousShowsTheFinalGradeAndLetsMeCorrectItOnce() {
         val app = App.instance
         val engine = Words.engine(app)
         check(app.settings.get("words.server") == "")
         val word = freshWord()
         val tag = "word:fr:$word"
         fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         val before = Today.reviewed.value
         try {
             engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settingsChanged()
+            toggleReview()
             rule.waitUntil(15_000) { visible() }
             rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-easy").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
-            back()
+            previousWord()
             rule.waitUntil(10_000) { visible() }
             rule.onNodeWithTag("review-easy").assertIsSelected()
             org.junit.Assert.assertFalse(engine.reviewDue("fr", word))
             rule.onNodeWithTag("review-meaning").assertDoesNotExist()
-            back()
+            rule.onNodeWithTag("previous-word").assertDoesNotExist()
             rule.onNodeWithTag(tag).assertIsDisplayed()
             rule.onNodeWithTag("review-again").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
             org.junit.Assert.assertFalse(engine.reviewDue("fr", word))
-            back()
+            previousWord()
             rule.waitUntil(10_000) { visible() }
             rule.onNodeWithTag("review-again").assertIsSelected()
             rule.onNodeWithTag(tag).performTouchInput { swipeRight() }
@@ -632,7 +635,6 @@ class LauncherUiTest {
         val count = app.settings.number("words.count")
         val order = mutableListOf<String>()
         fun visible(w: String) = rule.onAllNodesWithTag("word:fr:$w").fetchSemanticsNodes().isNotEmpty()
-        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         fun schedule() = org.json.JSONObject(app.filesDir.resolve("launcher-core/screen-words.json").readText())
         fun card(w: String) = schedule().getJSONObject("fr\t$w")
         val before = Today.reviewed.value
@@ -645,6 +647,7 @@ class LauncherUiTest {
             // Start a Home visit with the five words already in the queue.
             rule.activityRule.scenario.recreate()
             rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
+            toggleReview()
             rule.waitUntil(15_000) { words.any(::visible) }
             val initial = words.first(::visible)
             // A refresh swaps the live word in place. The first grade below
@@ -666,12 +669,12 @@ class LauncherUiTest {
             rule.waitUntil(10_000) { visible(live) }
             val grades = order.associateWith { card(it).toString() }
             for (i in 3 downTo 1) {
-                back()
+                previousWord()
                 rule.waitUntil(10_000) { visible(order[i]) }
                 rule.onNodeWithTag("review-easy").assertIsSelected()
                 assertEquals(before + 4, Today.reviewed.value)
             }
-            back()
+            rule.onNodeWithTag("previous-word").assertDoesNotExist()
             rule.onNodeWithTag("word:fr:${order[1]}").assertIsDisplayed()
             assertEquals(grades, order.associateWith { card(it).toString() })
             rule.onNodeWithTag("review-good").performClick()
@@ -680,7 +683,7 @@ class LauncherUiTest {
             assertEquals(1, corrected.getInt("reps"))
             assertEquals(600L, corrected.getLong("due") - corrected.getLong("last"))
             for (w in order - order[1]) assertEquals(grades[w], card(w).toString())
-            rule.runOnUiThread { repeat(3) { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+            repeat(3) { previousWord() }
             rule.waitUntil(10_000) { visible(order[1]) }
             rule.onNodeWithTag("review-good").assertIsSelected().performClick()
             rule.waitUntil(10_000) { visible(live) }
@@ -693,7 +696,7 @@ class LauncherUiTest {
         }
     }
 
-    @Test fun backAfterASkipShowsThePreviousWordWithoutGrading() {
+    @Test fun previousAfterASkipShowsTheSkippedWordWithoutGrading() {
         val app = App.instance
         val engine = Words.engine(app)
         check(app.settings.get("words.server") == "")
@@ -703,18 +706,23 @@ class LauncherUiTest {
         try {
             words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.LEARNING) }
             app.settingsChanged()
+            toggleReview()
             rule.waitUntil(15_000) { words.any(::visible) }
             val first = words.first(::visible)
             val next = words.first { it != first }
             rule.onNodeWithTag("word:fr:$first").performTouchInput { swipeLeft() }
             rule.waitUntil(10_000) { visible(next) }
-            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            pressBack()
+            rule.onNodeWithTag("word:fr:$next").assertDoesNotExist()
+            toggleReview()
+            rule.onNodeWithTag("word:fr:$next").assertIsDisplayed()
+            previousWord()
             rule.waitUntil(10_000) { visible(first) }
             assertEquals(before, Today.reviewed.value)
             rule.onNodeWithTag("word:fr:$first").performTouchInput { swipeLeft() }
             rule.waitUntil(10_000) { visible(next) }
             assertEquals(before, Today.reviewed.value)
-            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            previousWord()
             rule.waitUntil(10_000) { visible(first) }
             // Skipped, so there's no grade to show yet.
             rule.onNodeWithTag("review-easy").assertDoesNotExist()
@@ -725,6 +733,78 @@ class LauncherUiTest {
         } finally {
             words.forEach { engine.setWordStatus("fr", it, uk.ccez.keys.core.WordStatus.NEW) }
             app.settingsChanged()
+        }
+    }
+
+    private fun toggleReview() {
+        rule.onNodeWithTag("review-handle").performTouchInput { click() }
+    }
+
+    private fun previousWord() {
+        rule.onNodeWithTag("previous-word").performTouchInput { click() }
+    }
+
+    private fun pressBack() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+
+    @Test fun homeTapTogglesOneCardAndBackHidesItWithoutGrading() {
+        val app = App.instance
+        val engine = Words.engine(app)
+        check(app.settings.get("words.server") == "")
+        val word = freshWord()
+        val tag = "word:fr:$word"
+        val clock = app.settings.bool("home.clock")
+        val count = app.settings.number("words.count")
+        val before = Today.reviewed.value
+        val turn = Words.homeTurn
+        try {
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
+            app.settings.set("home.clock", "false")
+            app.settings.set("words.count", "12")
+            app.settingsChanged()
+            val card = rule.onNodeWithTag(tag)
+            card.assertDoesNotExist()
+            val row = rule.onNodeWithTag("date-and-app").assertIsDisplayed()
+            val position = row.fetchSemanticsNode().boundsInRoot
+            capture("review-hidden")
+            assertEquals(turn, Words.homeTurn)
+            rule.onNodeWithTag("home-empty").performTouchInput { click() }
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            capture("review-shown")
+            assertEquals(position, row.fetchSemanticsNode().boundsInRoot)
+            toggleReview()
+            card.assertDoesNotExist()
+            toggleReview()
+            card.assertIsDisplayed()
+            pressBack()
+            card.assertDoesNotExist()
+            toggleReview()
+            card.performTouchInput { click() }
+            rule.onNodeWithTag("review-good").assertIsDisplayed()
+            pressBack()
+            card.assertDoesNotExist()
+            toggleReview()
+            card.assertIsDisplayed()
+            rule.onNodeWithTag("review-good").assertDoesNotExist()
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            card.assertDoesNotExist()
+            assertEquals(turn + 1uL, Words.homeTurn)
+            assertEquals(before, Today.reviewed.value)
+            org.junit.Assert.assertTrue(engine.reviewDue("fr", word))
+        } finally {
+            engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.NEW)
+            app.settings.set("home.clock", clock.toString())
+            app.settings.set("words.count", count.toString())
+            app.settingsChanged()
+        }
+    }
+
+    private fun capture(name: String) {
+        val app = App.instance
+        rule.waitForIdle()
+        val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        app.filesDir.resolve("$name.png").outputStream().use {
+            check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
     }
 
@@ -742,12 +822,14 @@ class LauncherUiTest {
         try {
             val tag = "word:fr:$word"
             fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-            fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            toggleReview()
             rule.waitUntil(timeoutMillis = 20_000) { visible() }
             rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-easy").assertIsDisplayed()
             rule.onNodeWithTag("review-again").assertIsDisplayed()
-            back()
+            pressBack()
+            rule.onNodeWithTag(tag).assertDoesNotExist()
+            toggleReview()
             rule.onNodeWithTag("sketchpad").performClick()
             rule.onNodeWithTag("review-good").assertDoesNotExist()
             org.junit.Assert.assertTrue(e.reviewDue("fr", word))

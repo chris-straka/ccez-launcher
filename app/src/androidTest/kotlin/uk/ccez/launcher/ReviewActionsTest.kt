@@ -373,7 +373,7 @@ class ReviewActionsTest {
                 llm = remember(base) { TestLlm(base) }
                 CompositionLocalProvider(LocalContext provides llm) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (!graded.value) ReviewWord(
+                        if (taps.showing && !graded.value) ReviewWord(
                             w, ReviewEntry(w.meaning, null), taps, onRetry = {}, onSkip = { error("Skipped") },
                             onGrade = { graded.value = true }, onStatus = { error("Changed status") },
                             say = { text, lang -> spoken.add(text to lang) }, tools = tools, clickMotor = { true },
@@ -382,7 +382,13 @@ class ReviewActionsTest {
                 }
             }
         }
+        showHomeCard()
         return graded
+    }
+
+    private fun showHomeCard() {
+        rule.onNodeWithTag("word:fr:lune").assertDoesNotExist()
+        rule.onNodeWithTag("review-handle").performTouchInput { click() }
     }
 
     @Test fun wordAndGradesStayPutThroughTheSentencePictureAndDismissal() {
@@ -423,6 +429,7 @@ class ReviewActionsTest {
         home.performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         rule.onNodeWithTag("review-good").assertDoesNotExist()
+        showHomeCard()
         assertEquals(closed, bounds("word:fr:lune"))
         word.performClick()
         assertEquals(start, bounds())
@@ -451,6 +458,7 @@ class ReviewActionsTest {
         rule.onNodeWithTag("ask-strip").assertDoesNotExist()
         rule.onNodeWithTag("home").performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithTag("ask-strip").assertIsDisplayed()
+        showHomeCard()
         assertEquals(before, word.fetchSemanticsNode().boundsInRoot)
     }
 
@@ -1138,6 +1146,7 @@ class ReviewActionsTest {
         ask.assertIsDisplayed().assertTextEquals("A draft")
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
         assertFalse(graded.value)
+        showHomeCard()
         reveal()
         rule.onNodeWithTag("review-good").performClick()
         ask.assertIsDisplayed().assertTextEquals("A draft")

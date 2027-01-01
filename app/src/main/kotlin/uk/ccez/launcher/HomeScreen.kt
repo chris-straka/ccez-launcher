@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +62,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -312,12 +317,20 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
     val empty = remember { arrayOf(Rect.Zero) }
     val lastDrawn = remember(canDraw) { longArrayOf(0L) }
     val fade = remember { Animatable(0f) }
-    val reviewTaps = remember { ReviewTaps { fade.value } }
+    val reviewsEnabled = remember(settingsTick) {
+        app.settings.number("words.count") > 0 && app.settings.reviewLanguages().isNotEmpty()
+    }
+    val reviewTaps = remember(homePresses, reviewsEnabled) { ReviewTaps { fade.value } }
+    val currentTaps by rememberUpdatedState(reviewTaps)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reviewTaps.showing = false }
+    BackHandler(enabled = !canDraw && reviewTaps.showing) { reviewTaps.showing = false }
+    val canReview = reviewsEnabled && !canDraw
+    fun toggleReview() { reviewTaps.showing = !reviewTaps.showing }
     val pictureVisible = reviewTaps.pictureVisible
     LaunchedEffect(pictureVisible) {
         fade.animateTo(if (pictureVisible) 1f else 0f, tween(190))
     }
-    val showControls by remember { derivedStateOf { !reviewTaps.pictureVisible || fade.value < 1f } }
+    val showControls by remember(reviewTaps) { derivedStateOf { !reviewTaps.pictureVisible || fade.value < 1f } }
     // The async last-app lookup should not restart halfway through fading back in.
     val lastApp = rememberLastApp(resumed)
     val askDraft = remember { AskDraft() }
@@ -330,7 +343,7 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
     Column(
         Modifier.fillMaxSize().testTag("home")
             .homeSwipes(onUp = onOpenDrawer, onDown = onShade, draws = { drawsNow && empty[0].contains(it) },
-                startsOnWord = { reviewTaps.wordTouch }),
+                startsOnWord = { currentTaps.wordTouch }),
     ) {
         if (showControls) Column(Modifier.fillMaxWidth()
             .homeControls(pictureVisible, false, reviewTaps.pictureOpacity)
@@ -354,14 +367,25 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
                     }
                 }
                 .drawsInk(canDraw, liveInk, origin = { empty[0].topLeft }, onDrawn = { lastDrawn[0] = SystemClock.uptimeMillis() })
-                .pointerInput(canDraw, locksOnDoubleTap) {
+                .semantics {
+                    if (canReview) {
+                        onClick(if (reviewTaps.showing) "Hide review card" else "Show review card") {
+                            toggleReview()
+                            true
+                        }
+                    }
+                    onLongClick("Settings") { onOpenSettings(); true }
+                }
+                .pointerInput(canDraw, locksOnDoubleTap, reviewTaps) {
                     detectTapGestures(
                         onDoubleTap = if (locksOnDoubleTap) ({ onDoubleTap() }) else null,
                         onLongPress = { onOpenSettings() },
                         // A tap just after a line is a dot (an i, a full stop);
                         // any other tap leaves no mark.
                         onTap = { at ->
-                            if (canDraw && SystemClock.uptimeMillis() - lastDrawn[0] < DOT_MS) {
+                            if (canReview) {
+                                toggleReview()
+                            } else if (canDraw && SystemClock.uptimeMillis() - lastDrawn[0] < DOT_MS) {
                                 liveInk.add(at + empty[0].topLeft, density)
                                 liveInk.take(app.drawing.now.pen)?.let { ink -> app.drawing.update { it.add(ink) } }
                                 lastDrawn[0] = SystemClock.uptimeMillis()
@@ -374,6 +398,16 @@ private fun Modifier.homeControls(fullReview: Boolean, bottom: Boolean, progress
                 InkTools(Modifier.align(Alignment.BottomEnd).padding(end = Look.margin - 13.dp))
             } else {
                 review(reviewTaps)
+                if (canReview && !pictureVisible) {
+                    // The whole empty area takes the gesture. Keep the cue
+                    // out of the layout so the date and last app never move.
+                    Spacer(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                            .size(width = 32.dp, height = 4.dp)
+                            .background(if (reviewTaps.showing) Palette.accent else Palette.dim, CircleShape)
+                            .testTag("review-handle"),
+                    )
+                }
             }
         }
         if (showControls) Column(Modifier.fillMaxWidth().homeControls(pictureVisible, true, reviewTaps.pictureOpacity)) {

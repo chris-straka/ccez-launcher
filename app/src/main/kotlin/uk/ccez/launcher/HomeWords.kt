@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,6 +100,7 @@ import uk.ccez.keys.core.WordStatus
  * before the down event bubbles back to home. Other controls still get
  * their first tap, and scrolling an example isn't a dismissal. */
 internal class ReviewTaps(val pictureOpacity: () -> Float = { 1f }) {
+    var showing by mutableStateOf(false)
     var dismiss by mutableStateOf<(() -> Unit)?>(null)
     var pictureVisible by mutableStateOf(false)
     var restingArea = Rect.Zero
@@ -153,7 +155,7 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     val app = App.instance
     val settings by app.settings.version.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var word by remember { mutableStateOf<HomeCard?>(null) }
+    var word by remember(settings, closeKey) { mutableStateOf<HomeCard?>(null) }
     val studyVersion by WordSync.studyChanges.collectAsState()
     var loadedVersion by remember { mutableStateOf(WordSync.studyChanges.value) }
     var skip by remember { mutableStateOf<HomeCard?>(null) }
@@ -162,8 +164,7 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     var history by remember(settings, closeKey) { mutableStateOf(emptyList<PreviousWord>()) }
     var steps by remember(settings, closeKey) { mutableIntStateOf(0) }
 
-    // Keep the live word and its turn in place while browsing. Register
-    // before ReviewWord so Back still closes an open answer first.
+    // Keep the live word and its turn in place while browsing or hiding the card.
     fun forgetHistory() {
         steps = 0
         history = emptyList()
@@ -171,12 +172,12 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     // A microphone permission prompt pauses Home. Keep the selected
     // card until the chat actually leaves the screen.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (!taps.chatting) forgetHistory() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { forgetHistory() }
-    BackHandler(enabled = history.isNotEmpty()) {
-        if (steps < history.size) steps++
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        forgetHistory()
+        word = null
     }
 
-    LaunchedEffect(settings, lifecycle, next) {
+    LaunchedEffect(settings, lifecycle, next, closeKey, taps.showing) {
         saving?.join()
         saving = null
         if (app.settings.number("words.count") == 0 || app.settings.reviewLanguages().isEmpty()) {
@@ -184,8 +185,9 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
             return@LaunchedEffect
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (taps.chatting && word != null) return@repeatOnLifecycle
             WordSync.maybe(app)
+            // Reopening the same card is neither a skip nor another turn.
+            if (!taps.showing || word != null) return@repeatOnLifecycle
             while (true) {
                 val turn = Words.homeTurn
                 loadedVersion = WordSync.studyChanges.value
@@ -218,6 +220,13 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
     }
 
     Box(modifier.testTag("home-words"), contentAlignment = Alignment.Center) {
+        if (taps.showing && steps < history.size && taps.dismiss == null) {
+            IconAction(
+                LauncherIcons.Back, "Previous word",
+                Modifier.align(Alignment.TopStart).zIndex(1f).testTag("previous-word"),
+                tint = Palette.dim,
+            ) { if (steps < history.size) steps++ }
+        }
         val index = history.size - steps
         val previous = history.getOrNull(index)
         val current = previous?.word ?: word ?: return@Box
@@ -281,7 +290,8 @@ private fun HomeCard.matches(other: HomeCard?) = sameWord(other) && sense?.id ==
                     }
                 }
             }
-            ReviewWord(
+            // Keep the pending save alive if the card is hidden before it finishes.
+            if (taps.showing) ReviewWord(
                 w, entry, taps, onRetry = { attempt++ }, onSkip = { if (!pending) advance() }, closeKey = closeKey,
                 onGrade = { if (!pending) advance(grade = it) }, previousGrade = original?.grade,
                 onStatus = ::changeStatus,
@@ -393,7 +403,10 @@ private fun gradeClick(): Boolean = runCatching {
             .setPrimaryClip(ClipData.newPlainText("Word", w.word))
     }
     val markKnown = onMeaningKnown ?: { onStatus(WordStatus.KNOWN) }
-    BackHandler(enabled = open) { open = false }
+    BackHandler(enabled = open) {
+        open = false
+        taps.showing = false
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (chat == null) open = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         open = false
@@ -535,7 +548,7 @@ private fun gradeClick(): Boolean = runCatching {
                 }
                 val controls = Modifier.padding(top = if (compact) 4.dp else 20.dp)
                 if (selected == null) {
-                    // Recall first, then grade. A word revisited with Back keeps its grade in view.
+                    // Recall first, then grade. A revisited word keeps its grade in view.
                     ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip).then(controls), previousGrade,
                         shown = open || previousGrade != null)
                 } else {

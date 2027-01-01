@@ -2,6 +2,11 @@
 
 An Android home screen built around learning languages (see `PLAN.md`).
 
+- Tap the empty space above the recent app and date on Home to show a
+  review card. Tap empty space again or use **Back** to hide it. The
+  small bar above the row changes color while review is open. Reopen
+  the card during the same visit to see the same prompt. Hiding it
+  never grades or skips the word.
 - Long-press empty space on Home to open Settings. Tap a color swatch
   to change the accent immediately. The word, its translation and the
   selected controls share that color. Blue is the default. The
@@ -36,15 +41,16 @@ An Android home screen built around learning languages (see `PLAN.md`).
   French gerund opens as one phrase from either half: *en entrant*,
   “while coming in”. On a sentence card the icons describe the word as
   the sentence uses it, so *retire* is present, not infinitive.
-  Tap a grammar icon for a short explanation. Tap elsewhere or go Back to hide the answer and tools.
+  Tap a grammar icon for a short explanation.
   **Again**, **Good** and **Easy** appear with the answer.
   Each grade gives one short vibration. Swipe sideways to skip
-  without grading. Press or swipe **Back** to revisit up to three words
+  without grading. Tap the **Previous word** arrow at the top left of
+  the prompt to revisit up to three words
   in reverse order during this visit to Home, even after the last word.
   The previous grade is highlighted. Choose a different grade to correct
   just that word, or swipe sideways to leave it unchanged. Either way,
   you return to where you left off. A skipped word has no highlight
-  and can still be graded. Back hides an open answer first.
+  and can still be graded.
   Hold the word to copy it or hold Easy to mark it
   Known. Set **Words server** to the same address as Keys for shared
   vocabulary and reviews.
@@ -172,8 +178,8 @@ An Android home screen built around learning languages (see `PLAN.md`).
   Android's on-device recognizer or ccez-whisper.
 - Ask fills the space beside the **Sketchpad** pencil. Tap the pencil
   to open Sketchpad. Tap the check or go
-  Back to return to words. When you leave home, your drawing stays saved
-  and review returns. Hold empty space for Settings, where **Sketchpad
+  Back to close it. When you leave Home, your drawing stays saved
+  and the card stays tucked away. Hold empty space for Settings, where **Sketchpad
   button** hides or shows the pencil.
   **Copy words** reads your handwriting on the phone and copies it. **Send to
   Keeps** makes the drawing and its words a note in
