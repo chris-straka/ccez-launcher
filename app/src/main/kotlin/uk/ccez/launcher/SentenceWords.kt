@@ -3,9 +3,8 @@ package uk.ccez.launcher
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -43,13 +42,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uk.ccez.keys.core.GerundPhrase
 import uk.ccez.keys.core.ScreenWord
 import uk.ccez.keys.core.StripWord
 import uk.ccez.keys.core.WordStatus
+import uk.ccez.keys.core.gerundGloss
 import uk.ccez.words.client.OfflineAnswer
 import uk.ccez.words.client.OfflineWords
 
-internal data class SentenceWord(val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0) {
+/** A gerund keeps its verb's token, so the verb is what gets looked up and saved.
+ * The phrase is what the sentence highlights, speaks and explains. */
+internal data class SentenceWord(
+    val token: StripWord, val hint: ReviewHint, val start: Int, val offset: Int = 0, val gerund: GerundPhrase? = null,
+) {
+    val shown get() = gerund?.text ?: token.text
+    val shownStart get() = gerund?.start?.toInt() ?: start
     fun selection(lang: String) = SentenceSelection(lang, token.text, hint.line, start, hint.translation)
 }
 
@@ -101,14 +108,20 @@ internal class SentenceLookup(val word: SentenceWord, val lang: String, val stat
     var fallback by mutableStateOf<String?>(null)
     var provisional by mutableStateOf(false)
     var requested = false
-    val gloss get() = state.reading?.meaning ?: if (state.failed) "" else fallback
+    /** What "en" means here. Null until known, blank when it can't be. */
+    var lead by mutableStateOf<String?>(null)
+    val gloss: String? get() {
+        val meaning = state.reading?.meaning ?: if (state.failed) "" else fallback
+        if (word.gerund == null || meaning.isNullOrBlank()) return meaning
+        return gerundGloss(lead ?: return null, meaning).ifEmpty { meaning }
+    }
     val letter = letterAt(lang, word.token.text, word.offset)
 
     fun topic(): WordTopic {
         val head = state.reading?.word ?: word.token.text
-        val meaning = state.reading?.meaning ?: fallback.takeUnless { provisional }.orEmpty()
-        val w = ScreenWord(lang, head, word.token.text, meaning, emptyList())
-        return WordTopic(w, word.token.ruby, meaning, word.hint)
+        val meaning = if (state.reading == null && provisional) "" else gloss.orEmpty()
+        val w = ScreenWord(lang, head, word.shown, meaning, emptyList())
+        return WordTopic(w, if (word.gerund == null) word.token.ruby else emptyList(), meaning, word.hint)
     }
 }
 
@@ -118,7 +131,7 @@ internal class SentenceActions(
     val select: (SentenceWord) -> Unit,
 ) {
     fun sentence(hint: ReviewHint) = lookup?.word?.takeIf { it.hint.line == hint.line }?.let {
-        highlightedSentence(hint.line, it.token.text, it.start)
+        highlightedSentence(hint.line, it.shown, it.shownStart)
     } ?: highlightedSentence(hint.line, hint.form)
 }
 
@@ -152,6 +165,13 @@ private suspend fun ReviewTools.cachedReading(lang: String, answer: OfflineAnswe
             }
         }
         onDispose { observer.close() }
+    }
+    lookup.word.gerund?.let { phrase ->
+        LaunchedEffect(lookup, tools) {
+            val hint = lookup.word.hint
+            val en = SentenceSelection(lookup.lang, phrase.en, hint.line, phrase.enStart.toInt(), hint.translation)
+            lookup.lead = withContext(Dispatchers.IO) { tools.preview(en).reading?.meaning.orEmpty() }
+        }
     }
     LaunchedEffect(lookup, tools, answer, version) {
         if (state.saving != null) return@LaunchedEffect
@@ -233,19 +253,22 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
     val version by WordSync.vocabularyChanges.collectAsState()
     val tokens = remember(hint, actions.lang, actions.tools, version) {
         scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
-            val parts = runCatching { actions.tools.senseEngine().stripWords(actions.lang, hint.line) }
-                .getOrDefault(emptyList())
+            val engine = actions.tools.senseEngine()
+            val parts = runCatching { engine.stripWords(actions.lang, hint.line) }.getOrDefault(emptyList())
+            val gerunds = runCatching { engine.sentenceGerunds(actions.lang, hint.line) }.getOrDefault(emptyList())
             var start = 0
             parts.mapNotNull { token ->
                 val i = start
                 start += token.text.length
-                if (token.word) SentenceWord(token, hint, i) else null
+                if (token.word) SentenceWord(token, hint, i, gerund = gerunds.firstOrNull { it.verbStart.toInt() == i }) else null
             }
         }
     }
     // Accessibility can re-read its lambda before recomposition. Capture the same
     // immutable word list used to compute the matching statuses for this frame.
     val words = produceState(emptyList<SentenceWord>(), tokens) { value = tokens.await() }.value
+    // Either half of "en entrant" opens the whole.
+    fun List<SentenceWord>.whole(word: SentenceWord) = firstOrNull { it.gerund?.enStart?.toInt() == word.start } ?: word
     val lookup = actions.lookup?.takeIf { it.word.hint.line == hint.line }
     // A local token carries a spelling-level estimate. Don't propagate a saved
     // sense between repeated spellings, or let a refresh undo a verified answer.
@@ -271,7 +294,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
                 index >= it.start && index < it.start + it.token.text.length
             }
             if (match == null || index == null) actions.say(hint.line, actions.lang)
-            else actions.select(match.copy(offset = index - match.start))
+            else tokens.await().whole(match).let { actions.select(it.copy(offset = (index - it.start).coerceAtLeast(0))) }
         }
     }.semantics {
         customActions = words.mapIndexed { index, item ->
@@ -280,7 +303,7 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
                 WordStatus.KNOWN -> ", Known"
                 WordStatus.NEW -> ""
             }
-            CustomAccessibilityAction("Look up ${item.token.text}$label") { scope.launch { actions.select(item) }; true }
+            CustomAccessibilityAction("Look up ${item.token.text}$label") { scope.launch { actions.select(words.whole(item)) }; true }
         }
     }
     SelectionContainer { content(sentence, taps) { layout = it } }
@@ -289,12 +312,24 @@ internal fun TextLayoutResult.glyph(point: Offset): Int? {
 @Composable internal fun LookupToolbar(
     lookup: SentenceLookup, actions: SentenceActions, taps: ReviewTaps, dismiss: () -> Unit, chat: (WordTopic) -> Unit,
 ) {
-    Row(Modifier.widthIn(max = 356.dp).fillMaxWidth().then(taps.inside), horizontalArrangement = Arrangement.End) {
-        IconAction(LauncherIcons.Speaker, "Hear word", tint = Palette.accent) {
-            actions.say(lookup.word.token.text, lookup.lang)
+    // The lookup's headword settles words with two readings ("porte").
+    val head = lookup.state.reading?.word.orEmpty()
+    val grammar by produceState(emptyList<String>(), lookup, head) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                actions.tools.senseEngine().sentenceGrammar(
+                    lookup.lang, lookup.word.hint.line, lookup.word.start.toUInt(), head)
+            }.getOrDefault(emptyList())
         }
-        IconAction(LauncherIcons.Chat, "Chat") { chat(lookup.topic()) }
-        IconAction(LauncherIcons.Close, "Close lookup", tint = Palette.label, onClick = dismiss)
+    }
+    Box(Modifier.then(taps.inside)) {
+        ReviewToolbar(grammar, taps) {
+            IconAction(LauncherIcons.Speaker, "Hear word", tint = Palette.accent) {
+                actions.say(lookup.word.shown, lookup.lang)
+            }
+            IconAction(LauncherIcons.Chat, "Chat") { chat(lookup.topic()) }
+            IconAction(LauncherIcons.Close, "Close lookup", tint = Palette.label, onClick = dismiss)
+        }
     }
 }
 

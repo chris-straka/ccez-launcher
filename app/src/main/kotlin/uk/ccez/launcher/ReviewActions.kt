@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import uk.ccez.keys.core.formStart
 import uk.ccez.keys.core.HomeSense
 import uk.ccez.keys.core.ScreenWord
 
@@ -144,7 +145,7 @@ internal class ReviewCache(edit: String?, initial: ReviewHint, image: Bitmap?) {
         modifier = Modifier.padding(vertical = 12.dp).heightIn(max = 190.dp).clip(RoundedCornerShape(12.dp)))
 }
 
-internal fun highlightedSentence(line: String, form: String, start: Int = line.indexOf(form, ignoreCase = true)) = buildAnnotatedString {
+internal fun highlightedSentence(line: String, form: String, start: Int = formStart(line, form)) = buildAnnotatedString {
     append(line)
     if (start >= 0 && form.isNotEmpty()) {
         // Changing weight on a tap can rewrap the sentence under the finger.

@@ -638,6 +638,113 @@ class ReviewActionsTest {
         }
     }
 
+    @Test fun tappedSentenceWordsShowTheirGrammar() {
+        val engine = Engine(dir.resolve("grammar").path)
+        val dictionary = dir.resolve("grammar.tsv.gz")
+        java.util.zip.GZIPOutputStream(dictionary.outputStream()).bufferedWriter().use {
+            it.write("en\t[\"\",[[\"preposition\",\"\",[\"in\"]],[\"pronoun\",\"\",[\"of it\"]]],[]]\n")
+            it.write("entrant\t[\"\",[[\"adjective\",\"\",[\"incoming\"]]],[[\"entrer\",\"present participle of entrer\"]]]\n")
+            it.write("retirer\t[\"\",[[\"verb\",\"\",[\"to take off\"]]],[]]\n")
+            it.write("retire\t[\"\",[],[[\"retirer\",\"inflection of retirer: first/third-person singular present indicative/subjunctive\"]]]\n")
+            it.write("manteau\t[\"\",[[\"noun\",\"m\",[\"coat\"]]],[]]\n")
+        }
+        engine.installDictionary("fr", dictionary.path)
+        val line = "Il retire son manteau en entrant."
+        val term = ScreenWord("fr", "en", "en", "while", emptyList())
+        val sense = HomeSense(0uL, "while", listOf(HomeExample(line, "He takes off his coat as he comes in.", "en", "while")))
+        val tools = ReviewTools(dir, dir, "https://words.invalid", fetch = { _, body ->
+            val (head, gloss) = when (requireNotNull(body).getString("term")) {
+                "en" -> "en" to "while"
+                "entrant" -> "entrer" to "coming in"
+                "retire" -> "retirer" to "take off"
+                else -> "manteau" to "coat"
+            }
+            JSONObject().put("word", head).put("meaning", gloss).put("status", "known").toString().toByteArray()
+        }, senseEngine = { engine })
+        val taps = ReviewTaps()
+        try {
+            rule.setContent {
+                Box(Modifier.fillMaxSize().background(Palette.bg).testTag("grammar").then(taps.watch)) {
+                    ReviewWord(term, ReviewEntry(term.meaning), taps, {}, { error("Skipped") }, { error("Graded") },
+                        { error("Changed status") }, { text, _ -> spoken.add(text to "fr") }, tools, sense = sense, promptPage = 0)
+                }
+            }
+            rule.onNodeWithTag("word:fr:en").performClick()
+            val sentence = rule.onNodeWithTag("review-context", useUnmergedTree = true)
+            val place = sentence.fetchSemanticsNode().boundsInRoot
+            fun icon(label: String) {
+                rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+                rule.onNodeWithContentDescription(label).assertIsDisplayed()
+            }
+            fun highlighted(): String {
+                val layouts = mutableListOf<TextLayoutResult>()
+                sentence.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                return layouts.single().layoutInput.text.spanStyles.single().let { line.substring(it.start, it.end) }
+            }
+            // The card's own word, before any tap in the sentence.
+            icon("gerund")
+            assertEquals("en", highlighted())
+            tapLetter("review-context", line.indexOf(" en ") + 1)
+            lookupShows("while coming in")
+            icon("gerund")
+            assertEquals("en entrant", highlighted())
+            assertEquals(place, sentence.fetchSemanticsNode().boundsInRoot)
+            capture("grammar", "review-gerund.png")
+            rule.onNodeWithContentDescription("gerund").performClick()
+            shown("Gerund · while or by doing")
+            for (label in listOf("Chat", "Close lookup")) rule.onNodeWithContentDescription(label).assertIsDisplayed()
+            capture("grammar", "review-gerund-label.png")
+            rule.onNodeWithContentDescription("Hear word").performClick()
+            rule.runOnIdle { assertEquals("en entrant", spoken.last().first) }
+            tapLetter("review-context", line.indexOf("manteau") + 2)
+            lookupShows("coat")
+            icon("masculine")
+            assertEquals("manteau", highlighted())
+            rule.onNodeWithContentDescription("gerund").assertDoesNotExist()
+            tapLetter("review-context", line.indexOf("entrant") + 2)
+            lookupShows("while coming in")
+            assertEquals("en entrant", highlighted())
+            tapLetter("review-context", line.indexOf("retire") + 2)
+            lookupShows("take off")
+            icon("present")
+            rule.onNodeWithContentDescription("Close lookup").performClick()
+            icon("gerund")
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test fun aSentenceCardShowsTheFormInItsLineNotTheInfinitive() {
+        val engine = Engine(dir.resolve("form").path)
+        val dictionary = dir.resolve("form.tsv.gz")
+        java.util.zip.GZIPOutputStream(dictionary.outputStream()).bufferedWriter().use {
+            it.write("retirer\t[\"\",[[\"verb\",\"\",[\"to take off\"]]],[]]\n")
+            it.write("retire\t[\"\",[],[[\"retirer\",\"inflection of retirer: first/third-person singular present indicative/subjunctive\"]]]\n")
+        }
+        engine.installDictionary("fr", dictionary.path)
+        val term = ScreenWord("fr", "retirer", "retirer", "to take off", emptyList())
+        val sense = HomeSense(0uL, "to take off", listOf(HomeExample(
+            "Il retire son manteau en entrant.", "He takes off his coat as he comes in.", "retire", "to take off")))
+        val tools = ReviewTools(dir, dir, "", senseEngine = { engine })
+        val taps = ReviewTaps()
+        try {
+            val card = engine.wordCard("fr", "retirer", "")
+            rule.setContent {
+                Box(Modifier.fillMaxSize().background(Palette.bg).testTag("form").then(taps.watch)) {
+                    ReviewWord(term, ReviewEntry(term.meaning, card), taps, {}, { error("Skipped") }, { error("Graded") },
+                        { error("Changed status") }, { _, _ -> }, tools, sense = sense, promptPage = 0)
+                }
+            }
+            rule.onNodeWithTag("word:fr:retirer").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("present").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("singular").assertIsDisplayed()
+            rule.onNodeWithContentDescription("infinitive").assertDoesNotExist()
+            capture("form", "review-form.png")
+        } finally {
+            engine.close()
+        }
+    }
+
     @Test fun learnFromSentencePreservesTheReviewAndRefreshesTheLookup() {
         val engine = Engine(dir.resolve("learn").path)
         val dictionary = dir.resolve("words.tsv.gz")

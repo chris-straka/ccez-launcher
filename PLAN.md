@@ -395,6 +395,16 @@ drawer during the gesture. The entrance takes 130 ms. A small motion
 still permits a tap, a held pin still moves, and Sketchpad keeps its
 drawing area. Swiping up on a grade opens the drawer without grading.
 
+2027-01-01 — A word tapped in a sentence shows its grammar icons beside
+Hear, Chat and Close. The Keys core reads the sentence: *en* and its
+participle open as one phrase with the gerund icon, and the looked-up
+headword decides words with two readings (*porte*). Undecided words
+show no icon. The phrase's meaning joins the two Words readings
+(“while” + “coming in”). When they don't join (*en courant*), the
+verb's meaning stands alone. Saving the phrase saves the verb. Sentence
+cards take their icons from the form in the line. The highlight looks
+for a whole word, so *en* no longer lights up inside *entend*.
+
 2026-12-28 — Adjacent grammar icons have an 8 dp gap. The buttons
 stay 48 dp tall. Only the selected icon and its explanation show
 until a second tap or the five-second timeout restores the group.

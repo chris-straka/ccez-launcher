@@ -32,6 +32,10 @@ An Android home screen built around learning languages (see `PLAN.md`).
   available components. The letter view shows just the selected
   character and its parts. Go Back to tap another letter. In a sentence,
   the same breakdown appears below the word controls.
+  Tap a word in the sentence to see its meaning and grammar icons. A
+  French gerund opens as one phrase from either half: *en entrant*,
+  “while coming in”. On a sentence card the icons describe the word as
+  the sentence uses it, so *retire* is present, not infinitive.
   Tap a grammar icon for a short explanation. Tap elsewhere or go Back to hide the answer and tools.
   **Again**, **Good** and **Easy** appear with the answer.
   Each grade gives one short vibration. Swipe sideways to skip

@@ -4,6 +4,7 @@
 #   fleet run --snapshot --emulator --cores 6 -- scripts/fleet-check.sh
 # Each UI test is reported as it runs (am instrument -r), so a hang names
 # its test; a run with no new output for STALL_SEC (default 300) is stopped.
+# TEST_ARGS passes runner options, e.g. "-e numShards 2 -e shardIndex 0".
 # Results, a home screenshot and the app's log go to $FLEET_ARTIFACTS
 # (else ./fleet-check-out). The core comes from ../ccez-keys, else
 # $CCEZ_KEYS_DIR, else ~/SWE/ccez-keys on that machine.
@@ -92,7 +93,7 @@ sleep 2
 
 echo "== UI tests"
 STALL="${STALL_SEC:-300}"
-"$ADB" -s "$SERIAL" shell am instrument -w -r uk.ccez.launcher.test/androidx.test.runner.AndroidJUnitRunner \
+"$ADB" -s "$SERIAL" shell am instrument -w -r ${TEST_ARGS:-} uk.ccez.launcher.test/androidx.test.runner.AndroidJUnitRunner \
   >"$OUT/instrument.txt" 2>&1 &
 run=$!
 last=0; quiet=0
@@ -111,7 +112,7 @@ while kill -0 "$run" 2>/dev/null; do
 done
 wait "$run" || true
 # These tests render fixed examples into the debug app's private files.
-for image in review-single-answer review-add-learning review-in-learning review-single-edit review-all-meanings review-lookup review-chat-empty review-aligned ask-wave ask-stream review-homograph date-app review-fade review-closed review-wrapped review-wrapped-open review-auto review-examples review-drawer review-meaning-known review-single-card review-single-picture review-split review-sense review-group-first review-group-second review-group-preview review-suggest review-edit-set review-cached review-before review-waiting review-loaded review-selection review-chat review-chat-reply review-edit review-picture review-full ask-listening ask-live ask-draft review-plain review-verb review-word review-kanji review-pinyin review-tools review-symbols letter-art kanji-art learning-kanji learning-ar learning-hi; do
+for image in review-gerund review-gerund-label review-form review-single-answer review-add-learning review-in-learning review-single-edit review-all-meanings review-lookup review-chat-empty review-aligned ask-wave ask-stream review-homograph date-app review-fade review-closed review-wrapped review-wrapped-open review-auto review-examples review-drawer review-meaning-known review-single-card review-single-picture review-split review-sense review-group-first review-group-second review-group-preview review-suggest review-edit-set review-cached review-before review-waiting review-loaded review-selection review-chat review-chat-reply review-edit review-picture review-full ask-listening ask-live ask-draft review-plain review-verb review-word review-kanji review-pinyin review-tools review-symbols letter-art kanji-art learning-kanji learning-ar learning-hi; do
   if "$ADB" -s "$SERIAL" shell run-as uk.ccez.launcher test -s "files/$image.png"; then
     "$ADB" -s "$SERIAL" exec-out run-as uk.ccez.launcher cat "files/$image.png" >"$OUT/$image.png"
   fi

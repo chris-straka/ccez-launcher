@@ -40,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -360,6 +361,13 @@ private fun gradeClick(): Boolean = runCatching {
     // the frozen answer. Review identity and grading use the original word.
     val gloss = meaning.ifBlank { automatic }
     val form = remember(w, entry.card, gloss) { homeReviewForm(w, entry.card, gloss) }
+    // On a sentence card the icons describe the word as it stands there.
+    val grammar by produceState(emptyList<String>(), prompt?.line, prompt?.form, w, entry.card, form) {
+        value = if (prompt == null) form.grammar else withContext(Dispatchers.IO) {
+            runCatching { tools.senseEngine().promptGrammar(w.lang, prompt.line, prompt.form, w.word, form.grammar) }
+                .getOrDefault(form.grammar)
+        }
+    }
     val displayed = if (w.shown == form.shown) w else w.copy(shown = form.shown)
     // Only a decoded picture takes over Home. Leaving the word for any
     // reason (including a grade or skip) releases the space again.
@@ -438,7 +446,7 @@ private fun gradeClick(): Boolean = runCatching {
                             lookup = null
                             startChat(it)
                         }
-                    } else if (open && cache != null) ReviewToolbar(form.grammar, taps) {
+                    } else if (open && cache != null) ReviewToolbar(if (prompt == null) form.grammar else grammar, taps) {
                         val line = cache.hint.line
                         if (line.isNotBlank() && (prompt != null || showExamples)) {
                             IconAction(LauncherIcons.Speaker, "Hear sentence", taps.inside, Palette.accent) { say(line, w.lang) }
