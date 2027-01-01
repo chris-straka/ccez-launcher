@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,10 +72,10 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
     return true
 }
 
-@Composable private fun GradeButton(text: String, tag: String, onClick: () -> Unit) {
+@Composable private fun GradeButton(text: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.cell)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .testTag(tag),
     ) {
@@ -81,7 +83,8 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
     }
 }
 
-/** The word before the app: grade it (or open anyway), then the app opens. */
+/** The word before the app: tap it for the answer, grade it (or open
+ * anyway), then the app opens. */
 @Composable fun MainActivity.GateDialog(gate: GateWord) {
     val app = App.instance
     var show by remember(gate) { mutableStateOf(false) }
@@ -120,21 +123,20 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
             )
             Spacer(Modifier.height(30.dp))
             Column(
-                Modifier.pointerInput(gate) {
+                Modifier.fillMaxWidth().pointerInput(gate) {
                     detectTapGestures(onTap = { show = !show })
                 }
                     .semantics {
-                        contentDescription = "${gate.word.shown}, ${gate.word.meaning}"
+                        contentDescription = if (show) "${gate.word.shown}, ${gate.word.meaning}" else gate.word.shown
+                        onClick(if (show) "Hide meaning" else "Show meaning") { show = !show; true }
                     }
                     .testTag("gate-word"),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val inspect = letterActions(show, gate.word.lang, gate.word.shown,
                     say = { text, lang -> Speaker.say(app, text, lang) }, hear = { show = false })
-                LetterTarget(gate.word.shown, inspect) { target, laidOut ->
-                    Text(gate.word.shown, color = Palette.fg, fontSize = 38.sp, textAlign = TextAlign.Center,
-                        modifier = target, onTextLayout = laidOut)
-                }
+                val oneLine = fitsOneLine(gate.word.shown)
+                ReviewHeading(gate.word.shown, if (oneLine) 72 else 48, inspect, maxLines = if (oneLine) 1 else 2)
                 Box(Modifier.height(28.dp)) {
                     if (show && gate.word.meaning.isNotBlank()) {
                         Text(gate.word.meaning, color = Palette.dim, fontSize = 17.sp, textAlign = TextAlign.Center)
@@ -142,10 +144,10 @@ fun MainActivity.tryGateWord(entry: AppEntry): Boolean {
                 }
             }
             Spacer(Modifier.height(30.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradeButton("Again", "gate-again") { open(Grade.AGAIN) }
-                GradeButton("Good", "gate-good") { open(Grade.GOOD) }
-                GradeButton("Easy", "gate-easy") { open(Grade.EASY) }
+            Row(Modifier.visibleIf(show), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradeButton("Again", "gate-again", show) { open(Grade.AGAIN) }
+                GradeButton("Good", "gate-good", show) { open(Grade.GOOD) }
+                GradeButton("Easy", "gate-easy", show) { open(Grade.EASY) }
             }
         }
     }

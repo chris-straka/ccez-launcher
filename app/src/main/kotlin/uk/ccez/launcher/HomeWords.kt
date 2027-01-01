@@ -477,9 +477,7 @@ private fun gradeClick(): Boolean = runCatching {
                             .padding(vertical = if (compact) 2.dp else 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // One big line, unless a phrase needs two. Two lines at
-                        // full size could break a long word in the middle.
-                        val oneLine = !w.showReadingOnHome && (displayed.shown.length <= 16 || ' ' !in displayed.shown)
+                        val oneLine = !w.showReadingOnHome && fitsOneLine(displayed.shown)
                         val size = when {
                             tight -> 34
                             compact -> 46
@@ -645,6 +643,13 @@ private fun TextLayoutResult.highlightCenter(): Float? {
     return getPathForRange(match.start, end).getBounds().center.x
 }
 
+/** One big line, unless a phrase needs two. Two lines at full size could
+ * break a long word in the middle. */
+internal fun fitsOneLine(text: String) = text.length <= 16 || ' ' !in text
+
+/** Keeps its space while hidden, so revealing it moves nothing. */
+internal fun Modifier.visibleIf(shown: Boolean) = if (shown) this else clearAndSetSemantics {}.drawWithContent {}
+
 @Composable internal fun ReviewHeading(text: String, maxSize: Int, inspect: LetterActions? = null, maxLines: Int = 2) {
     LetterTarget(text, inspect) { target, laidOut ->
         Text(
@@ -656,13 +661,11 @@ private fun TextLayoutResult.highlightCenter(): Float? {
     }
 }
 
-/** Hidden grades keep their space, so the word doesn't move on reveal. */
 @Composable internal fun ReviewGrades(
     onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier, previousGrade: Grade? = null,
     shown: Boolean = true,
 ) {
-    val visibility = if (shown) Modifier else Modifier.clearAndSetSemantics {}.drawWithContent {}
-    Row(modifier.then(visibility).widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.visibleIf(shown).widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun Answer(label: String, icon: ImageVector, tint: Color, grade: Grade) {
             val markKnown = if (grade == Grade.EASY) onKnown else null
             val shape = RoundedCornerShape(16.dp)

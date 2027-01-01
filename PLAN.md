@@ -85,8 +85,8 @@ the drawer adds calculations, conversions and Android settings pages.
 ## Stage 4: a word before a time-sink app — shipped
 
 Shipped 2026-11-11: per-app gates (hold an app → "Word first"), off by
-default. Opening a gated app first shows one due word — Again / Good /
-Easy (or the app's name to open ungraded, or a second tap on the icon
+default. Opening a gated app first shows one due word — tap it for the
+answer and Again / Good / Easy (or the app's name to open ungraded, or a second tap on the icon
 straight through) — then the app opens. A slow word fetch never holds
 the launch up (800 ms at most). Needs home words on (`words.count`),
 since both come from the core's one screen-words call.
@@ -190,6 +190,7 @@ keeps the review card on screen. The confirmation vibration follows the save.
 Again, Good and Easy appear with it, in space kept for them so nothing
 moves. A word revisited with Back shows its previous grade right away.
 Short words use one line at up to 72 sp. Longer phrases keep two lines.
+The word before a gated app works the same way.
 
 2026-12-30 — Direct translation suggestions use the Flash model and key
 from one approved Keys reply. Only the fixed DeepSeek endpoint receives

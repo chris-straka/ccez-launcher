@@ -794,6 +794,13 @@ class LauncherUiTest {
                 rule.onAllNodesWithTag("gate").fetchSemanticsNodes().isNotEmpty()
             }
             val dueBefore = Words.screenWords(ctx, emptyList()).map { it.word }
+            val grades = listOf("gate-again", "gate-good", "gate-easy")
+            val word = rule.onNodeWithTag("gate-word")
+            val closed = word.fetchSemanticsNode().boundsInRoot
+            for (grade in grades) rule.onNodeWithTag(grade).assertDoesNotExist()
+            word.performClick()
+            for (grade in grades) rule.onNodeWithTag(grade).assertIsDisplayed()
+            assertEquals(closed, word.fetchSemanticsNode().boundsInRoot)
             rule.onNodeWithTag("gate-good").performClick()
             // The app opens over us; the core tells whether the grade landed.
             val deadline = System.currentTimeMillis() + 10_000
