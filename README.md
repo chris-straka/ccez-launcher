@@ -33,7 +33,7 @@ An Android home screen built around learning languages (see `PLAN.md`).
   character and its parts. Go Back to tap another letter. In a sentence,
   the same breakdown appears below the word controls.
   Tap a grammar icon for a short explanation. Tap elsewhere or go Back to hide the answer and tools.
-  **Again**, **Good** and **Easy** work before and after the reveal.
+  **Again**, **Good** and **Easy** appear with the answer.
   Each grade gives one short vibration. Swipe sideways to skip
   without grading. Press or swipe **Back** to revisit up to three words
   in reverse order during this visit to Home, even after the last word.

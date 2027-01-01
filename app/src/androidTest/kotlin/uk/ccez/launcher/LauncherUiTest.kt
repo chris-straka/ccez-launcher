@@ -253,6 +253,7 @@ class LauncherUiTest {
             fun visible() = rule.onAllNodesWithTag("word:fr:$word").fetchSemanticsNodes().isNotEmpty()
             rule.waitUntil(timeoutMillis = 20_000) { visible() }
             val before = Today.reviewed.value
+            rule.onNodeWithTag("word:fr:$word").performClick()
             rule.onNodeWithTag("review-again").performTouchInput {
                 swipe(center, center + Offset(height / 4f, 0f), durationMillis = 135)
             }
@@ -374,13 +375,16 @@ class LauncherUiTest {
             assertEquals("Je loue un vélo.", text.text)
             assertEquals("loue", text.text.substring(focus.start, focus.end))
             rule.onNodeWithText("to rent", useUnmergedTree = true).assertDoesNotExist()
-            fun anchors() = listOf("word:fr:louer", "review-again", "review-good", "review-easy", "ask-strip")
+            fun bounds(vararg tags: String) = tags
                 .map { rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
-            val baseline = anchors()
+            fun anchors() = bounds("word:fr:louer", "ask-strip", "review-again", "review-good", "review-easy")
+            val closed = bounds("word:fr:louer", "ask-strip")
+            rule.onNodeWithTag("review-good").assertDoesNotExist()
             capture("review-closed")
             word.performClick()
             rule.onNodeWithText("to rent").assertIsDisplayed()
-            assertEquals(baseline, anchors())
+            val baseline = anchors()
+            assertEquals(closed, baseline.take(2))
             rule.onNodeWithText("Je loue un vélo.").assertIsDisplayed()
             rule.onNodeWithText("I rent a bike.").assertIsDisplayed()
             rule.onNodeWithTag("example-count").assertDoesNotExist()
@@ -551,9 +555,12 @@ class LauncherUiTest {
             app.settingsChanged()
             val first = checkCard()
             val second = cards.single { it != first }
+            rule.onNodeWithTag("review-easy").assertDoesNotExist()
+            rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-easy").performClick()
             rule.waitUntil(10_000) { Today.reviewed.value == before + 1 }
             assertEquals(second, checkCard())
+            rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-good").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 2 }
             back()
@@ -591,6 +598,7 @@ class LauncherUiTest {
             engine.setWordStatus("fr", word, uk.ccez.keys.core.WordStatus.LEARNING)
             app.settingsChanged()
             rule.waitUntil(15_000) { visible() }
+            rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-easy").performClick()
             rule.waitUntil(10_000) { !visible() && Today.reviewed.value == before + 1 }
             back()
@@ -648,6 +656,7 @@ class LauncherUiTest {
                 rule.waitUntil(15_000) { words.any(::visible) }
                 val word = words.first(::visible)
                 order.add(word)
+                rule.onNodeWithTag("word:fr:$word").performClick()
                 rule.onNodeWithTag("review-easy").assertIsDisplayed().performClick()
                 rule.waitUntil(10_000) { !engine.reviewDue("fr", word) }
                 rule.waitUntil(10_000) { !visible(word) && Today.reviewed.value == before + order.size }
@@ -707,6 +716,9 @@ class LauncherUiTest {
             assertEquals(before, Today.reviewed.value)
             rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
             rule.waitUntil(10_000) { visible(first) }
+            // Skipped, so there's no grade to show yet.
+            rule.onNodeWithTag("review-easy").assertDoesNotExist()
+            rule.onNodeWithTag("word:fr:$first").performClick()
             rule.onNodeWithTag("review-easy").performClick()
             rule.waitUntil(10_000) { visible(next) && Today.reviewed.value == before + 1 }
             org.junit.Assert.assertFalse(engine.reviewDue("fr", first))
@@ -730,14 +742,18 @@ class LauncherUiTest {
         try {
             val tag = "word:fr:$word"
             fun visible() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
             rule.waitUntil(timeoutMillis = 20_000) { visible() }
+            rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-easy").assertIsDisplayed()
             rule.onNodeWithTag("review-again").assertIsDisplayed()
+            back()
             rule.onNodeWithTag("sketchpad").performClick()
             rule.onNodeWithTag("review-good").assertDoesNotExist()
             org.junit.Assert.assertTrue(e.reviewDue("fr", word))
             rule.onNodeWithTag("sketchpad").performClick()
             rule.waitUntil(timeoutMillis = 10_000) { visible() }
+            rule.onNodeWithTag(tag).performClick()
             rule.onNodeWithTag("review-good").performClick()
             rule.waitUntil(timeoutMillis = 10_000) { !visible() && !e.reviewDue("fr", word) }
             // Graded Good: the core no longer offers it right away.

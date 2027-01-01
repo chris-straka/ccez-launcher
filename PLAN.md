@@ -186,6 +186,11 @@ keeps the review card on screen. The confirmation vibration follows the save.
   migration and retire old copies only after a successful shared translation.
   Standalone installs still use ML Kit directly.
 
+2027-01-01 — Home shows just the word until a tap reveals the answer.
+Again, Good and Easy appear with it, in space kept for them so nothing
+moves. A word revisited with Back shows its previous grade right away.
+Short words use one line at up to 72 sp. Longer phrases keep two lines.
+
 2026-12-30 — Direct translation suggestions use the Flash model and key
 from one approved Keys reply. Only the fixed DeepSeek endpoint receives
 the key. Older Keys versions use the default Flash alias.

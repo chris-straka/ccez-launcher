@@ -390,17 +390,21 @@ class ReviewActionsTest {
         val graded = homeWithExample(waitForPicture = ready)
         val home = rule.onNodeWithTag("home")
         val word = rule.onNodeWithTag("word:fr:lune")
-        fun bounds() = listOf("word:fr:lune", "review-again", "review-good", "review-easy").map {
+        fun bounds(vararg tags: String) = tags.map {
             rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
-        val start = bounds()
+        fun bounds() = bounds("word:fr:lune", "review-again", "review-good", "review-easy")
+        val closed = bounds("word:fr:lune")
+        rule.onNodeWithTag("review-good").assertDoesNotExist()
         capture("home", "review-before.png")
+        val start: List<androidx.compose.ui.geometry.Rect>
         try {
             word.performTouchInput { click() }
             shown("moon")
             shown("La lune brille.")
             rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
-            assertEquals(start, bounds())
+            start = bounds()
+            assertEquals(closed, bounds("word:fr:lune"))
             rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("moon")
             capture("home", "review-waiting.png")
         } finally {
@@ -418,8 +422,10 @@ class ReviewActionsTest {
         assertEquals(imageBounds, image.fetchSemanticsNode().boundsInRoot)
         home.performTouchInput { click(Offset(4f, 4f)) }
         rule.onNodeWithContentDescription("Word picture").assertDoesNotExist()
-        assertEquals(start, bounds())
+        rule.onNodeWithTag("review-good").assertDoesNotExist()
+        assertEquals(closed, bounds("word:fr:lune"))
         word.performClick()
+        assertEquals(start, bounds())
         rule.onNodeWithTag("review-meaning", useUnmergedTree = true).assertTextEquals("the moon")
         shown("The moon shines.")
         capture("home", "review-cached.png")
@@ -1210,11 +1216,13 @@ class ReviewActionsTest {
         val source = rule.onNodeWithTag("review-context", useUnmergedTree = true)
         val grades = rule.onNodeWithTag("review-good")
         fun anchors() = listOf(source, grades).map { it.fetchSemanticsNode().boundsInRoot }
-        val before = anchors()
+        val closed = source.fetchSemanticsNode().boundsInRoot
+        grades.assertDoesNotExist()
         rule.onNodeWithText(translation, useUnmergedTree = true).assertDoesNotExist()
         wordNode.performClick()
         shown(translation)
-        assertEquals(before, anchors())
+        val before = anchors()
+        assertEquals(closed, before[0])
         val layouts = mutableListOf<TextLayoutResult>()
         source.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()

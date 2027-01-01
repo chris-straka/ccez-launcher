@@ -477,10 +477,13 @@ private fun gradeClick(): Boolean = runCatching {
                             .padding(vertical = if (compact) 2.dp else 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        // One big line, unless a phrase needs two. Two lines at
+                        // full size could break a long word in the middle.
+                        val oneLine = !w.showReadingOnHome && (displayed.shown.length <= 16 || ' ' !in displayed.shown)
                         val size = when {
                             tight -> 34
                             compact -> 46
-                            w.showReadingOnHome -> 72
+                            w.showReadingOnHome || oneLine -> 72
                             else -> 48
                         }
                         val answer = when {
@@ -503,7 +506,7 @@ private fun gradeClick(): Boolean = runCatching {
                             }
                         } else {
                             if (w.showReadingOnHome && entry.ruby.isNotEmpty()) ReadingHead(entry.ruby, size, w.lang, inspect)
-                            else ReviewHeading(displayed.shown, size, inspect)
+                            else ReviewHeading(displayed.shown, size, inspect, maxLines = if (oneLine) 1 else 2)
                             // A dictionary gloss can still arrive after the first tap.
                             val lines = if (compact || sense != null) 1 else 2
                             Text(glossText, color = Palette.label, fontSize = if (compact) 16.sp else 20.sp,
@@ -526,7 +529,9 @@ private fun gradeClick(): Boolean = runCatching {
                 }
                 val controls = Modifier.padding(top = if (compact) 4.dp else 20.dp)
                 if (selected == null) {
-                    ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip).then(controls), previousGrade)
+                    // Recall first, then grade. A word revisited with Back keeps its grade in view.
+                    ReviewGrades({ grade(it) }, markKnown, Modifier.skipOnSwipe(w, onSkip).then(controls), previousGrade,
+                        shown = open || previousGrade != null)
                 } else {
                     LookupActions(selected, sentenceActions, taps.inside.then(controls))
                 }
@@ -640,21 +645,24 @@ private fun TextLayoutResult.highlightCenter(): Float? {
     return getPathForRange(match.start, end).getBounds().center.x
 }
 
-@Composable internal fun ReviewHeading(text: String, maxSize: Int, inspect: LetterActions? = null) {
+@Composable internal fun ReviewHeading(text: String, maxSize: Int, inspect: LetterActions? = null, maxLines: Int = 2) {
     LetterTarget(text, inspect) { target, laidOut ->
         Text(
             text, autoSize = TextAutoSize.StepBased(21.sp, maxSize.sp, 2.sp), lineHeight = 1.2.em,
             color = Palette.fg, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             modifier = target.testTag("review-spelling"), onTextLayout = laidOut,
         )
     }
 }
 
+/** Hidden grades keep their space, so the word doesn't move on reveal. */
 @Composable internal fun ReviewGrades(
     onGrade: (Grade) -> Unit, onKnown: () -> Unit, modifier: Modifier = Modifier, previousGrade: Grade? = null,
+    shown: Boolean = true,
 ) {
-    Row(modifier.widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val visibility = if (shown) Modifier else Modifier.clearAndSetSemantics {}.drawWithContent {}
+    Row(modifier.then(visibility).widthIn(max = 356.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun Answer(label: String, icon: ImageVector, tint: Color, grade: Grade) {
             val markKnown = if (grade == Grade.EASY) onKnown else null
             val shape = RoundedCornerShape(16.dp)
@@ -666,7 +674,7 @@ private fun TextLayoutResult.highlightCenter(): Float? {
             Row(
                 Modifier.weight(1f).clip(shape).then(highlight)
                     .combinedClickable(
-                        role = Role.Button,
+                        enabled = shown, role = Role.Button,
                         onClick = { onGrade(grade) },
                         onLongClick = markKnown, onLongClickLabel = if (markKnown != null) "Mark known" else null,
                     )
